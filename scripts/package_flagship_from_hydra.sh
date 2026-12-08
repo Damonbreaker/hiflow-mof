@@ -20,7 +20,7 @@ if [[ -z "${HYDRA}" || ! -d "$HYDRA/singlerun" ]]; then
 fi
 
 A30="$HYDRA/singlerun/ablation_30_co2_wc_staged"
-A32="$HYDRA/singlerun/ablation_32_co2_wc_seq_phys"
+A32="$HYDRA/singlerun/ablation_32_abl_no_strain_prior"
 
 # Prefer the exact Flagship CFM noise + matching AR decoder.
 LRF_SRC="${A30}/goal1_cfm_noise.pt"
