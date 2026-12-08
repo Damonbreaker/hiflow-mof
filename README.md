@@ -29,13 +29,37 @@ Geometry stages reported in the paper:
 ## Install
 
 ```bash
-git clone <this-repo> hiflow-mof && cd hiflow-mof
+git clone https://github.com/Damonbreaker/hiflow-mof.git
+cd hiflow-mof
 python -m venv .venv && source .venv/bin/activate
 pip install -e .
 # optional UMA evaluation extras:
 # pip install -e ".[uma]"
 ```
 
+## Download checkpoints (collaborators)
+
+Weights are on the **GitHub Release** (not in git):
+
+```bash
+bash scripts/download_checkpoints.sh
+# installs into checkpoints/: lrf.pt, ard.pt, recipe_vocab.json, moformer_ssl.pth
+```
+
+Release: https://github.com/Damonbreaker/hiflow-mof/releases/tag/v0.1.0
+
+| Asset | Needed for |
+|---|---|
+| `lrf.pt` + `ard.pt` | recipe generation (Stage 1) |
+| `shcf.pt` | SHCF geometry repair (Stage 3) — add Flagship from HPC when available |
+| ARC train CSV + PORMake BBs | assembly / novelty (see `data/README.md`) |
+
+If you have the PRAGYA `hydra/singlerun` Flagship tree, package and re-upload with:
+
+```bash
+export HYDRA_JOBS=/path/to/hydra
+bash scripts/package_flagship_from_hydra.sh --upload
+```
 ## Repository layout
 
 ```
@@ -55,19 +79,17 @@ assets/              # graphical abstract preview
 
 ## Quickstart (inference)
 
-Requires checkpoints under `checkpoints/` (see `checkpoints/README.md`) and `export ARC_ZIP=/path/to/ARCMOF_20230516.zip` for assembly/novelty.
-
 ```bash
-# Flagship draw: N=64, CFG=2.5, 25 ODE steps → assemble → SHCF
+bash scripts/download_checkpoints.sh
+# also place data/mofid_arc_co2_wc_train.csv and PORMake BBs (see data/README.md)
+# optional: export ARC_ZIP=/path/to/ARCMOF_20230516.zip
+
+# Flagship-style draw: N=64, CFG=2.5, 25 ODE steps → assemble → SHCF (if shcf.pt present)
 python scripts/sample.py \
   --y-star 2.8 \
-  --lrf-ckpt checkpoints/lrf.pt \
-  --ard-ckpt checkpoints/ard.pt \
-  --shcf-ckpt checkpoints/shcf.pt \
   --n-draws 64 --cfg 2.5 --ode-steps 25 \
   --out-dir results/sample_y2p8
 ```
-
 ## Training
 
 ```bash
