@@ -37,29 +37,45 @@ pip install -e .
 # pip install -e ".[uma]"
 ```
 
-## Download checkpoints (collaborators)
+## Download Flagship checkpoints
 
-Weights are on the **GitHub Release** (not in git):
+Exact paper Flagship weights live on the **GitHub Release** (not in git):
 
 ```bash
 bash scripts/download_checkpoints.sh
-# installs into checkpoints/: lrf.pt, ard.pt, recipe_vocab.json, moformer_ssl.pth
 ```
 
 Release: https://github.com/Damonbreaker/hiflow-mof/releases/tag/v0.1.0
 
-| Asset | Needed for |
-|---|---|
-| `lrf.pt` + `ard.pt` | recipe generation (Stage 1) |
-| `shcf.pt` | SHCF geometry repair (Stage 3) — add Flagship from HPC when available |
-| ARC train CSV + PORMake BBs | assembly / novelty (see `data/README.md`) |
+| Asset | Size | Role |
+|---|---|---|
+| `lrf.pt` | 105 MB | Latent Recipe Flow (Flagship) |
+| `ard.pt` | 55 MB | Autoregressive Recipe Decoder |
+| `shcf.pt` | 2.2 MB | Sequential Halo Chunk Flow (Ours) |
+| `arc_co2_wc_surrogate.joblib` | 8.4 MB | Fold-disjoint OOF CO₂-WC surrogate |
+| `recipe_vocab.json` | small | Recipe tokenizer vocabulary |
+| `recipe_prop_head.pt` | small | Optional auxiliary recipe property head |
 
-If you have the PRAGYA `hydra/singlerun` Flagship tree, package and re-upload with:
+These are the **exact Flagship weights used in the paper** (99.92% recipe validity, 524 strictly novel ARC recipes, UMA median F₀ = 11.3 eV/Å for SHCF (Ours)).
+
+If you have the PRAGYA `hydra/singlerun` tree and need to re-package/upload:
 
 ```bash
 export HYDRA_JOBS=/path/to/hydra
 bash scripts/package_flagship_from_hydra.sh --upload
 ```
+
+## What is included vs. external prerequisites
+
+| Included in this repo / Release | External prerequisite |
+|---|---|
+| Code, configs, showcase CIFs, figures | — |
+| Flagship `lrf.pt`, `ard.pt`, `shcf.pt`, OOF surrogate, vocab, recipe head | `bash scripts/download_checkpoints.sh` |
+| Stage-1 recipe sampling (LRF→ARD) | GPU recommended |
+| 3D assembly + buildability pre-check | **PORMake** (`ABL30_PORMAKE_PY` / importable `pormake`) + building-block library under `data/` |
+| Full-ARC novelty audit (203,024 entries) | **`ARCMOF_20230516.zip`** (`export ARC_ZIP=…`) + train labels under `data/` |
+| Optional UMA geometry audit | **`fairchem-core`** with `uma-s-1p2` / ODAC (`pip install -e ".[uma]"`) |
+
 ## Repository layout
 
 ```
@@ -72,7 +88,7 @@ hiflow_mof/          # installable Python package
 configs/             # Flagship + SHCF YAML hyperparameters
 scripts/             # train_lrf / train_shcf / sample / evaluate / reproduce_figures
 data/                # place ARC labels, halo caches, PORMake BBs here
-checkpoints/         # place downloaded weights here (not shipped)
+checkpoints/         # place downloaded Flagship weights here (not shipped in git)
 results/             # tables, showcase CIFs, figures
 assets/              # graphical abstract preview
 ```
@@ -84,12 +100,12 @@ bash scripts/download_checkpoints.sh
 # also place data/mofid_arc_co2_wc_train.csv and PORMake BBs (see data/README.md)
 # optional: export ARC_ZIP=/path/to/ARCMOF_20230516.zip
 
-# Flagship-style draw: N=64, CFG=2.5, 25 ODE steps → assemble → SHCF (if shcf.pt present)
-python scripts/sample.py \
-  --y-star 2.8 \
-  --n-draws 64 --cfg 2.5 --ode-steps 25 \
-  --out-dir results/sample_y2p8
+# Flagship defaults: N=64, CFG=2.5, 25 ODE steps → assemble → SHCF
+python scripts/sample.py --y-star 2.8
 ```
+
+Defaults resolve to `checkpoints/{lrf,ard,shcf}.pt`, `checkpoints/recipe_vocab.json`, and `checkpoints/arc_co2_wc_surrogate.joblib` when present.
+
 ## Training
 
 ```bash
@@ -131,8 +147,7 @@ python scripts/reproduce_figures.py --which ablation \
 
 ## Data & checkpoints
 
-See [`data/README.md`](data/README.md) and [`checkpoints/README.md`](checkpoints/README.md).  
-PORMake must be importable for assembly. UMA checks need `uma-s-1p2` + ODAC (optional `[uma]` extras).
+See [`data/README.md`](data/README.md) and [`checkpoints/README.md`](checkpoints/README.md).
 
 ## Citation
 
