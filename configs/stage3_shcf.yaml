@@ -1,0 +1,36 @@
+# Sequential Halo Chunk Flow (SHCF)
+
+halo:
+  r_halo: 3.5               # Angstrom, periodic minimum-image
+  max_halo: 96
+  v_halo: 0.0               # pinned halo atoms
+
+training:
+  local_prior_sigma: 0.12   # Angstrom; avoids rigid-body overshoot
+  ema_decay: 0.999
+  lr_schedule: cosine
+  max_epochs: 150
+  patience: 12
+  batch_size: 8
+  # physics schedule weights ramp as t^2
+  bond_weight: 1.0
+  repulsion_weight: 1.0
+
+inference:
+  order: [metal, linker]    # sequential coupling
+  ode_steps: 50
+  fixed_lattice: true
+  fixed_elements: true
+
+# Manuscript stage names (geometry benchmark)
+stages:
+  as_assembled: As-Assembled (PORMake)
+  uncoupled: Uncoupled Chunk Flow
+  rigid_noise: SHCF (Rigid-Noise Prior)   # 0.20 A / 10 deg
+  ours: SHCF (Ours)                       # local prior + EMA
+
+paths:
+  halo_cache: data/halo_train_co2_wc.pt
+  ckpt: checkpoints/shcf.pt
+  cif_in: results/assembly/selected.cif
+  cif_out: results/shcf/relaxed.cif

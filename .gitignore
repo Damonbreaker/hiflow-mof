@@ -1,0 +1,31 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.eggs/
+dist/
+build/
+.venv/
+venv/
+
+# Editors / OS
+.DS_Store
+.idea/
+.vscode/
+
+# Data & weights (not shipped)
+data/*.zip
+data/*.pt
+data/*.csv
+data/pormake_bb/
+checkpoints/*.pt
+checkpoints/*.pth
+checkpoints/*.ckpt
+
+# Local run outputs
+results/sample*/
+results/lrf/
+results/assembly/
+results/shcf/
+results/eval/
+*.log

@@ -1,0 +1,50 @@
+[build-system]
+requires = ["setuptools>=69", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "hiflow-mof"
+version = "0.1.0"
+description = "HiFlow-MOF: hierarchical latent-to-atomic flow matching for de novo MOF inverse design"
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+authors = [
+  { name = "Jatin Pratap Singh" },
+  { name = "Hariprasad Kodamana" },
+  { name = "Manojkumar Ramteke" },
+]
+keywords = [
+  "metal-organic-frameworks",
+  "inverse-design",
+  "flow-matching",
+  "materials",
+  "pytorch",
+]
+classifiers = [
+  "Programming Language :: Python :: 3",
+  "License :: OSI Approved :: MIT License",
+  "Topic :: Scientific/Engineering :: Artificial Intelligence",
+  "Topic :: Scientific/Engineering :: Chemistry",
+]
+dependencies = [
+  "numpy>=1.23",
+  "scipy>=1.10",
+  "pandas>=1.5",
+  "torch>=2.0",
+  "ase>=3.22",
+  "matplotlib>=3.7",
+  "pyyaml>=6.0",
+  "tqdm>=4.65",
+  "Pillow>=9.0",
+]
+
+[project.optional-dependencies]
+uma = ["fairchem-core>=1.0"]
+dev = ["pytest>=7.0"]
+
+[tool.setuptools.packages.find]
+include = ["hiflow_mof*"]
+
+[tool.setuptools.package-data]
+hiflow_mof = ["common/assets/*"]

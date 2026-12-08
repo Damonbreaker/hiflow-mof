@@ -1,0 +1,24 @@
+# Buildability screen + PORMake assembly + fold-disjoint OOF ranking
+
+precheck:
+  node_rmsd_max: 0.50       # Angstrom
+  require_metal_sbu: true
+  require_linker_consensus: true
+
+assembly:
+  backend: pormake
+  timeout_s: 120
+
+oof:
+  select_folds: [0, 1, 2]
+  eval_folds: [3, 4]
+  metric: mae               # CO2-WC surrogate
+
+novelty:
+  full_arc_entries: 203024  # parseable ARC-MOF corpus size used in the paper
+
+paths:
+  arc_zip: ${ARC_ZIP}       # export ARC_ZIP=/path/to/ARCMOF_20230516.zip
+  building_blocks: data/pormake_bb/
+  recipes: results/lrf/recipes.jsonl
+  out_dir: results/assembly

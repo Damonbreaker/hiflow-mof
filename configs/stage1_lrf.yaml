@@ -1,0 +1,30 @@
+# Latent Recipe Flow (LRF) + Autoregressive Recipe Decoder (ARD)
+# Flagship inference hyperparameters used in the manuscript.
+
+property: co2_wc
+latent_dim: 512
+
+# --- LRF training ---
+lrf:
+  mode: cfm                 # Goal1LatentCFM
+  ode_steps: 25
+  cfg_scale: 2.5
+  n_draws: 64               # Flagship; Mid-Budget=32, Single-Draw=1
+  batch_size: 64
+  lr: 1.0e-4
+  dropout: 0.1
+  cfg_dropout: 0.1          # null-condition dropout for CFG
+  lambda_ce: 0.15           # late-time token CE through frozen ARD
+
+# --- ARD (frozen decoder tied to recipe encoder) ---
+ard:
+  temperature: 0.0          # greedy decode at inference
+  max_length: 128
+
+# --- paths (override via CLI / env) ---
+paths:
+  train_pairs: data/recipe_pairs_train.csv
+  vocab: checkpoints/recipe_vocab.json
+  goal2_ckpt: checkpoints/ard.pt
+  lrf_ckpt: checkpoints/lrf.pt
+  out_dir: results/lrf
