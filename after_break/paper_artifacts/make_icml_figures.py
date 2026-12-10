@@ -91,6 +91,10 @@ def fig_funnel(out: Path) -> None:
 
 # --------------------------------------------------------------------------------------------- Fig. 4 parity
 def fig_parity(out: Path) -> None:
+    sentinel = HERE / "sprint2_out" / "owns_fig1_parity_and_controls"
+    if sentinel.is_file():
+        print("[make_icml_figures] skip legacy fig_parity (owned by generate_sprint2_diagnostics.py)")
+        return
     arms = ["Selected\n(Ours)", "Training\nmean", "Random\nin-pool", "Random\nbuildable"]
     mae_all = [0.540, 0.646, 0.644, 0.751]
     mae_all_ci = [(0.521, 0.560), (0.630, 0.662), (0.622, 0.664), (0.727, 0.773)]

@@ -1,0 +1,17 @@
+{
+  "vs_held_out_test": {
+    "cov_r": 1.0,
+    "cov_p": 1.0,
+    "n_gen": 524,
+    "n_ref": 4915,
+    "threshold": 0.4
+  },
+  "vs_arc_mof_n500": {
+    "cov_r": 1.0,
+    "cov_p": 1.0,
+    "n_gen": 524,
+    "n_ref": 500,
+    "threshold": 0.4
+  },
+  "threshold": 0.4
+}

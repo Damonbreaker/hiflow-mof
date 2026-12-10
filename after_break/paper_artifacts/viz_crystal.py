@@ -70,6 +70,89 @@ def _bonds(atoms, mult: float = 1.15):
     return i[m], j[m]
 
 
+def draw_structure_intracell(ax, atoms, *, bond_mult: float = 1.25, elev: float = 18, azim: float = 35, title: str = ""):
+    """Like draw_structure but bonds use intra-cell distances only (no MIC wrap bonds)."""
+    from ase.neighborlist import natural_cutoffs, neighbor_list
+
+    iso = atoms.copy()
+    iso.set_pbc(False)
+    pos = iso.get_positions()
+    Z = iso.get_atomic_numbers()
+    c = pos.mean(axis=0)
+    p = pos - c
+    cell = np.asarray(atoms.cell, dtype=float)
+    view = np.array(
+        [
+            np.cos(np.radians(azim)) * np.cos(np.radians(elev)),
+            np.sin(np.radians(azim)) * np.cos(np.radians(elev)),
+            np.sin(np.radians(elev)),
+        ]
+    )
+    depth = p @ view
+    dmin, dmax = float(depth.min()), float(depth.max())
+    span = max(dmax - dmin, 1e-6)
+    cut = natural_cutoffs(iso, mult=bond_mult)
+    i, j = neighbor_list("ij", iso, cut, self_interaction=False)
+    m = i < j
+    i, j = i[m], j[m]
+    for a, b in zip(i, j):
+        ax.plot(
+            [p[a, 0], p[b, 0]],
+            [p[a, 1], p[b, 1]],
+            [p[a, 2], p[b, 2]],
+            color="#666666",
+            lw=0.7,
+            alpha=0.55,
+            zorder=1,
+        )
+    for idx in range(len(iso)):
+        col = CPK.get(int(Z[idx]), "#bbbbbb")
+        shade = 0.55 + 0.45 * (depth[idx] - dmin) / span
+        rgb = tuple(int(col[k : k + 2], 16) / 255.0 * shade for k in (1, 3, 5))
+        r = 0.35 if int(Z[idx]) > 1 else 0.22
+        ax.scatter(
+            [p[idx, 0]],
+            [p[idx, 1]],
+            [p[idx, 2]],
+            c=[rgb],
+            s=35 * r * 4,
+            edgecolors="k",
+            linewidths=0.15,
+            depthshade=False,
+            zorder=2,
+        )
+    o = -c
+    corners = []
+    for ia in (0, 1):
+        for ib in (0, 1):
+            for ic in (0, 1):
+                corners.append(o + ia * cell[0] + ib * cell[1] + ic * cell[2])
+    corners = np.asarray(corners)
+    edges = [(0, 1), (0, 2), (0, 4), (1, 3), (1, 5), (2, 3), (2, 6), (4, 5), (4, 6), (3, 7), (5, 7), (6, 7)]
+    for a, b in edges:
+        ax.plot(
+            [corners[a, 0], corners[b, 0]],
+            [corners[a, 1], corners[b, 1]],
+            [corners[a, 2], corners[b, 2]],
+            color="#222222",
+            lw=0.9,
+            alpha=0.85,
+            zorder=0,
+        )
+    ax.view_init(elev=elev, azim=azim)
+    ax.set_axis_off()
+    ax.set_facecolor("white")
+    mins = p.min(axis=0)
+    maxs = p.max(axis=0)
+    ctr = (mins + maxs) / 2
+    rad = float(np.max(maxs - mins) * 0.55 + 1e-6)
+    ax.set_xlim(ctr[0] - rad, ctr[0] + rad)
+    ax.set_ylim(ctr[1] - rad, ctr[1] + rad)
+    ax.set_zlim(ctr[2] - rad, ctr[2] + rad)
+    if title:
+        ax.set_title(title, fontsize=9, fontweight="bold")
+
+
 def draw_structure(ax, atoms, *, elev: float = 18, azim: float = 35, title: str = ""):
     """Draw one periodic cell on a matplotlib 3D axes (white bg, CPK, bonds, cell box)."""
     pos = atoms.get_positions()

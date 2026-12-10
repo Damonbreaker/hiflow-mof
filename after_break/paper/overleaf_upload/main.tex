@@ -324,6 +324,7 @@ Table~\ref{tab:budget} isolates the draw budget.
 Single-Draw ($N{=}1$) assembles a \emph{de novo} cell for only $3.4\%$ of the $5{,}000$ queries, and the \emph{de novo} correlation falls to $r{=}0.181$ even though pre-assembly CIF validity is $100\%$.
 Mid-Budget ($N{=}32$), reported on a $500$-query slice, raises the \emph{de novo} rate to $63.4\%$.
 Flagship ($N{=}64$) is the setting used throughout the rest of the paper: $97.9\%$ assembly success on recipes that pass the buildability pre-check, $86.6\%$ per-query \emph{de novo} cells, $1{,}167$ distinct canonical recipes, $524$ strictly novel recipes ($1{,}682$ rows, $33.6\%$ of queries), $266$ zero-shot ARC-MOF recoveries and $98.3\%$ valid pre-relaxation CIFs.
+At draw level, $93.7\%$ of the $320{,}000$ latent samples resolve to a training recipe---including unlogged draws assigned to the training pool when a query records fewer than $64$ unique candidates in the candidate CSV---while $33.3\%$ of the $30{,}039$ logged unique candidates are train recipes (Table~\ref{tab:control}).
 Figure~\ref{fig:funnel} separates buildable success, \emph{de novo} cells, strict novelty and zero-shot recovery, including linker-order permutations that are not counted as novel.
 
 
@@ -334,7 +335,7 @@ Figure~\ref{fig:funnel} separates buildable success, \emph{de novo} cells, stric
 \begin{figure*}[t]
 \centering
 \includegraphics[width=\textwidth]{fig1_parity_and_controls.pdf}
-\caption{Property control with 95\% CI. (a)~MAE; (b)~Pearson $r$ for All de novo ($n{=}4{,}331$) and Strictly novel ($n{=}1{,}682$) rows.}
+\caption{CrystalFlow/CDVAE-style property diagnostics on strictly novel Flagship rows ($n{=}1{,}682$, $524$ canonical recipes). (a)~Hexbin parity of OOF $\hat{y}$ vs.\ $y^{\star}$ (MAE $0.658$, $r{=}0.525$). (b)~Target-conditioned $\hat{y}$ distributions in four $y^{\star}$ bins vs.\ the training prior. (c)~$y^{\star}$-quartile MAE (bars) and Pearson $r$ (markers) for HiFlow-MOF, same-query redraw, random buildable and training-mean controls.}
 \label{fig:parity}
 \end{figure*}
 
@@ -343,7 +344,7 @@ Figure~\ref{fig:funnel} separates buildable success, \emph{de novo} cells, stric
 
 \begin{table}[t]
 \centering
-\caption{Out-of-fold \co{} on strictly novel Flagship rows ($n{=}1{,}682$). Intervals are paired bootstrap $95\%$ CIs.}
+\caption{Out-of-fold \co{} on strictly novel Flagship rows ($n{=}1{,}682$). Intervals are row-level paired bootstrap $95\%$ CIs; recipe-cluster bootstrap over $524$ canonical recipes gives selector MAE $0.650$ $[0.587,0.719]$ and $r{=}0.441$ $[0.366,0.514]$.}
 \label{tab:control}
 \tabfontc
 \begin{tabular}{@{}lcccc@{}}
@@ -365,6 +366,8 @@ A globally random buildable recipe is consistent with no correlation ($0.996$, $
 On the wider \emph{de novo} slice ($n{=}4{,}331$) the same ordering holds: selector MAE$/r$ $=0.540/0.517$, same-query redraw $0.644/0.360$, random buildable $0.751/0.007$, training mean $0.646$.
 An auxiliary recipe-property head changes selector MAE by $0.000$, so the published ranker does not depend on that head.
 Shuffling $y^{\star}$ on $4{,}331$ rows before geometric relaxation yields correlation $0.0000$ $[-0.0005,+0.0005]$: coordinate cleanup does not re-introduce property signal.
+Tail success (relative error $\leq\max(0.15,0.15y^{\star})$ on top-capacity queries) favours the selector: SR$5$/SR$10$/SR$15$ $=22.5/12.9/6.2\%$ vs.\ $4.2/2.9/1.4\%$ for same-query redraw and $0\%$ for random buildable or training mean.
+CrystalNN+Magpie coverage (CDVAE-style \citep{xie2022cdvae}) at combined distance $\delta{=}0.4$ gives $\mathrm{COV}\text{-}\mathrm{R}{=}\mathrm{COV}\text{-}\mathrm{P}{=}100\%$ for the $524$ strict-novel cells vs.\ both the $4{,}915$ built held-out test CIFs and a uniform random $n{=}500$ ARC-MOF reference sample.
 
 
 
@@ -457,7 +460,7 @@ Figure~\ref{fig:pore} and Table~\ref{tab:pore} (Appendix~\ref{sec:app-pore}) rep
 \begin{figure*}[t]
 \centering
 \includegraphics[width=\textwidth]{fig3_uma_3way_comparison.pdf}
-\caption{UMA leave-one-out geometry on the seed-$0$ random $n{=}19$ evaluation slice (first $20$ recipe-deduplicated bridge cells after a fixed shuffle, minus one UMA failure). Median initial force and energy change for As-Assembled (PORMake), Uncoupled Chunk Flow, SHCF leave-one-out arms, SHCF (Rigid-Noise Prior), and SHCF (Ours).}
+\caption{Independent UMA geometry on $n{=}60$ strictly novel Flagship pairs. (a)~Histogram of paired $\Delta F_0{=}F_0^{\mathrm{SHCF}}-F_0^{\mathrm{PORMake}}$ (median $-0.31$\,eV\,\AA$^{-1}$; $37/60$ wins; Wilcoxon $p{=}0.0066$). (b)~HardFlow $t_{\mathrm{start}}$ sensitivity on the $n{=}500$ clash-validation panel ($\geq\!0.85$\,\AA{} validity). Leave-one-out $n{=}19$ details are in Table~\ref{tab:uma19}.}
 \label{fig:uma}
 \end{figure*}
 
@@ -754,7 +757,7 @@ The cell and element identities are identical across columns; only atomic coordi
 \begin{figure*}[p]
 \centering
 \includegraphics[width=\textwidth,height=0.80\textheight,keepaspectratio]{fig4_ablation_structures.pdf}
-\caption{Crystallographic panel for one generated recipe per row (MOF-1 to MOF-4). Columns: As-Assembled (PORMake), Uncoupled Chunk Flow, SHCF (Rigid-Noise Prior), and SHCF (Ours) ; per-panel $F_0$ (eV\,\AA$^{-1}$), d$E$ and bond retention are annotated beneath each structure.}
+\caption{High-capacity strictly novel showcases ($y^{\star}{\geq}2.2$\,mmol/g): PORMake assembly vs.\ SHCF (intra-cell bonds only, $d_{ij}{<}1.25(r_i^{\mathrm{cov}}{+}r_j^{\mathrm{cov}})$). Rows are the four largest paired $\Delta F_0$ wins from the UMA $n{=}60$ panel; titles list topology, $y^{\star}$, OOF $\hat{y}$, $F_0$ and $d_{\min}$.}
 \label{fig:struct}
 \end{figure*}
 
