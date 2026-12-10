@@ -1,0 +1,50 @@
+#!/bin/bash
+#PBS -N ab30_gen_ar
+#PBS -P ai4sus.spons
+#PBS -q standard_ext
+#PBS -l walltime=08:00:00
+#PBS -l select=1:ncpus=4:ngpus=1:mem=48gb
+#PBS -j oe
+#PBS -o after_break/ablation_30_dual_enc_jepa/logs/generate_staged.log
+cd "${PBS_O_WORKDIR:-$PWD}"
+# GPU guard: refuse to run on login/CPU nodes
+case "$(hostname -s)" in login*) echo "FATAL: GPU job on login node $(hostname -s) — use qsub"; exit 2;; esac
+nvidia-smi -L >/dev/null 2>&1 || { echo "FATAL: no CUDA GPU on $(hostname -s)"; exit 2; }
+source pragya/common_env.sh
+source after_break/ablation_30_dual_enc_jepa/pragya/env_staged.sh
+PY="${ABL30_PYTHON:-$JOINT_PYTHON}"
+# Prefer mode-specific Goal1 ckpt (cfm/translator); fall back to combined_ar
+MODE="${ABL30_G1_MODE:-translator}"
+CFM_START="${ABL30_CFM_START:-neighbour}"
+PRED_OUT="${ABL30_PRED}"
+if [ "$MODE" = "cfm" ]; then
+  if [ "$CFM_START" = "noise" ]; then
+    CKPT="${ABL30_GOAL1_CFM:-$ABL30_CKPT_DIR/goal1_cfm_noise.pt}"
+    [ -f "$CKPT" ] || CKPT="$ABL30_ROOT/clouds/goal1_cfm_noise_${ABL30_PROP}.pt"
+    PRED_OUT="${ABL30_PRED_CSV:-$ABL30_ROOT/results/pred_cfm_noise_${ABL30_PROP}.csv}"
+  else
+    CKPT="${ABL30_GOAL1_CFM:-$ABL30_CKPT_DIR/goal1_cfm.pt}"
+    [ -f "$CKPT" ] || CKPT="$ABL30_ROOT/clouds/goal1_cfm_${ABL30_PROP}.pt"
+    PRED_OUT="${ABL30_PRED_CSV:-$ABL30_ROOT/results/pred_cfm_${ABL30_PROP}.csv}"
+  fi
+else
+  CKPT="${ABL30_GOAL1_TRANSLATOR:-$ABL30_CKPT_DIR/goal1_translator.pt}"
+  [ -f "$CKPT" ] || CKPT="$ABL30_ROOT/clouds/goal1_translator_${ABL30_PROP}.pt"
+fi
+[ -f "$CKPT" ] || CKPT="$ABL30_COMBINED"
+[ -f "$CKPT" ] || CKPT="$ABL30_ROOT/clouds/combined_ar_${ABL30_PROP}.pt"
+test -f "$CKPT" || { echo "missing goal1/combined ckpt"; exit 1; }
+
+GEN_EXTRA=()
+if [ "$MODE" = "cfm" ]; then
+  GEN_EXTRA=(--n-steps "${ABL30_CFM_STEPS:-25}" --cfg-scale "${ABL30_CFG_SCALE:-1.5}" --start-mode "$CFM_START")
+fi
+
+pbs_banner "Ab30 generate mode=$MODE start=${CFM_START} ckpt=$CKPT k=${ABL30_GEN_K:-1}"
+"$PY" -u after_break/ablation_30_dual_enc_jepa/generate_combined_ar.py \
+  --ckpt "$CKPT" \
+  --queries "$ABL30_TEST" --pool-mofid "$ABL30_TRAIN" \
+  --k "${ABL30_GEN_K:-1}" --mode "${ABL30_GEN_MODE:-ar}" \
+  "${GEN_EXTRA[@]}" \
+  --out "$PRED_OUT" --device cuda
+pbs_banner "done → $PRED_OUT"

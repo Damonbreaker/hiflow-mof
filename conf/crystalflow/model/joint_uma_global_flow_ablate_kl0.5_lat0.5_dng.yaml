@@ -1,0 +1,26 @@
+# Ablation: rebalanced global + flow costs, with composition→DNG hard type bridge.
+#
+# Global:
+#   cost_natom=1, cost_lattice=0.5, cost_composition=1, beta(KLD)=0.5
+# Flow (lambda_flow=1):
+#   cost_coord=10, cost_type=1, cost_lattice=0.5
+defaults:
+  - joint_uma_global_flow
+  - _self_
+
+type_bridge: hard
+
+cost_natom: 1.0
+cost_lattice: 0.5
+cost_composition: 1.0
+beta: 0.5
+lambda_flow: 1.0
+
+flow:
+  cost_type: 1.0
+  cost_coord: 10.0
+  cost_lattice: 0.5
+  type_encoding: table
+  decoder:
+    pred_type: true
+    smooth: true

@@ -1,0 +1,13 @@
+# Ablation 17. Builtin radial MPNN (NequIP/Allegro stand-in) Stage 2.
+# Set encoder_checkpoint to a deployed NequIP .pth later if available.
+defaults:
+  - ab7_stage2_energy
+  - _self_
+
+_target_: after_break.mpnn_prior.TrainableMPNNPrior
+
+encoder_kind: nequip
+encoder_checkpoint: ""
+encoder_lr: 1.0e-4
+uma_task: odac
+pool: attn

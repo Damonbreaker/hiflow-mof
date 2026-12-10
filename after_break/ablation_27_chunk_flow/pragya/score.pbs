@@ -1,0 +1,21 @@
+#!/bin/bash
+#PBS -N ab27_score
+#PBS -P ai4sus.spons
+#PBS -q standard_ext
+#PBS -l walltime=02:00:00
+#PBS -l select=1:ncpus=8:mem=32gb
+#PBS -j oe
+#PBS -o after_break/ablation_27_chunk_flow/logs/score.log
+cd "${PBS_O_WORKDIR:-$PWD}"
+source pragya/common_env.sh
+source after_break/ablation_27_chunk_flow/pragya/env.sh
+
+OUT="$ABL27_OUT"
+[ "${ABL27_RETRIEVE_BY:-property}" = "mofid" ] && OUT="${ABL27_OUT}_mofid"
+test -f "$OUT/results.json" || { echo "missing $OUT/results.json"; exit 1; }
+PY="${ABL27_PYTHON:-$JOINT_PYTHON}"
+pbs_banner "Ablation-27 score $OUT"
+"$PY" -u after_break/ablation_27_chunk_flow/score_refined.py \
+    --results "$OUT" \
+    --out "$OUT/scores.json"
+pbs_banner "Ablation-27 score done"

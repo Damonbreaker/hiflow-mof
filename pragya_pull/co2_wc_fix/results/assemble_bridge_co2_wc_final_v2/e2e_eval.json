@@ -1,0 +1,140 @@
+{
+  "n_queries": 5000,
+  "min_dist_floor": 0.6,
+  "pre": {
+    "n_cif": 4998,
+    "valid_cif_rate": 0.9996,
+    "valid_given_assembled": 1.0,
+    "mean_min_dist": 1.062621793546976,
+    "property": {
+      "n": 4998,
+      "mae": 0.3472955307743105,
+      "rmse": 0.5447975657034704,
+      "pearson_r": 0.7907909399276899,
+      "scorer": "strict OOF fold model (template) / ensemble (de novo)"
+    }
+  },
+  "ref": {
+    "n_cif": 4998,
+    "valid_cif_rate": 0.9996,
+    "valid_given_refined": 1.0,
+    "valid_cif_rate_raw": 0.8788,
+    "valid_cif_rate_after_relief": 0.9996,
+    "mean_min_dist_raw": 0.8544537073298348,
+    "mean_min_dist": 0.926101674913023,
+    "clash_relief": true,
+    "refine_ckpt": "/home/chemical/phd/chz258281/~scratch/Jatin/Proj1/uma_aligned_pipeline/hydra/singlerun/ablation_31_co2_wc_mean_fd/chunk_cfm.pt",
+    "property": {
+      "n": 4998,
+      "mae": 0.4086001359926908,
+      "rmse": 0.5854622058040894,
+      "pearson_r": 0.7341520048946024,
+      "scorer": "same model as the paired pre CIF (leak-free)"
+    },
+    "property_ensemble": {
+      "n": 4998,
+      "mae": 0.36594789438792674,
+      "rmse": 0.5423786001775298,
+      "pearson_r": 0.768229711520044,
+      "scorer": "5-fold mean; for template-seeded rows 4/5 models trained on the template the refined CIF came from"
+    }
+  },
+  "novelty": {
+    "novel_recipe_rate": 0.0734,
+    "template_copy_rate": 0.9658,
+    "pormake_denovo_rate": 0.0338,
+    "novel_recipe_denovo_rate": 0.4604904632152589,
+    "note": "template rows reuse a verbatim ARC train CIF (exact recipe or nearest-recipe fallback); pormake_denovo rows are new 3D frameworks built from decomposed ARC building blocks"
+  },
+  "template_label_error": {
+    "note": "exact ARC label of the template CIF vs y* (template rows only)",
+    "n": 4829,
+    "mae": 0.34091172147442533,
+    "rmse": 0.5367912593239499,
+    "pearson_r": 0.8032551853521659
+  },
+  "baselines": {
+    "predict_train_mean": {
+      "mae": 0.6391334052297,
+      "rmse": 0.8364365279901991,
+      "pearson_r": null
+    },
+    "random_train_cif_label": {
+      "n": 5000,
+      "mae": 0.8462368608,
+      "rmse": 1.1793927484221969,
+      "pearson_r": -0.004450522715635528
+    },
+    "random_train_cif_surrogate_oof": {
+      "n": 5000,
+      "mae": 0.8340859184577984,
+      "rmse": 1.1618687769673168,
+      "pearson_r": -0.010916823747506393
+    }
+  },
+  "baseline_predict_train_mean_mae": 0.6391334052297,
+  "surrogate": {
+    "ckpt": "/home/chemical/phd/chz258281/~scratch/Jatin/Proj1/uma_aligned_pipeline/hydra/singlerun/ablation_30_co2_wc_staged/arc_co2_wc_surrogate.joblib",
+    "kind": "rdf_mlp_oof_ensemble",
+    "feature_version": "v2_rdf_pore",
+    "n_models": 5,
+    "target": "co2_wc (ARC, mmol/g working capacity)",
+    "surrogate_oof_mae": 0.1441116025334971,
+    "surrogate_oof_pearson": 0.9623401375458743,
+    "val_ensemble": {
+      "n": 3000,
+      "mae": 0.1258285361232643,
+      "rmse": 0.2002991899842477,
+      "pearson": 0.9685415165551162,
+      "baseline_mean_mae": 0.6125608457104444
+    },
+    "oof_leakage": {
+      "n_template_rows": 4829,
+      "n_scored_by_heldout_fold": 4829,
+      "n_template_outside_surrogate_train": 0,
+      "n_leaky": 0,
+      "max_abs_diff_vs_stored_oof": 4.76837158203125e-07,
+      "note": "template CIF scored only by the fold model whose training split excluded it (stored OOF prediction reproduced => same model, same CIF); templates outside the surrogate train subset were never seen by any fold model"
+    }
+  },
+  "surrogate_oof_mae": 0.1441116025334971,
+  "surrogate_oof_pearson": 0.9623401375458743,
+  "refine_effect": {
+    "n_paired": 4998,
+    "mean_delta_mae": 0.06130460521838036,
+    "median_delta": 0.047700732946395874,
+    "frac_improved": 0.40296118447378954,
+    "frac_worsened": 0.5970388155262105,
+    "frac_tied": 0.0,
+    "note": "delta = |ref - y*| - |pre - y*| per query; negative mean_delta_mae = refinement moves toward y*",
+    "scorer": "fold-matched (primary, leak-free)",
+    "by_source_template": {
+      "n_paired": 4829,
+      "mean_delta_mae": 0.06487079935109955,
+      "median_delta": 0.0499910879058838,
+      "frac_improved": 0.39635535307517084,
+      "frac_worsened": 0.6036446469248291,
+      "frac_tied": 0.0,
+      "note": "delta = |ref - y*| - |pre - y*| per query; negative mean_delta_mae = refinement moves toward y*"
+    },
+    "by_source_denovo": {
+      "n_paired": 169,
+      "mean_delta_mae": -0.04059569931949455,
+      "median_delta": -0.0550881028175354,
+      "frac_improved": 0.591715976331361,
+      "frac_worsened": 0.40828402366863903,
+      "frac_tied": 0.0,
+      "note": "delta = |ref - y*| - |pre - y*| per query; negative mean_delta_mae = refinement moves toward y*"
+    }
+  },
+  "refine_effect_ensemble_ref": {
+    "n_paired": 4998,
+    "mean_delta_mae": 0.01865236361361629,
+    "median_delta": 0.01765732600140571,
+    "frac_improved": 0.4583833533413365,
+    "frac_worsened": 0.5416166466586635,
+    "frac_tied": 0.0,
+    "note": "delta = |ref - y*| - |pre - y*| per query; negative mean_delta_mae = refinement moves toward y*",
+    "scorer": "pre strict OOF vs ref ensemble"
+  }
+}

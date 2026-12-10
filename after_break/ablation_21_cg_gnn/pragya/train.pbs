@@ -1,0 +1,28 @@
+#!/bin/bash
+#PBS -N ab21_train
+#PBS -P ai4sus.spons
+#PBS -q standard_ext
+#PBS -l walltime=24:00:00
+#PBS -l select=1:ncpus=8:ngpus=1:mem=48gb
+#PBS -j oe
+#PBS -o after_break/ablation_21_cg_gnn/logs/train.log
+#
+# Train the CG encoder (contrastive + property heads) and write cg_report.json with
+# the distinguishability, same-parent retrieval and property-probe diagnostics
+# against composition and mean-pooled-UMA baselines.
+cd "${PBS_O_WORKDIR:-$PWD}"
+source pragya/common_env.sh
+source after_break/ablation_21_cg_gnn/pragya/env.sh
+for s in train val test; do test -s "$ABL21_CACHE/cg_$s.pt" || { echo "Missing cache $s; run submit.sh cache"; exit 1; }; done
+test -f "$ABL21_LABELS" || { echo "Missing $ABL21_LABELS"; exit 1; }
+EXTRA=()
+[ "$ABL21_AXIS" = "1" ] && EXTRA+=(--axis-init)
+[ -n "${ODAC_EMBED_DIR:-}" ] && EXTRA+=(--uma-dir "$ODAC_EMBED_DIR")
+pbs_banner "Ablation-21 train $ABL21_TAG"
+"${ABL21_PYTHON:-$JOINT_PYTHON}" -u after_break/ablation_21_cg_gnn/train_cg_encoder.py \
+    --cache-dir "$ABL21_CACHE" --labels "$ABL21_LABELS" --out-dir "$ABL21_OUT" \
+    --backbone "$ABL21_BACKBONE" --hidden "$ABL21_HIDDEN" --layers "$ABL21_LAYERS" \
+    --cutoff "$ABL21_CUTOFF" --epochs "$ABL21_EPOCHS" --steps "$ABL21_STEPS" \
+    --con-weight "$ABL21_CON_WEIGHT" --prop-weight "$ABL21_PROP_WEIGHT" ${EXTRA[@]+"${EXTRA[@]}"}
+test -f "$ABL21_OUT/cg_report.json" || exit 1
+pbs_banner "Ablation-21 train done"

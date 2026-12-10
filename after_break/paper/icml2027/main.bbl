@@ -1,0 +1,183 @@
+\begin{thebibliography}{23}
+\providecommand{\natexlab}[1]{#1}
+\providecommand{\url}[1]{\texttt{#1}}
+\expandafter\ifx\csname urlstyle\endcsname\relax
+  \providecommand{\doi}[1]{doi: #1}\else
+  \providecommand{\doi}{doi: \begingroup \urlstyle{rm}\Url}\fi
+
+\bibitem[Assran et~al.(2023)Assran, Duval, Misra, Ballas, Vincent, Rabbat,
+  LeCun, and Synnaeve]{assran2023jepa}
+Assran, M., Duval, Q., Misra, I., Ballas, N., Vincent, P., Rabbat, M., LeCun,
+  Y., and Synnaeve, G.
+\newblock Self-supervised learning from images with a joint-embedding
+  predictive architecture ({JEPA}).
+\newblock \emph{Proceedings of the IEEE/CVF Conference on Computer Vision and
+  Pattern Recognition}, pp.\  15619--15629, 2023.
+
+\bibitem[Badrinarayanan et~al.(2025)Badrinarayanan, Magar, Antony, Meda, and
+  Barati~Farimani]{kang2025mofgpt}
+Badrinarayanan, S., Magar, R., Antony, A., Meda, R.~S., and Barati~Farimani, A.
+\newblock {MOFGPT}: Generative design of metal-organic frameworks using
+  language models.
+\newblock \emph{arXiv preprint arXiv:2506.00198}, 2025.
+
+\bibitem[Bitzek et~al.(2006)Bitzek, Koskinen, G{\"a}hler, Moseler, and
+  Gumbsch]{bitzek2006fire}
+Bitzek, E., Koskinen, P., G{\"a}hler, F., Moseler, M., and Gumbsch, P.
+\newblock Structural relaxation made simple.
+\newblock \emph{Physical Review Letters}, 97\penalty0 (17):\penalty0 170201,
+  2006.
+
+\bibitem[Burner et~al.(2023)Burner, Luo, White, Mirmiran, Kwon, Boyd, Maley,
+  Gibaldi, Simrod, Ogden, and Woo]{burner2023arcmof}
+Burner, J., Luo, J., White, A., Mirmiran, A., Kwon, O., Boyd, P.~G., Maley,
+  S.~M., Gibaldi, M., Simrod, S., Ogden, V., and Woo, T.~K.
+\newblock {ARC-MOF}: A diverse database of metal--organic frameworks with
+  {DFT}-derived partial atomic charges and descriptors for machine learning.
+\newblock \emph{Chemistry of Materials}, 35\penalty0 (3):\penalty0 900--916,
+  2023.
+\newblock \doi{10.1021/acs.chemmater.2c02485}.
+
+\bibitem[Dey et~al.(2026)Dey, Das~Gupta, Wei, Omee, and Hu]{dey2026uflowcsp}
+Dey, S., Das~Gupta, D., Wei, L., Omee, S.~S., and Hu, J.
+\newblock {uFlowCSP}: Crystal structure prediction using mean flow generative
+  models.
+\newblock \emph{arXiv preprint arXiv:2609.09799}, 2026.
+
+\bibitem[Egg et~al.(2026)Egg, Sullivan, Tadmor, and Martiniani]{omatgflash2026}
+Egg, T., Sullivan, H.~W., Tadmor, E.~B., and Martiniani, S.
+\newblock {OMatG-flash}: An all-atom flow map with reinforce adjoint matching
+  for scalable materials discovery.
+\newblock \emph{arXiv preprint arXiv:2609.26402}, 2026.
+
+\bibitem[Fu et~al.(2024)Fu, Xie, Rosen, Jaakkola, and Smith]{fu2024mofdiff}
+Fu, X., Xie, T., Rosen, A.~S., Jaakkola, T., and Smith, J.
+\newblock {MOFDiff}: Coarse-grained diffusion for metal--organic framework
+  design.
+\newblock \emph{International Conference on Learning Representations}, 2024.
+\newblock URL \url{https://openreview.net/forum?id=0VBsoluxR2}.
+
+\bibitem[Geng et~al.(2025)Geng, Deng, Bai, Kolter, and He]{geng2025meanflow}
+Geng, Z., Deng, M., Bai, X., Kolter, J.~Z., and He, K.
+\newblock {Mean} flows for one-step generative modeling.
+\newblock \emph{Advances in Neural Information Processing Systems ({NeurIPS})},
+  2025.
+\newblock \doi{10.52202/085713-2534}.
+
+\bibitem[Ho \& Salimans(2022)Ho and Salimans]{ho2022cfg}
+Ho, J. and Salimans, T.
+\newblock Classifier-free diffusion guidance.
+\newblock \emph{arXiv preprint arXiv:2207.12598}, 2022.
+
+\bibitem[Jiao et~al.(2023)Jiao, Huang, Lin, Han, Chen, Lu, and
+  Liu]{jiao2023diffcsp}
+Jiao, R., Huang, W., Lin, P., Han, J., Chen, P., Lu, Y., and Liu, Y.
+\newblock Crystal structure prediction by joint equivariant diffusion.
+\newblock \emph{Advances in Neural Information Processing Systems}, 2023.
+
+\bibitem[Jiao et~al.(2025)Jiao, Wu, Huang, Song, Ouyang, Rong, Xu, Wang, Zhou,
+  Ma, Liu, and Liu]{wu2025mofbfn}
+Jiao, R., Wu, H., Huang, W., Song, Y., Ouyang, Y., Rong, Y., Xu, T., Wang, P.,
+  Zhou, H., Ma, W.-Y., Liu, J., and Liu, Y.
+\newblock {MOF-BFN}: Metal-organic frameworks structure prediction via bayesian
+  flow networks.
+\newblock \emph{Advances in Neural Information Processing Systems ({NeurIPS})},
+  2025.
+
+\bibitem[Kim et~al.(2025)Kim, Kim, Kim, Park, and Ahn]{kim2024mofflow}
+Kim, N., Kim, S., Kim, M., Park, J., and Ahn, S.
+\newblock {MOFFlow}: Flow matching for structure prediction of metal-organic
+  frameworks.
+\newblock \emph{International Conference on Learning Representations ({ICLR})},
+  2025.
+\newblock URL \url{https://openreview.net/forum?id=dln3lzuGQo}.
+
+\bibitem[Larsen et~al.(2017)Larsen, Mortensen, Blomqvist, Castelli,
+  Christensen, Du{\l}ak, Friis, Groves, Hammer, Hargus, et~al.]{larsen2017ase}
+Larsen, A.~H., Mortensen, J.~J., Blomqvist, J., Castelli, I.~E., Christensen,
+  R., Du{\l}ak, M., Friis, J., Groves, M.~N., Hammer, B., Hargus, C., et~al.
+\newblock The atomic simulation environment---a python library for working with
+  atoms.
+\newblock \emph{Journal of Physics: Condensed Matter}, 29\penalty0
+  (27):\penalty0 273002, 2017.
+
+\bibitem[Lee et~al.(2021)Lee, Kim, Cho, Lee, Lee, Cho, and Kim]{lee2023pormake}
+Lee, S., Kim, B., Cho, H.~M., Lee, H., Lee, S.~Y., Cho, E.~S., and Kim, J.
+\newblock Computational screening of trillions of metal--organic frameworks for
+  high-performance methane storage.
+\newblock \emph{ACS Applied Materials \& Interfaces}, 13\penalty0
+  (20):\penalty0 23647--23654, 2021.
+\newblock \doi{10.1021/acsami.1c02471}.
+
+\bibitem[Li et~al.(2025)Li, Alim, and Azizan]{hardflow2025}
+Li, Z., Alim, K., and Azizan, N.
+\newblock {HardFlow}: Hard-constrained sampling for flow-matching models via
+  trajectory optimization.
+\newblock \emph{arXiv preprint arXiv:2511.08425}, 2025.
+
+\bibitem[Lipman et~al.(2023)Lipman, Chen, Ben-Hamu, Nickel, and
+  Le]{lipman2023flow}
+Lipman, Y., Chen, R. T.~Q., Ben-Hamu, H., Nickel, M., and Le, M.
+\newblock Flow matching for generative modeling.
+\newblock \emph{International Conference on Learning Representations}, 2023.
+
+\bibitem[Luo et~al.(2025)Luo, Wang, Wang, Shao, Lv, Wang, Wang, and
+  Ma]{luo2025crystalflow}
+Luo, X., Wang, Z., Wang, Q., Shao, X., Lv, J., Wang, L., Wang, Y., and Ma, Y.
+\newblock {CrystalFlow}: a flow-based generative model for crystalline
+  materials.
+\newblock \emph{Nature Communications}, 16:\penalty0 9267, 2025.
+\newblock \doi{10.1038/s41467-025-64364-4}.
+
+\bibitem[Ong et~al.(2013)Ong, Richards, Jain, Hautier, Kocher, Cholia, Gunter,
+  Chevrier, Persson, and Ceder]{ong2013pymatgen}
+Ong, S.~P., Richards, W.~D., Jain, A., Hautier, G., Kocher, M., Cholia, S.,
+  Gunter, D., Chevrier, V.~L., Persson, K.~A., and Ceder, G.
+\newblock Python materials genomics (pymatgen): A robust, open-source python
+  library for materials analysis.
+\newblock \emph{Computational Materials Science}, 68:\penalty0 314--319, 2013.
+
+\bibitem[Park et~al.(2024)Park, Yan, Zhu, Huerta, Chaudhuri, Cooper, Foster,
+  and Tajkhorshid]{park2024ghp}
+Park, H., Yan, X., Zhu, R., Huerta, E.~A., Chaudhuri, S., Cooper, D., Foster,
+  I., and Tajkhorshid, E.
+\newblock A generative artificial intelligence framework based on a molecular
+  diffusion model for the design of metal-organic frameworks for carbon
+  capture.
+\newblock \emph{Communications Chemistry}, 7:\penalty0 21, 2024.
+\newblock \doi{10.1038/s42004-023-01090-2}.
+
+\bibitem[Tong et~al.(2024)Tong, Fatras, Malkin, Huguet, Zhang, Rector-Brooks,
+  Wolf, and Bengio]{tong2024otcfm}
+Tong, A., Fatras, K., Malkin, N., Huguet, G., Zhang, Y., Rector-Brooks, J.,
+  Wolf, G., and Bengio, Y.
+\newblock Improving and generalizing flow-based generative models with
+  minibatch optimal transport.
+\newblock \emph{Transactions on Machine Learning Research}, 2024.
+\newblock URL \url{https://openreview.net/forum?id=CT1uhTphER}.
+
+\bibitem[Wood et~al.(2025)Wood, Dzamba, Fu, Gao, Shuaibi, Barroso-Luque,
+  Abdelmaqsoud, Gharakhanyan, Kitchin, Levine, et~al.]{wood2025uma}
+Wood, B.~M., Dzamba, M., Fu, X., Gao, M., Shuaibi, M., Barroso-Luque, L.,
+  Abdelmaqsoud, K., Gharakhanyan, V., Kitchin, J.~R., Levine, D.~S., et~al.
+\newblock {UMA}: A family of universal models for atoms.
+\newblock \emph{arXiv preprint arXiv:2506.23971}, 2025.
+
+\bibitem[Xie et~al.(2022)Xie, Fu, Ganea, Barzilay, and Jaakkola]{xie2022cdvae}
+Xie, T., Fu, X., Ganea, O.-E., Barzilay, R., and Jaakkola, T.
+\newblock {CDVAE}: Crystal diffusion variational autoencoder for periodic
+  material generation.
+\newblock \emph{International Conference on Learning Representations}, 2022.
+\newblock URL \url{https://openreview.net/forum?id=03RLpj-tc_}.
+
+\bibitem[Zeni et~al.(2025)Zeni, Pinsler, Z{\"u}gner, Fowler, Horton, Fu, Wang,
+  Shysheya, Crabb{\'e}, Sun, Smith, Nguyen, Schulz, Lewis, Huang, Lu, Zhou,
+  Yang, Hao, Li, et~al.]{zeni2025mattergen}
+Zeni, C., Pinsler, R., Z{\"u}gner, D., Fowler, A., Horton, M., Fu, X., Wang,
+  Z., Shysheya, A., Crabb{\'e}, J., Sun, L., Smith, J., Nguyen, B., Schulz, H.,
+  Lewis, S., Huang, C.-W., Lu, Z., Zhou, Y., Yang, H., Hao, H., Li, J., et~al.
+\newblock A generative model for inorganic materials design.
+\newblock \emph{Nature}, 639:\penalty0 624--632, 2025.
+\newblock \doi{10.1038/s41586-025-08628-5}.
+
+\end{thebibliography}

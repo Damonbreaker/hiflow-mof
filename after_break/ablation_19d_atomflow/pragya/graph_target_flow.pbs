@@ -1,0 +1,116 @@
+#!/bin/bash
+#PBS -N ab19d_gtf
+#PBS -P ai4sus.spons
+#PBS -q standard_ext
+#PBS -l walltime=24:00:00
+#PBS -l select=1:ncpus=8:ngpus=1:mem=128gb
+#PBS -j oe
+#PBS -o after_break/ablation_19d_atomflow/logs/graph_target_flow.log
+#
+# Ablation 19 Climax v2 (single GPU job, zero inter-job race):
+#   1) Build/verify MPNN Crystal-Graph Index + BB=1.0 / pool spread diagnostics
+#   2) Train & val-gate Graph-Energy Compatibility + Latent Energy Ascent
+#   3) Diverse Crystal-Graph Selection -> Live UMA Energy-Gradient Graph Targeting
+#      -> Live l0_l1_l2 Node Re-encode -> Stage-3 Atom Flow -> Honest UMA Top-1
+
+cd "${PBS_O_WORKDIR:-$PWD}"
+source pragya/common_env.sh
+source after_break/ablation_7_energy_cond/pragya/env.sh
+source after_break/ablation_19d_atomflow/pragya/env.sh
+
+PY="${JOINT_PYTHON:-python}"
+test -f "$ABL19D_CLOUD" || { echo "Missing cloud $ABL19D_CLOUD"; exit 1; }
+compgen -G "$ABL7_STAGE3_DIR"'/epoch=*.ckpt' >/dev/null \
+  || test -f "$ABL7_STAGE3_DIR/last.ckpt" || {
+    echo "No Ablation-7 Stage-3 ckpt in $ABL7_STAGE3_DIR"
+    exit 1
+}
+
+GRAPH_INDEX="$ABL19D_RESULTS/crystal_graph_index.pt"
+VAL_CACHE="$ABL19D_RESULTS/val_crystal_graph_cache.pt"
+ASCENT_CKPT="$ABL19D_RESULTS/graph_energy_ascent.pt"
+
+if [ ! -f "$GRAPH_INDEX" ] || [ ! -f "$VAL_CACHE" ] || [ "${ABL19D_REBUILD_GRAPH_INDEX:-0}" = "1" ]; then
+    pbs_banner "Step 1/3: Build MPNN Crystal-Graph Index + Spread Diagnostics"
+    "$PY" -u after_break/scripts/build_crystal_graph_index.py \
+        --cloud "$ABL19D_CLOUD" \
+        --uma-train "${JOINT_UMA_EMBED_TRAIN:-}" \
+        --uma-val "${JOINT_UMA_EMBED_VAL:-}" \
+        --uma-test "${JOINT_UMA_EMBED_TEST:-}" \
+        --val-pt "$ODAC_DATA_ROOT/val.pt" \
+        --val-csv "$ABL19D_VAL_CSV" \
+        --test-pt "$ODAC_DATA_ROOT/test.pt" \
+        --test-csv "$ABL19D_QUERY_CSV" \
+        --old-bb-index "$ABL19D_RESULTS/bb_energy_index.pt" \
+        --out-dir "$ABL19D_RESULTS" \
+        --diag-queries "$ABL19D_MAX_QUERIES" \
+        --pool "${ABL19D_GRAPH_POOL:-48}" \
+        --k "$ABL19D_K"
+else
+    echo "Reusing existing $GRAPH_INDEX and $VAL_CACHE"
+fi
+
+if [ ! -f "$ASCENT_CKPT" ] || [ "${ABL19D_RETRAIN_ASCENT:-0}" = "1" ]; then
+    pbs_banner "Step 2/3: Train & Val-Gate Query-Energy Graph Scorer + Latent Ascent"
+    "$PY" -u after_break/scripts/train_graph_energy_ascent.py \
+        --cloud "$ABL19D_CLOUD" \
+        --graph-index "$GRAPH_INDEX" \
+        --val-graph-cache "$VAL_CACHE" \
+        --stage2-dir "$ABL7_STAGE2_DIR" \
+        --out-dir "$ABL19D_RESULTS" \
+        --epochs "${ABL19D_ASCENT_EPOCHS:-18}" \
+        --ascent-steps "${ABL19D_ASCENT_STEPS:-5}"
+else
+    echo "Reusing existing $ASCENT_CKPT"
+fi
+
+pbs_banner "Step 3/3: Targeted Crystal-Graph -> Stage-3 Atom Flow -> Honest UMA Top-1"
+UMA_ARG=()
+if [ -n "${UMA_CHECKPOINT:-}" ] && [ -f "${UMA_CHECKPOINT}" ]; then
+    UMA_ARG=(--uma-checkpoint "$UMA_CHECKPOINT")
+fi
+
+"$PY" -u after_break/scripts/generate_targeted_graph_flow.py \
+    --run-dir "$ABL7_STAGE3_DIR" \
+    --cloud "$ABL19D_CLOUD" \
+    --graph-index "$GRAPH_INDEX" \
+    --ascent-ckpt "$ASCENT_CKPT" \
+    "${UMA_ARG[@]}" \
+    --query-csv "$ABL19D_QUERY_CSV" \
+    --results-root "$ABL19D_RESULTS" \
+    --num-queries "$ABL19D_MAX_QUERIES" \
+    --neighbors "$ABL19D_K" \
+    --pool "${ABL19D_GRAPH_POOL:-48}" \
+    --diversity-weight "${ABL19D_DIVERSITY_WEIGHT:-0.65}" \
+    --target-steps "${ABL19D_TARGET_STEPS:-12}" \
+    --neighbor-weight "$ABL7_NEIGHBOR_WEIGHT" \
+    --type-neighbor-weight "${ABL19D_TYPE_WEIGHT:-$ABL7_NEIGHBOR_WEIGHT}" \
+    --ode-steps "${ABL19D_ODE:-100}" \
+    --batch-size "${ABL19D_BATCH:-4}" \
+    --same-n
+
+FLOW_OUT="$ABL19D_RESULTS/graph_target_flow_k${ABL19D_K}_q${ABL19D_MAX_QUERIES}"
+TOP1_OUT="$ABL19D_RESULTS/graph_target_flow_top1_uma_q${ABL19D_MAX_QUERIES}"
+PRE_OUT="$ABL19D_RESULTS/targeted_pre_flow_k${ABL19D_K}_q${ABL19D_MAX_QUERIES}"
+
+"$PY" - <<PY
+import torch
+from pathlib import Path
+
+expect_k5 = int("$ABL19D_K") * int("$ABL19D_MAX_QUERIES")
+expect_q = int("$ABL19D_MAX_QUERIES")
+for path_str, min_expect in [
+    ("$PRE_OUT/eval_gen.pt", int(0.8 * expect_k5)),
+    ("$FLOW_OUT/eval_gen.pt", int(0.8 * expect_k5)),
+    ("$TOP1_OUT/eval_gen.pt", int(0.8 * expect_q)),
+]:
+    p = Path(path_str)
+    assert p.is_file(), f"missing {p}"
+    d = torch.load(p, map_location="cpu", weights_only=False)
+    n = int(d["num_atoms"].numel())
+    es = d.get("eval_setting", {})
+    print(f"{p.parent.name}: n={n} rule={es.get('rule')} non_anchor_cos={es.get('non_anchor_graph_cos')}")
+    assert n >= min_expect, f"{p} has too few crystals: {n} < {min_expect}"
+PY
+
+pbs_banner "Ablation-19 Targeted Crystal-Graph Flow DONE"

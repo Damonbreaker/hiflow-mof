@@ -1,0 +1,10 @@
+defaults:
+  - ab14_ascent
+  - _self_
+
+_target_: after_break.mpnn_prior.TrainableObjectivePrior
+
+encoder_kind: mace
+encoder_checkpoint: ""
+encoder_lr: 1.0e-4
+uma_task: odac

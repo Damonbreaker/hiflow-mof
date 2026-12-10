@@ -1,0 +1,52 @@
+# Standalone CrystalFlow CSP training (original ixsluo/CrystalFlow CSP task).
+#
+# From each input structure (CrystDataset batch):
+#   FIXED (not denoised):  num_atoms, atom_types  (N + composition)
+#   TARGET at t=1:         lattice_polar, frac_coords  (ground truth)
+#   SOURCE at t=0:         random lattice + random fractional coords
+#
+# CSPNet learns velocity fields for lattice + coords only (pred_type=false).
+_target_: diffcsp.pl_modules.flow.CSPFlow
+
+time_dim: 256
+latent_dim: 0
+cost_coord: 10.0
+cost_lattice: 1.0
+max_neighbors: 20
+radius: 7.0
+timesteps: 1000
+source_mode: random
+lattice_polar: true
+lattice_polar_sigma: 0.1
+ot: false
+
+decoder:
+  _target_: diffcsp.pl_modules.cspnet.CSPNet
+  hidden_dim: 512
+  latent_dim: 0
+  lattice_dim: 6
+  max_atoms: 100
+  num_layers: 6
+  act_fn: silu
+  dis_emb: sin
+  num_freqs: 128
+  rec_emb: none
+  num_millers: 5
+  edge_style: fc
+  max_neighbors: ${model.max_neighbors}
+  cutoff: ${model.radius}
+  ln: true
+  ip: false
+  pred_type: false
+  smooth: false
+
+beta_scheduler:
+  _target_: diffcsp.pl_modules.diff_utils.BetaScheduler
+  timesteps: ${model.timesteps}
+  scheduler_mode: cosine
+
+sigma_scheduler:
+  _target_: diffcsp.pl_modules.diff_utils.SigmaScheduler
+  timesteps: ${model.timesteps}
+  sigma_begin: 0.005
+  sigma_end: 0.5

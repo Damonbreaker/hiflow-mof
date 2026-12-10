@@ -1,0 +1,40 @@
+# Ablation 12. The aligned code is concat(mean, sum/150) of the UMA nodes.
+# Lattice and composition read a mean-channel projection of that code.
+# ΔN reads predicted_sum − neighbor_sum. Costs match the previous Stage 2.
+_target_: after_break.jepa_prior.JEPANeighborPrior
+
+latent_dim: 384
+node_feature_dim: 384
+hidden_dim: 384
+fc_num_layers: 1
+normalize_uma_input: false
+
+delta_min: -30
+delta_max: 30
+sum_pool: true
+cost_sum: 1.0
+count_sees_neighbor_n: false
+anchor_absolute_n: false
+absolute_n_min: 1
+absolute_n_max: 150
+cost_latent: 1.0
+cost_natom: 1.0
+cost_composition: 1.0
+cost_lattice: 0.3
+beta: 0.01
+kl_warmup_epochs: 10
+normalize_bit_weights: true
+energy_n_basis: 50
+
+encode_num_atoms: false
+n_decode: sample
+init_ckpt: null
+freeze_n_head: false
+neighbor_table_path: null
+
+composition_metal_mode: sample
+composition_metal_topk: 3
+posterior_metal_mode: top1
+posterior_metal_topk: 1
+composition_min_quota: 1.5
+max_sane_loss: 1000.0

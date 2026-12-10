@@ -1,0 +1,212 @@
+{
+  "summary": {
+    "ckpt": "ckpt/smoke_C/joint_cf.pt",
+    "atom_type_mode": "fixed",
+    "flow_lattice": true,
+    "hardflow": true,
+    "schedule": "sequential",
+    "shuffle_y": false,
+    "n_structures": 3,
+    "n_ok": 3,
+    "median_volume_ratio_pred": 1.0000247643635969,
+    "median_frac_type_changed": 0.0,
+    "errors": [],
+    "protected_files_check": {
+      "n_protected": 8,
+      "n_present": 8,
+      "changed": [],
+      "ok": true
+    }
+  },
+  "rows": [
+    {
+      "query_id": "r_m2__o2_o19__sxc__denovo",
+      "y": 1.2,
+      "joint_cif": "/media/user/New/Jatin/phd/uma_aligned_pipeline/uma_aligned_pipeline/after_break/ablation_34_crystalflow_joint/results/cf_smoke_refine/r_m2__o2_o19__sxc__denovo__joint.cif",
+      "status": "ok",
+      "stages": [
+        {
+          "stage": "metal",
+          "n_chunks": 3,
+          "n_type_changes": 0,
+          "lattice_flowed": false
+        },
+        {
+          "stage": "linker",
+          "n_chunks": 11,
+          "n_type_changes": 0,
+          "lattice_flowed": true,
+          "k_in": [
+            2.3863027095794678,
+            2.4917259216308594,
+            4.1414337158203125,
+            -0.2594706416130066,
+            0.002485312055796385,
+            0.0006702032405883074
+          ],
+          "k_out": [
+            2.3863508701324463,
+            2.4919066429138184,
+            4.141234397888184,
+            -0.2592851519584656,
+            0.0022836504504084587,
+            0.000867183378431946
+          ]
+        }
+      ],
+      "atom_type_mode": "fixed",
+      "flow_lattice": true,
+      "schedule": "sequential",
+      "hardflow": true,
+      "left_handed_input_flipped": false,
+      "n_atoms": 218,
+      "n_type_changed": 0,
+      "frac_type_changed": 0.0,
+      "volume_ratio_pred": 1.0000296196226466,
+      "k_in": [
+        2.3863027095794678,
+        2.4917259216308594,
+        4.1414337158203125,
+        -0.2594706416130066,
+        0.002485312055796385,
+        0.0006702032405883074
+      ],
+      "k_out": [
+        2.3863508753920195,
+        2.491906601970698,
+        4.141234368457247,
+        -0.25928517111177346,
+        0.002283650454709479,
+        0.0008671833316108324
+      ],
+      "max_atom_shift": 0.10414093777348031,
+      "mean_atom_shift": 0.02257314437647667
+    },
+    {
+      "query_id": "r_m1__o7_o59__fsc__denovo",
+      "y": 1.2,
+      "joint_cif": "/media/user/New/Jatin/phd/uma_aligned_pipeline/uma_aligned_pipeline/after_break/ablation_34_crystalflow_joint/results/cf_smoke_refine/r_m1__o7_o59__fsc__denovo__joint.cif",
+      "status": "ok",
+      "stages": [
+        {
+          "stage": "metal",
+          "n_chunks": 1,
+          "n_type_changes": 0,
+          "lattice_flowed": false
+        },
+        {
+          "stage": "linker",
+          "n_chunks": 9,
+          "n_type_changes": 0,
+          "lattice_flowed": true,
+          "k_in": [
+            3.4958035945892334,
+            3.85750675201416,
+            3.006371259689331,
+            0.03666522726416588,
+            -0.016651876270771027,
+            -0.022486113011837006
+          ],
+          "k_out": [
+            3.495842218399048,
+            3.8576853275299072,
+            3.006178855895996,
+            0.03683987259864807,
+            -0.016841355711221695,
+            -0.02228611893951893
+          ]
+        }
+      ],
+      "atom_type_mode": "fixed",
+      "flow_lattice": true,
+      "schedule": "sequential",
+      "hardflow": true,
+      "left_handed_input_flipped": false,
+      "n_atoms": 219,
+      "n_type_changed": 0,
+      "frac_type_changed": 0.0,
+      "volume_ratio_pred": 1.0000247643635969,
+      "k_in": [
+        3.4958035945892334,
+        3.85750675201416,
+        3.006371259689331,
+        0.03666522726416588,
+        -0.016651876270771027,
+        -0.022486113011837006
+      ],
+      "k_out": [
+        3.4958422687940596,
+        3.857685339098117,
+        3.0061788214615386,
+        0.03683987154831132,
+        -0.016841355108601866,
+        -0.022286119552645877
+      ],
+      "max_atom_shift": 0.04899372168231428,
+      "mean_atom_shift": 0.0179765701785217
+    },
+    {
+      "query_id": "r_m2__o12_o21__fsc__denovo",
+      "y": 1.2,
+      "joint_cif": "/media/user/New/Jatin/phd/uma_aligned_pipeline/uma_aligned_pipeline/after_break/ablation_34_crystalflow_joint/results/cf_smoke_refine/r_m2__o12_o21__fsc__denovo__joint.cif",
+      "status": "ok",
+      "stages": [
+        {
+          "stage": "metal",
+          "n_chunks": 2,
+          "n_type_changes": 0,
+          "lattice_flowed": false
+        },
+        {
+          "stage": "linker",
+          "n_chunks": 6,
+          "n_type_changes": 0,
+          "lattice_flowed": true,
+          "k_in": [
+            2.992370843887329,
+            3.0107924938201904,
+            2.3947322368621826,
+            -0.18030495941638947,
+            -0.05553774908185005,
+            -0.019169839099049568
+          ],
+          "k_out": [
+            2.992366313934326,
+            3.0109682083129883,
+            2.394528388977051,
+            -0.18012504279613495,
+            -0.0557735413312912,
+            -0.018954146653413773
+          ]
+        }
+      ],
+      "atom_type_mode": "fixed",
+      "flow_lattice": true,
+      "schedule": "sequential",
+      "hardflow": true,
+      "left_handed_input_flipped": false,
+      "n_atoms": 88,
+      "n_type_changed": 0,
+      "frac_type_changed": 0.0,
+      "volume_ratio_pred": 0.9999672378678494,
+      "k_in": [
+        2.992370843887329,
+        3.0107924938201904,
+        2.3947322368621826,
+        -0.18030495941638947,
+        -0.05553774908185005,
+        -0.019169839099049568
+      ],
+      "k_out": [
+        2.9923663091307158,
+        3.0109682182502504,
+        2.3945284039898733,
+        -0.18012504028902496,
+        -0.05577354412080856,
+        -0.018954146867963068
+      ],
+      "max_atom_shift": 0.04311000918003123,
+      "mean_atom_shift": 0.01900857280744627
+    }
+  ]
+}

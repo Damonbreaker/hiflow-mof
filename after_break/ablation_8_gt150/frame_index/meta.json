@@ -1,0 +1,34 @@
+{
+  "filter": "natoms >= 151 and mof_name not in Nle150",
+  "seed": 42,
+  "ratios": {
+    "train": 0.6,
+    "val": 0.2,
+    "test": 0.2
+  },
+  "dropped_shared_mof_frames": 437,
+  "dropped_shared_mofs": 190,
+  "counts": {
+    "train": {
+      "frames": 58291,
+      "mofs": 3112
+    },
+    "val": {
+      "frames": 19484,
+      "mofs": 1037
+    },
+    "test": {
+      "frames": 19413,
+      "mofs": 1037
+    }
+  },
+  "natoms_min": 151,
+  "natoms_max": 794,
+  "natoms_median": 253.0,
+  "energy_total_mean_train": -1873.321452895515,
+  "energy_total_std_train": 633.9755636921572,
+  "train_n_with_one_frame": 2,
+  "train_n_with_at_least_two": 396,
+  "train_frames_with_a_same_n_partner": 58289,
+  "out": "/media/user/New/Jatin/phd/uma_aligned_pipeline/uma_aligned_pipeline/after_break/ablation_8_gt150/frame_index"
+}

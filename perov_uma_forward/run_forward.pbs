@@ -1,0 +1,71 @@
+#!/bin/bash
+#PBS -N perov_uma_fwd
+#PBS -P ai4sus.spons
+#PBS -q standard
+#PBS -l walltime=12:00:00
+#PBS -l select=1:ncpus=8:ngpus=1
+#PBS -j oe
+#PBS -o perov_uma_forward.log
+
+set -euo pipefail
+
+echo "================ PEROV UMA FORWARD STARTED ================"
+date
+hostname
+
+PACK_DIR="${PACK_DIR:-${PROJECT_DIR:-$PBS_O_WORKDIR}}"
+cd "$PACK_DIR"
+
+if [ -f .env ]; then
+    set -a
+    source .env
+    set +a
+fi
+
+export PYTHONPATH="$PACK_DIR"
+unset PROJECT_ROOT
+export PYTHONNOUSERSITE=1
+export PYTHONUNBUFFERED=1
+
+if [ -x "$PACK_DIR/.venv/bin/python" ]; then
+    PY="$PACK_DIR/.venv/bin/python"
+elif [ -n "${PYTHON_BIN:-}" ] && [ -x "$PYTHON_BIN" ]; then
+    PY="$PYTHON_BIN"
+else
+    echo "ERROR: set up ./.venv (./setup_env.sh) or export PYTHON_BIN=/path/to/python"
+    exit 1
+fi
+
+if [ -z "${UMA_CHECKPOINT:-}" ] || [ ! -f "$UMA_CHECKPOINT" ]; then
+    echo "ERROR: UMA_CHECKPOINT in .env must point to uma-s-1p2.pt"
+    exit 1
+fi
+
+echo "PACK_DIR=$PACK_DIR"
+echo "PYTHON=$PY"
+echo "UMA_CHECKPOINT=$UMA_CHECKPOINT"
+"$PY" --version
+nvidia-smi
+
+"$PY" "$PACK_DIR/scripts/check_env.py"
+
+FORWARD_BATCH_SIZE="${FORWARD_BATCH_SIZE:-4}"
+EMBED_BATCH_SIZE="${EMBED_BATCH_SIZE:-8}"
+
+echo ""
+echo "--- Step 1: CrystDataset smoke test ---"
+"$PY" "$PACK_DIR/scripts/01_test_cryst_dataset.py"
+
+echo ""
+echo "--- Step 2: UMA forward smoke test ($FORWARD_BATCH_SIZE crystals) ---"
+"$PY" "$PACK_DIR/scripts/02_uma_forward.py" --device cuda --batch-size "$FORWARD_BATCH_SIZE"
+
+echo ""
+echo "--- Step 3: save all embeddings ---"
+"$PY" "$PACK_DIR/scripts/03_save_uma_embeddings.py" \
+  --device cuda \
+  --batch-size "$EMBED_BATCH_SIZE" \
+  --overwrite
+
+echo "================ PEROV UMA FORWARD FINISHED ================"
+date

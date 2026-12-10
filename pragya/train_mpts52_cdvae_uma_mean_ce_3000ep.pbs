@@ -1,0 +1,88 @@
+#!/bin/bash
+#PBS -N mpts52_a1_3k
+#PBS -P ai4sus.spons
+#PBS -q standard
+#PBS -l walltime=48:00:00
+#PBS -l select=1:ncpus=24:ngpus=1
+#PBS -j oe
+#PBS -o pragya/logs/mpts52_cdvae_uma_mean_ce_3000ep.log
+#
+# A1 continuation: same MPTS-52 UMA mean + CE run (v6), raise max epochs to
+# 3000 (match CrystalFlow CSP budget). Early-stop if val_loss does not improve
+# for 50 epochs. Resumes hydra.run.dir with existing ckpt (prefer last.ckpt).
+
+cd "${PBS_O_WORKDIR:-$PWD}"
+source pragya/common_env.sh
+
+UPDATED_ROOT="$PIPELINE_ROOT/baselines/updated_Cdvae"
+UPSTREAM="$UPDATED_ROOT/cdvae_upstream"
+if [ ! -x "$CDVAE_PYTHON" ]; then
+    echo "CDVAE_PYTHON is not executable: $CDVAE_PYTHON"
+    exit 1
+fi
+
+UMA_EMBEDDINGS_ROOT="${UMA_EMBEDDINGS_ROOT:-$PIPELINE_ROOT/outputs/uma_embeddings}"
+export UMA_EMBEDDINGS_ROOT
+if [ -f "$UPDATED_ROOT/pragya/set_uma_embeds.sh" ]; then
+    # shellcheck disable=SC1091
+    source "$UPDATED_ROOT/pragya/set_uma_embeds.sh" mpts_52
+else
+    export UMA_EMBED_TRAIN="$UMA_EMBEDDINGS_ROOT/mpts_52/train_uma_l012.pt"
+    export UMA_EMBED_VAL="$UMA_EMBEDDINGS_ROOT/mpts_52/val_uma_l012.pt"
+    export UMA_EMBED_TEST="$UMA_EMBEDDINGS_ROOT/mpts_52/test_uma_l012.pt"
+fi
+for split in train val test; do
+    test -f "$UMA_EMBEDDINGS_ROOT/mpts_52/${split}_uma_l012.pt" || {
+        echo "Missing UMA cache: $UMA_EMBEDDINGS_ROOT/mpts_52/${split}_uma_l012.pt"
+        exit 1
+    }
+done
+test -f "$PIPELINE_ROOT/data/mpts_52/train.csv" || {
+    echo "Missing $PIPELINE_ROOT/data/mpts_52/train.csv"
+    exit 1
+}
+
+export PROJECT_ROOT="$UPSTREAM"
+export PYTHONPATH="$UPSTREAM:${PYTHONPATH:-}"
+export HYDRA_JOBS="$UPDATED_ROOT/outputs/hydra_jobs"
+export WABDB_DIR="$UPDATED_ROOT/outputs/wandb"
+export HYDRA_FULL_ERROR=1
+mkdir -p "$HYDRA_JOBS" "$WABDB_DIR" "$PIPELINE_ROOT/pragya/logs"
+
+# Keep same expname + dated folder so Lightning resumes (do not rename).
+EXPNAME=mpts52-cdvae-uma-mean-ce-1000ep-v6
+RUN_DIR="${A1_RUN_DIR:-$HYDRA_JOBS/singlerun/2026-08-11/$EXPNAME}"
+if [ ! -d "$RUN_DIR" ] || ! compgen -G "$RUN_DIR"'/*.ckpt' >/dev/null; then
+    RUN_DIR="$(find "$HYDRA_JOBS/singlerun" -type d -name "$EXPNAME" \
+      -exec sh -c 'compgen -G "$1"/*.ckpt >/dev/null && echo "$1"' _ {} \; \
+      | sort | tail -1)"
+fi
+if [ -z "${RUN_DIR:-}" ] || [ ! -d "$RUN_DIR" ]; then
+    echo "ERROR: no resume dir with checkpoints for $EXPNAME"
+    exit 1
+fi
+echo "A1→3000 HYDRA_JOBS=$HYDRA_JOBS"
+echo "A1→3000 RUN_DIR=$RUN_DIR"
+ls -lt "$RUN_DIR"/*.ckpt | head
+
+pbs_banner "A1 MPTS-52 UMA mean+CE continue to 3000 ep (ES patience=50)"
+"$CDVAE_PYTHON" -u "$UPDATED_ROOT/pragya/run_cdvae_hydra.py" \
+  data=mpts_52 \
+  "$(hydra_path_override data.root_path "$PIPELINE_ROOT/data/mpts_52")" \
+  data.graph_method=none \
+  data.train_max_epochs=3000 \
+  data.early_stopping_patience=50 \
+  train.early_stopping.verbose=true \
+  train.model_checkpoints.save_last=true \
+  model=vae_mean_ce \
+  expname="$EXPNAME" \
+  "$(hydra_path_override hydra.run.dir "$RUN_DIR")" \
+  data.preprocess_workers=24 \
+  train.pl_trainer.gpus=1 \
+  train.pl_trainer.num_sanity_val_steps=0 \
+  logging.val_check_interval=1 \
+  logging.wandb.mode="$WANDB_MODE" \
+  logging.wandb.group=mpts52-mean-ablations \
+  logging.wandb.name=a1-mean-ce-3000ep-es50
+
+pbs_banner "A1 3000-ep continuation done"

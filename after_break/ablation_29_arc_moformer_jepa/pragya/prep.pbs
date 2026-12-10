@@ -1,0 +1,56 @@
+#!/bin/bash
+#PBS -N ab29_prep
+#PBS -P ai4sus.spons
+#PBS -q standard_ext
+#PBS -l walltime=04:00:00
+#PBS -l select=1:ncpus=8:mem=48gb
+#PBS -j oe
+#PBS -o after_break/ablation_29_arc_moformer_jepa/logs/prep.log
+cd "${PBS_O_WORKDIR:-$PWD}"
+source pragya/common_env.sh
+source after_break/ablation_29_arc_moformer_jepa/pragya/env.sh
+PY="${ABL29_PYTHON:-$JOINT_PYTHON}"
+
+if [ ! -f "$ABL29_ARC_ROOT/overall_process.csv" ]; then
+  echo "ERROR: missing $ABL29_ARC_ROOT/overall_process.csv"
+  exit 1
+fi
+
+READY=0
+if [ "${ABL29_SKIP_PREP_IF_READY}" = "1" ] \
+  && [ -s "$ABL29_TRAIN" ] && [ -s "$ABL29_VAL" ] && [ -s "$ABL29_TEST" ] \
+  && [ -s "$ABL29_PAIRS" ] && [ -s "$ABL29_PAIRS_VAL" ]; then
+  READY=1
+  echo "prep skip: tables+pairs already present"
+fi
+
+if [ "$READY" != "1" ]; then
+  if [ ! -s "$ABL29_TRAIN" ] || [ ! -s "$ABL29_VAL" ] || [ ! -s "$ABL29_TEST" ]; then
+    "$PY" -u after_break/ablation_29_arc_moformer_jepa/build_arc_mofid_table.py \
+      --arc-root "$ABL29_ARC_ROOT" \
+      --out "$ABL29_TABLE" \
+      --process "$ABL29_PROCESS" \
+      --prop-col "$ABL29_PROP_COL" \
+      --max-rows "$ABL29_MAX_ROWS" \
+      --geo-order
+  else
+    echo "reuse existing mofid split CSVs"
+  fi
+
+  if [ ! -s "$ABL29_PAIRS" ]; then
+    "$PY" -u after_break/ablation_29_arc_moformer_jepa/build_jepa_pairs.py \
+      --mofid-csv "$ABL29_TRAIN" --out "$ABL29_PAIRS" --k "$ABL29_K"
+  else
+    echo "reuse $ABL29_PAIRS"
+  fi
+
+  if [ ! -s "$ABL29_PAIRS_VAL" ]; then
+    "$PY" -u after_break/ablation_29_arc_moformer_jepa/build_jepa_pairs.py \
+      --mofid-csv "$ABL29_VAL" --out "$ABL29_PAIRS_VAL" --k "$ABL29_K"
+  else
+    echo "reuse $ABL29_PAIRS_VAL"
+  fi
+fi
+
+ls -lah "$ABL29_TRAIN" "$ABL29_VAL" "$ABL29_TEST" "$ABL29_PAIRS" "$ABL29_PAIRS_VAL"
+echo "prep done"

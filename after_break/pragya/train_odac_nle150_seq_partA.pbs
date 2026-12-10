@@ -1,0 +1,75 @@
+#!/bin/bash
+#PBS -N odac_seqA
+#PBS -P ai4sus.spons
+#PBS -q standard
+#PBS -l walltime=48:00:00
+#PBS -l select=1:ncpus=16:ngpus=1
+#PBS -j oe
+#PBS -o after_break/logs/odac_nle150_seq_partA.log
+#
+# Sequential Part A on FairChem ODAC N<=150 (qsub from the pipeline root):
+#   cached UMA [N,384] (uma-s-1p2, odac, l0+l1+l2) → mean pool → VAE 384
+#   → bitwise N (8 unsigned bits) / lattice / composition heads.
+#   KL 0.01 (linear warm-up 10 ep), natom 1, lattice 0.5, composition 0.5.
+#   max 1000 epochs, early stop on val_loss with patience 50.
+# Single GPU on purpose: the model is ~0.6M parameters of MLPs on cached
+# features, so DDP would add communication cost without speeding it up.
+#
+# Resumable: resubmit this same script after a walltime kill; diffcsp/run.py
+# resumes from $SEQ_PARTA_RUN_DIR/last.ckpt. After training it fits
+# latent_stats.pt (Gaussian over train-split mu) for generation.
+
+cd "${PBS_O_WORKDIR:-$PWD}"
+source pragya/common_env.sh
+source after_break/pragya/seq_env.sh
+
+RUN_DIR="$SEQ_PARTA_RUN_DIR"
+mkdir -p "$RUN_DIR"
+ls -lt "$RUN_DIR"/*.ckpt 2>/dev/null | head || echo "(no ckpt yet — fresh run)"
+
+pbs_banner "Seq Part A ODAC N<=150 (max 1000 ep, ES patience 50)"
+"$JOINT_PYTHON" -u diffcsp/run.py \
+  --config-dir "$SEQ_CONF_DIR" \
+  data=odac_nle150_joint \
+  model=seq_uma_prior \
+  model.n_min=1 \
+  model.n_max=150 \
+  expname=odac_nle150-seq-partA-prior \
+  "$(hydra_path_override hydra.run.dir "$RUN_DIR")" \
+  data.datamodule.batch_size.train=64 \
+  data.datamodule.batch_size.val=64 \
+  data.datamodule.batch_size.test=64 \
+  data.datamodule.num_workers.train=8 \
+  data.datamodule.num_workers.val=4 \
+  data.datamodule.num_workers.test=4 \
+  data.train_max_epochs=1000 \
+  data.early_stopping_patience=50 \
+  train.early_stopping.verbose=true \
+  train.model_checkpoints.save_last=true \
+  train.pl_trainer.devices=1 \
+  train.pl_trainer.max_epochs=1000 \
+  train.pl_trainer.gradient_clip_val=1.0 \
+  train.pl_trainer.gradient_clip_algorithm=norm \
+  data.preprocess_workers=16 \
+  'logging.epoch_summary.metrics=[loss,n_loss,n_nll,lattice_loss,composition_loss,kld_loss,beta,n_accuracy,composition_top1,composition_exact,lattice_mae_lengths,lattice_mae_angles]' \
+  logging.wandb.mode="$WANDB_MODE" \
+  logging.wandb.group=odac_nle150-seq \
+  logging.wandb.name=seq-partA-prior-es50
+status=$?
+if [ $status -ne 0 ]; then
+    echo "Part A training exited with $status (walltime/crash): resubmit to resume from last.ckpt"
+    exit $status
+fi
+
+pbs_banner "Seq Part A: fit latent_stats.pt (aggregate posterior)"
+"$JOINT_PYTHON" -u after_break/scripts/fit_latent_stats.py --run-dir "$RUN_DIR" || {
+    echo "fit_latent_stats failed"
+    exit 1
+}
+
+pbs_banner "Seq Part A: prior sample check (N / volume / composition vs train)"
+"$JOINT_PYTHON" -u after_break/scripts/check_prior_samples.py --run-dir "$RUN_DIR" \
+    || echo "check_prior_samples failed (non-fatal)"
+
+pbs_banner "Seq Part A ODAC done"
+ls -lt "$RUN_DIR"

@@ -1,0 +1,20 @@
+#!/bin/bash
+#PBS -N ab23_block
+#PBS -P ai4sus.spons
+#PBS -q standard_ext
+#PBS -l walltime=02:00:00
+#PBS -l select=1:ncpus=16:mem=48gb
+#PBS -j oe
+#PBS -o after_break/ablation_23_block_energy/logs/block_energy.log
+#
+# Ablation 23: which building block (metal / linker / topology) explains total-energy
+# differences? CPU only, reads the Ablation-21 SBU cache. CO2 crystals are dropped.
+cd "${PBS_O_WORKDIR:-$PWD}"
+source pragya/common_env.sh
+CACHE="${ABL21_CACHE:-after_break/ablation_21_cg_gnn/cache}"
+for s in train val test; do test -s "$CACHE/cg_$s.pt" || { echo "Missing $CACHE/cg_$s.pt; run ablation_21 submit.sh cache"; exit 1; }; done
+pbs_banner "Ablation-23 block energy"
+"${ABL23_PYTHON:-$JOINT_PYTHON}" -u after_break/ablation_23_block_energy/block_energy.py \
+    --cache-dir "$CACHE" --out after_break/ablation_23_block_energy/block_energy.json \
+    --drop-molecules "${ABL23_DROP:-CO2}" --n-boot "${ABL23_BOOT:-500}"
+pbs_banner "Ablation-23 done"

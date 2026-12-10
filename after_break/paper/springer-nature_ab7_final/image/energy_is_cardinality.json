@@ -1,0 +1,12 @@
+{
+  "n_frames": 39580,
+  "n_mofs": 2020,
+  "corr_energy_N": -0.9777028646229196,
+  "r2_energy_from_N": 0.9557483287446769,
+  "r2_energy_from_comp": 0.992626806880088,
+  "r2_energy_per_atom_from_comp": 0.9575576853493819,
+  "r2_co2_uptake_log1p_from_comp": 0.264673947859686,
+  "n_co2_uptake": 1344,
+  "r2_h2o_uptake_log1p_from_comp": 0.03279322828824449,
+  "n_h2o_uptake": 1373
+}

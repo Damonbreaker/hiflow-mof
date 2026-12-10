@@ -1,0 +1,74 @@
+#!/bin/bash
+#PBS -N cdvae_g150_t
+#PBS -P ai4sus.spons
+#PBS -q standard
+#PBS -l walltime=48:00:00
+#PBS -l select=1:ncpus=8:ngpus=1:mem=128gb
+#PBS -j oe
+#PBS -o logs/cdvae_gt150_train.log
+#
+# Original CDVAE on ODAC N>150, after the CrystalNN cache is complete.
+# The run directory is fixed, and last.ckpt is written every 2000 steps.
+# Resubmit this same script after a walltime kill. It does not rebuild graphs
+# and it does not write into odac_nle150_max150.
+
+cd "$HOME/~scratch/Jatin/Proj1/odac25_uma/cdvae_mp20_paper"
+mkdir -p logs outputs/hydra_jobs outputs/wandb
+
+PY="${CDVAE_PYTHON:-$HOME/.conda/envs/cdvae/bin/python}"
+PIPELINE="$HOME/~scratch/Jatin/Proj1/cdvae_official/uma_aligned_pipeline"
+UPSTREAM="$PWD/cdvae_upstream"
+CACHE_DIR="$UPSTREAM/data/odac_gt150/crystalnn_cache"
+
+export PROJECT_ROOT="$UPSTREAM"
+export HYDRA_JOBS="$PWD/outputs/hydra_jobs"
+export WABDB_DIR="$PWD/outputs/wandb"
+export CDVAE_GRAPH_CACHE="$CACHE_DIR"
+export PYTHONPATH="$UPSTREAM${PYTHONPATH:+:$PYTHONPATH}"
+export SETUPTOOLS_USE_DISTUTILS=local
+printf 'PROJECT_ROOT=%s\nHYDRA_JOBS=%s\nWABDB_DIR=%s\n' \
+  "$PROJECT_ROOT" "$HYDRA_JOBS" "$WABDB_DIR" > "$UPSTREAM/.env"
+
+test -x "$PY" || { echo "Missing $PY"; exit 1; }
+for split in train val test; do
+  test -f "$CACHE_DIR/$split/COMPLETE" || { echo "Cache incomplete: $CACHE_DIR/$split"; exit 1; }
+done
+
+module load cuda/11.8 2>/dev/null || true
+# The env's protobuf/abseil needs GLIBCXX_3.4.30; /lib64/libstdc++.so.6 is older.
+ENV_LIB="$(cd "$(dirname "$PY")/../lib" && pwd)"
+export LD_LIBRARY_PATH="$ENV_LIB${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+if ! strings "$ENV_LIB/libstdc++.so.6" 2>/dev/null | grep -q GLIBCXX_3.4.30; then
+  echo "$ENV_LIB/libstdc++.so.6 lacks GLIBCXX_3.4.30"
+  exit 1
+fi
+"$PY" -c "
+import sys
+sys.path.insert(0, '$PIPELINE/after_break/cdvae_gt150')
+from train_from_cache import _patch_distutils
+_patch_distutils()
+import google.protobuf, pytorch_lightning, inspect
+from pytorch_lightning.callbacks import ModelCheckpoint
+params = inspect.signature(ModelCheckpoint.__init__).parameters
+assert 'every_n_train_steps' in params, sorted(params)
+print('imports ok', pytorch_lightning.__version__)
+" || exit 1
+echo "=== CDVAE ODAC train from cache data=odac_gt150 ==="
+echo "start: $(date)  host: $(hostname)"
+echo "expname=odac_gt150_max794  lr=1e-4"
+"$PY" -u "$PIPELINE/after_break/cdvae_gt150/train_from_cache.py" \
+  data=odac_gt150 \
+  expname=odac_gt150_max794 \
+  optim.optimizer.lr=1e-4 \
+  train.pl_trainer.gpus=1 \
+  train.pl_trainer.num_sanity_val_steps=0 \
+  logging.val_check_interval=1 \
+  logging.wandb.mode=disabled \
+  "hydra.run.dir='$HYDRA_JOBS/singlerun/odac_gt150_max794'"
+status=$?
+echo "exit $status at $(date)"
+if [ $status -ne 0 ]; then
+  echo "Resubmit this script to continue from last.ckpt"
+  exit $status
+fi
+echo "=== CDVAE ODAC train done: $(date) ==="

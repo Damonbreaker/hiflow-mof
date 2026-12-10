@@ -1,0 +1,14 @@
+# Ablation: composition → hard type source, DNG velocity, and categorical
+# endpoint supervision. The classifier sees every interpolated flow state and
+# is re-projected to a discrete element after each ODE step at inference.
+defaults:
+  - joint_uma_global_flow_ablate_comp_dng
+  - _self_
+
+flow:
+  # Retain the comp_dng objective exactly, then add a CDVAE-comparable
+  # categorical atom-type term.
+  cost_type_class: 1.0
+  type_class_reproject: true
+  decoder:
+    pred_type_class: true

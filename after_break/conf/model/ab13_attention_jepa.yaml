@@ -1,0 +1,30 @@
+# Ablation 13, Stage 1. Shared extensive attention pool.
+# Teacher: true crystal. Student: cross-MOF neighbor, conditioned on query energy.
+# One decoder, L1 on ΔN. Lattice and composition are the next stage.
+_target_: after_break.attention_jepa.AttentionJEPAPrior
+
+latent_dim: 384
+node_feature_dim: 384
+hidden_dim: 384
+fc_num_layers: 1
+normalize_uma_input: false
+pool: mean
+
+neighbor_table_path: null
+train_embeddings_path: null
+cost_latent: 1.0
+cost_delta: 1.0
+absolute_n_max: 150
+energy_n_basis: 50
+max_sane_loss: 10000.0
+
+encode_num_atoms: false
+n_decode: sample
+init_ckpt: null
+freeze_n_head: false
+n_loss: bitwise
+n_min: 1
+n_max: 150
+beta: 0.01
+kl_warmup_epochs: 10
+normalize_bit_weights: true

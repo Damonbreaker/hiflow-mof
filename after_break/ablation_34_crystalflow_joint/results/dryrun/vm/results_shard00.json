@@ -1,0 +1,188 @@
+{
+  "summary": {
+    "ckpt": "ckpt/smoke_vm/joint_cfm.pt",
+    "atom_type_mode": "valence_masked",
+    "freeze_types": false,
+    "apply_lattice": false,
+    "shuffle_y": false,
+    "n_structures": 6,
+    "n_ok": 6,
+    "median_frac_type_changed": 0.0,
+    "protected_files_check": {
+      "n_protected": 8,
+      "n_present": 8,
+      "changed": [],
+      "ok": true
+    }
+  },
+  "rows": [
+    {
+      "query_id": "r_m12__o11_o11__bcu__denovo",
+      "y": 1.2,
+      "joint_cif": "/media/user/New/Jatin/phd/uma_aligned_pipeline/uma_aligned_pipeline/after_break/ablation_34_crystalflow_joint/results/dryrun/vm/r_m12__o11_o11__bcu__denovo__joint.cif",
+      "status": "ok",
+      "stages": [
+        {
+          "pass": 1,
+          "stage": "metal",
+          "n_chunks": 8,
+          "n_type_changes": 0
+        },
+        {
+          "pass": 1,
+          "stage": "linker",
+          "n_chunks": 8,
+          "n_type_changes": 0
+        }
+      ],
+      "atom_type_mode": "valence_masked",
+      "freeze_types": false,
+      "n_atoms": 184,
+      "n_type_changed": 0,
+      "frac_type_changed": 0.0,
+      "n_atoms_touched": 176,
+      "mean_chunk_rms": 0.020376928521277024,
+      "max_atom_shift": 0.04022248729983314
+    },
+    {
+      "query_id": "r_m15__o1_o17__nbo__denovo",
+      "y": 1.2,
+      "joint_cif": "/media/user/New/Jatin/phd/uma_aligned_pipeline/uma_aligned_pipeline/after_break/ablation_34_crystalflow_joint/results/dryrun/vm/r_m15__o1_o17__nbo__denovo__joint.cif",
+      "status": "ok",
+      "stages": [
+        {
+          "pass": 1,
+          "stage": "metal",
+          "n_chunks": 6,
+          "n_type_changes": 0
+        },
+        {
+          "pass": 1,
+          "stage": "linker",
+          "n_chunks": 24,
+          "n_type_changes": 0
+        }
+      ],
+      "atom_type_mode": "valence_masked",
+      "freeze_types": false,
+      "n_atoms": 288,
+      "n_type_changed": 0,
+      "frac_type_changed": 0.0,
+      "n_atoms_touched": 288,
+      "mean_chunk_rms": 0.022454597883185053,
+      "max_atom_shift": 0.04280100868447413
+    },
+    {
+      "query_id": "r_m15__o6_o23__cdn__denovo",
+      "y": 1.2,
+      "joint_cif": "/media/user/New/Jatin/phd/uma_aligned_pipeline/uma_aligned_pipeline/after_break/ablation_34_crystalflow_joint/results/dryrun/vm/r_m15__o6_o23__cdn__denovo__joint.cif",
+      "status": "ok",
+      "stages": [
+        {
+          "pass": 1,
+          "stage": "metal",
+          "n_chunks": 8,
+          "n_type_changes": 0
+        },
+        {
+          "pass": 1,
+          "stage": "linker",
+          "n_chunks": 16,
+          "n_type_changes": 0
+        }
+      ],
+      "atom_type_mode": "valence_masked",
+      "freeze_types": false,
+      "n_atoms": 416,
+      "n_type_changed": 0,
+      "frac_type_changed": 0.0,
+      "n_atoms_touched": 416,
+      "mean_chunk_rms": 0.030050250778970614,
+      "max_atom_shift": 0.0574372221803309
+    },
+    {
+      "query_id": "r_m18__o1_o23__pcu__denovo",
+      "y": 1.2,
+      "joint_cif": "/media/user/New/Jatin/phd/uma_aligned_pipeline/uma_aligned_pipeline/after_break/ablation_34_crystalflow_joint/results/dryrun/vm/r_m18__o1_o23__pcu__denovo__joint.cif",
+      "status": "ok",
+      "stages": [
+        {
+          "pass": 1,
+          "stage": "metal",
+          "n_chunks": 1,
+          "n_type_changes": 0
+        },
+        {
+          "pass": 1,
+          "stage": "linker",
+          "n_chunks": 3,
+          "n_type_changes": 0
+        }
+      ],
+      "atom_type_mode": "valence_masked",
+      "freeze_types": false,
+      "n_atoms": 62,
+      "n_type_changed": 0,
+      "frac_type_changed": 0.0,
+      "n_atoms_touched": 62,
+      "mean_chunk_rms": 0.029162719805861693,
+      "max_atom_shift": 0.05745098375265223
+    },
+    {
+      "query_id": "r_m1__o10_o101__fsc__denovo",
+      "y": 1.2,
+      "joint_cif": "/media/user/New/Jatin/phd/uma_aligned_pipeline/uma_aligned_pipeline/after_break/ablation_34_crystalflow_joint/results/dryrun/vm/r_m1__o10_o101__fsc__denovo__joint.cif",
+      "status": "ok",
+      "stages": [
+        {
+          "pass": 1,
+          "stage": "metal",
+          "n_chunks": 1,
+          "n_type_changes": 0
+        },
+        {
+          "pass": 1,
+          "stage": "linker",
+          "n_chunks": 1,
+          "n_type_changes": 0
+        }
+      ],
+      "atom_type_mode": "valence_masked",
+      "freeze_types": false,
+      "n_atoms": 87,
+      "n_type_changed": 0,
+      "frac_type_changed": 0.0,
+      "n_atoms_touched": 15,
+      "mean_chunk_rms": 0.010576118343570591,
+      "max_atom_shift": 0.03354292605211203
+    },
+    {
+      "query_id": "r_m1__o3_o9__pcu__denovo",
+      "y": 1.2,
+      "joint_cif": "/media/user/New/Jatin/phd/uma_aligned_pipeline/uma_aligned_pipeline/after_break/ablation_34_crystalflow_joint/results/dryrun/vm/r_m1__o3_o9__pcu__denovo__joint.cif",
+      "status": "ok",
+      "stages": [
+        {
+          "pass": 1,
+          "stage": "metal",
+          "n_chunks": 1,
+          "n_type_changes": 0
+        },
+        {
+          "pass": 1,
+          "stage": "linker",
+          "n_chunks": 3,
+          "n_type_changes": 0
+        }
+      ],
+      "atom_type_mode": "valence_masked",
+      "freeze_types": false,
+      "n_atoms": 113,
+      "n_type_changed": 0,
+      "frac_type_changed": 0.0,
+      "n_atoms_touched": 113,
+      "mean_chunk_rms": 0.0203705102691656,
+      "max_atom_shift": 0.04509949161076916
+    }
+  ]
+}

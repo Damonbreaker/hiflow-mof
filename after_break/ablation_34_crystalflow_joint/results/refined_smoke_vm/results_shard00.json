@@ -1,0 +1,76 @@
+{
+  "summary": {
+    "ckpt": "ckpt/smoke_vm/joint_cfm.pt",
+    "atom_type_mode": "valence_masked",
+    "freeze_types": false,
+    "apply_lattice": false,
+    "shuffle_y": false,
+    "n_structures": 2,
+    "n_ok": 2,
+    "median_frac_type_changed": 0.0,
+    "protected_files_check": {
+      "n_protected": 8,
+      "n_present": 8,
+      "changed": [],
+      "ok": true
+    }
+  },
+  "rows": [
+    {
+      "query_id": "r_m12__o11_o11__bcu__denovo",
+      "y": 1.2,
+      "joint_cif": "/media/user/New/Jatin/phd/uma_aligned_pipeline/uma_aligned_pipeline/after_break/ablation_34_crystalflow_joint/results/refined_smoke_vm/r_m12__o11_o11__bcu__denovo__joint.cif",
+      "status": "ok",
+      "stages": [
+        {
+          "pass": 1,
+          "stage": "metal",
+          "n_chunks": 8,
+          "n_type_changes": 0
+        },
+        {
+          "pass": 1,
+          "stage": "linker",
+          "n_chunks": 8,
+          "n_type_changes": 0
+        }
+      ],
+      "atom_type_mode": "valence_masked",
+      "freeze_types": false,
+      "n_atoms": 184,
+      "n_type_changed": 0,
+      "frac_type_changed": 0.0,
+      "n_atoms_touched": 176,
+      "mean_chunk_rms": 0.020376928521277024,
+      "max_atom_shift": 0.04022248729983314
+    },
+    {
+      "query_id": "r_m12__o12_o22__bcu__denovo",
+      "y": 1.2,
+      "joint_cif": "/media/user/New/Jatin/phd/uma_aligned_pipeline/uma_aligned_pipeline/after_break/ablation_34_crystalflow_joint/results/refined_smoke_vm/r_m12__o12_o22__bcu__denovo__joint.cif",
+      "status": "ok",
+      "stages": [
+        {
+          "pass": 1,
+          "stage": "metal",
+          "n_chunks": 8,
+          "n_type_changes": 0
+        },
+        {
+          "pass": 1,
+          "stage": "linker",
+          "n_chunks": 8,
+          "n_type_changes": 0
+        }
+      ],
+      "atom_type_mode": "valence_masked",
+      "freeze_types": false,
+      "n_atoms": 232,
+      "n_type_changed": 0,
+      "frac_type_changed": 0.0,
+      "n_atoms_touched": 224,
+      "mean_chunk_rms": 0.030448705067445483,
+      "max_atom_shift": 0.05968093573076953
+    }
+  ]
+}

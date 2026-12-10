@@ -1,0 +1,69 @@
+#!/bin/bash
+#PBS -N cdvae_odac_1k
+#PBS -P ai4sus.spons
+#PBS -q standard_ext
+#PBS -l walltime=12:00:00
+#PBS -l select=1:ncpus=8:ngpus=1
+#PBS -j oe
+#PBS -o after_break/logs/cdvae_odac_first1000_metrics.log
+#
+# Rescore the finished CDVAE ODAC eval_gen.pt using the first 1000 crystals.
+# Does not regenerate. Leaves eval_metrics.json (all 2000) in place.
+# qsub from the uma_aligned_pipeline root.
+
+cd "${PBS_O_WORKDIR:-$PWD}"
+source pragya/common_env.sh
+
+CDVAE_ROOT="${CDVAE_ROOT:-$HOME/~scratch/Jatin/Proj1/odac25_uma/cdvae_mp20_paper}"
+CDVAE_ODAC="${CDVAE_ODAC:-$CDVAE_ROOT/outputs/hydra_jobs/singlerun/2026-09-01/odac_nle150_max150}"
+GT_FILE="${GT_FILE:-$PIPELINE_ROOT/data/odac_nle150/test.csv}"
+CF_ROOT="$PIPELINE_ROOT/baselines/crystalflow"
+GEN_NJOBS="${GEN_NJOBS:-8}"
+MAX_CRYSTALS="${MAX_CRYSTALS:-1000}"
+
+test -f "$CDVAE_ODAC/eval_gen.pt" || { echo "Missing $CDVAE_ODAC/eval_gen.pt"; exit 1; }
+test -f "$GT_FILE" || { echo "Missing $GT_FILE"; exit 1; }
+
+CF_PY=""
+for cand in \
+    "${METRICS_PYTHON:-}" \
+    "$HOME/.conda/envs/crystalflow/bin/python" \
+    "$HOME/~scratch/Jatin/Proj1/cdvae_reproduction/miniconda_cdvae_org/bin/python" \
+    "${JOINT_PYTHON:-}"
+do
+    [ -n "$cand" ] && [ -x "$cand" ] || continue
+    if "$cand" -c "import matminer, pymatgen, smact, p_tqdm" 2>/dev/null; then
+        CF_PY="$cand"
+        break
+    fi
+done
+test -n "$CF_PY" || { echo "No metrics python with matminer"; exit 1; }
+
+echo "CDVAE run: $CDVAE_ODAC"
+echo "metrics:   $CF_PY"
+echo "first $MAX_CRYSTALS crystals"
+
+run_metrics() {
+    "$CF_PY" -u after_break/scripts/compute_gen_metrics.py \
+        --root-path "$CDVAE_ODAC" \
+        --gt-file "$GT_FILE" \
+        --crystalflow-root "$CF_ROOT" \
+        --eval-model-name mp20 \
+        --max-crystals "$MAX_CRYSTALS" \
+        -j "$GEN_NJOBS" \
+        "$@"
+}
+
+pbs_banner "CDVAE ODAC first $MAX_CRYSTALS (SMACT on)"
+run_metrics
+pbs_banner "CDVAE ODAC first $MAX_CRYSTALS (ignore SMACT)"
+run_metrics --ignore-smact
+
+cp -f "$CDVAE_ODAC/eval_metrics_first${MAX_CRYSTALS}.json" \
+    "$CDVAE_ROOT/results/eval_metrics_odac_nle150_first${MAX_CRYSTALS}.json"
+cp -f "$CDVAE_ODAC/eval_metrics_first${MAX_CRYSTALS}_ignore_smact.json" \
+    "$CDVAE_ROOT/results/eval_metrics_odac_nle150_first${MAX_CRYSTALS}_ignore_smact.json"
+
+echo "---- first $MAX_CRYSTALS ----"
+cat "$CDVAE_ROOT/results/eval_metrics_odac_nle150_first${MAX_CRYSTALS}.json"
+pbs_banner "CDVAE ODAC first $MAX_CRYSTALS done"

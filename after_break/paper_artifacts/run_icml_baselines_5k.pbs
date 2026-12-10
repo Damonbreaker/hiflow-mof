@@ -1,0 +1,59 @@
+#!/bin/bash
+#PBS -N icml_base_5k
+#PBS -P ai4sus.spons
+#PBS -q standard_ext
+#PBS -l walltime=06:00:00
+#PBS -l select=1:ncpus=16:ngpus=1:mem=64gb
+#PBS -j oe
+#PBS -m n
+#PBS -o after_break/paper_artifacts/logs/icml_baselines_5k.log
+# Publication run: reload shared_cache Cond-AR/CVAE + PORMake recipe cache from the 1k job,
+# complete all 5,000 test queries, write run_5k/ tables + plots.
+# Does NOT modify Flagship checkpoints or assemble_bridge_* folders.
+cd "${PBS_O_WORKDIR:-$PWD}"
+case "$(hostname -s)" in login*) echo "FATAL: login node"; exit 2;; esac
+source pragya/common_env.sh
+source after_break/ablation_30_dual_enc_jepa/pragya/env_staged.sh
+A30=after_break/ablation_30_dual_enc_jepa
+PA=after_break/paper_artifacts
+export PYTHONPATH="$PWD/$A30:$PWD/$PA${PYTHONPATH:+:$PYTHONPATH}"
+PY="${PAPER_PYTHON:-${ABL30_PYTHON:-$JOINT_PYTHON}}"
+BRIDGE="${PAPER_BRIDGE_MS3ALL:-$PWD/$A30/results/assemble_bridge_co2_wc_ms3all_n64}"
+SUR="${PAPER_EVAL_PROP:-${ABL30_SURROGATE:-$ABL30_CKPT_DIR/arc_co2_wc_surrogate.joblib}}"
+G2="${ABL30_GOAL2:-$ABL30_CKPT_DIR/goal2.pt}"
+ARC_ZIP="${PAPER_ARC_ZIP:-${ABL30_ARC_ZIP:-}}"
+CACHE="$PWD/$PA/icml_baselines/shared_cache"
+OUT="$PWD/$PA/icml_baselines/run_5k"
+PORMAKE_PY="${ABL30_PORMAKE_PY:-$HOME/envs/pormake/bin/python}"
+mkdir -p "$PA/logs" "$CACHE" "$OUT"
+
+test -x "$PY" || { echo "FATAL: bad python $PY"; exit 1; }
+test -s "$SUR" || { echo "FATAL: surrogate $SUR"; exit 1; }
+test -s "$G2" || { echo "FATAL: Goal2/ARD $G2"; exit 1; }
+test -s "$CACHE/ckpts/cond_ar.pt" || echo "WARN: cond_ar.pt missing — will train"
+test -s "$CACHE/recipe_cache.jsonl" || echo "WARN: recipe_cache.jsonl missing — 1k cache not found; builds from scratch"
+
+EXTRA=()
+[ -d "$BRIDGE" ] && EXTRA+=(--bridge-dir "$BRIDGE")
+[ -f "$ARC_ZIP" ] && EXTRA+=(--arc-zip "$ARC_ZIP")
+
+export OMP_NUM_THREADS=1 MKL_NUM_THREADS=1
+pbs_banner "ICML baselines 5k cache=$CACHE out=$OUT"
+"$PY" -u "$PA/run_icml_baselines.py" \
+  --max-queries 5000 \
+  --n-draws 64 \
+  --seed 0 \
+  --cache-dir "$CACHE" \
+  --out-dir "$OUT" \
+  --goal2-ckpt "$G2" \
+  --surrogate "$SUR" \
+  --pormake-python "$PORMAKE_PY" \
+  --device cuda \
+  --workers "${NCPUS:-16}" \
+  --plot \
+  "${EXTRA[@]}" || exit $?
+
+test -s "$OUT/baselines_summary.json" || { echo "FATAL: missing summary"; exit 1; }
+test -s "$OUT/figures/fig_baselines_benchmark.pdf" || { echo "FATAL: missing benchmark figure"; exit 1; }
+pbs_banner "done -> $OUT"
+ls -lh "$OUT" "$OUT/figures" 2>/dev/null | head -40

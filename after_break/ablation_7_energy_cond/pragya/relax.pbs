@@ -1,0 +1,113 @@
+#!/bin/bash
+#PBS -N ab7_relax
+#PBS -P ai4sus.spons
+#PBS -q standard_ext
+#PBS -l walltime=48:00:00
+#PBS -l select=1:ncpus=8:ngpus=1
+#PBS -j oe
+#PBS -o after_break/ablation_7_energy_cond/logs/relax.log
+#
+# UMA odac relaxation of an existing ablation-7 generation file.
+# Uses the original uma-s-1p2 checkpoint, not the flow weights.
+# Does not generate, does not retrain, and does not overwrite eval_gen.pt.
+# Resubmit the same script to continue after a walltime kill.
+# qsub from the pipeline root. Default input is the 1000-crystal file
+# (200 queries x 5). Point IN_DIR elsewhere if the generation used another count.
+
+cd "${PBS_O_WORKDIR:-$PWD}"
+source pragya/common_env.sh
+source after_break/ablation_7_energy_cond/pragya/env.sh
+
+GEN_QUERIES="${GEN_QUERIES:-200}"
+IN_DIR="${IN_DIR:-$ABL7_STAGE3_DIR/generated_property_k${ABL7_NEIGHBORS}_q${GEN_QUERIES}}"
+OUT_DIR="${OUT_DIR:-${IN_DIR}_uma}"
+QUERY_CSV="${QUERY_CSV:-$ODAC_DATA_ROOT/test.csv}"
+
+if [ -z "${UMA_CHECKPOINT:-}" ] || [ ! -f "$UMA_CHECKPOINT" ]; then
+    echo "UMA_CHECKPOINT must point at uma-s-1p2.pt (set in .env or qsub -v)."
+    exit 1
+fi
+if [ ! -f "$IN_DIR/eval_gen.pt" ]; then
+    echo "Missing $IN_DIR/eval_gen.pt"
+    echo "Generation has to finish before relaxation. Existing generation dirs:"
+    ls -d "$ABL7_STAGE3_DIR"/generated_property_* 2>/dev/null || echo "(none)"
+    exit 1
+fi
+mkdir -p "$OUT_DIR" after_break/ablation_7_energy_cond/logs
+
+RELAX_PY=""
+for cand in \
+    "${RELAX_PYTHON:-}" \
+    "${JOINT_PYTHON:-}" \
+    "$HOME/~scratch/Jatin/Proj1/cdvae_reproduction/miniconda_cdvae_uma/bin/python" \
+    "$HOME/.conda/envs/crystalflow/bin/python" \
+    "${CRYSTALFLOW_PYTHON:-}"
+do
+    [ -n "$cand" ] && [ -x "$cand" ] || continue
+    if "$cand" -c "import torch, ase, pymatgen, fairchem" 2>/dev/null; then
+        RELAX_PY="$cand"
+        break
+    fi
+done
+if [ -z "$RELAX_PY" ]; then
+    echo "No python with torch, ase, pymatgen, and fairchem."
+    exit 1
+fi
+
+pbs_banner "Ablation-7 UMA relax"
+echo "python: $RELAX_PY"
+echo "checkpoint: $UMA_CHECKPOINT"
+echo "input:  $IN_DIR/eval_gen.pt"
+echo "output: $OUT_DIR"
+"$RELAX_PY" -u after_break/scripts/relax_eval_gen.py \
+    --input "$IN_DIR/eval_gen.pt" \
+    --output-dir "$OUT_DIR" \
+    --checkpoint "$UMA_CHECKPOINT" \
+    --task odac \
+    --fmax "${RELAX_FMAX:-0.1}" \
+    --steps "${RELAX_STEPS:-500}"
+test -f "$OUT_DIR/relax_summary.json" || { echo "Missing relax_summary.json"; exit 1; }
+"$RELAX_PY" - << PY
+import json
+from pathlib import Path
+summary = json.loads(Path("$OUT_DIR/relax_summary.json").read_text())
+print("complete", summary["complete"], "n_done", summary["n_done"], "n_total", summary["n_total"])
+print("converged", summary["converged"], "max_steps", summary["max_steps"], "skipped_close", summary["skipped_close"], "failed", summary["failed"])
+raise SystemExit(0 if summary["complete"] else 2)
+PY
+
+CF_ROOT="$PIPELINE_ROOT/baselines/crystalflow"
+CF_PY=""
+for cand in \
+    "${METRICS_PYTHON:-}" \
+    "$HOME/.conda/envs/crystalflow/bin/python" \
+    "$HOME/~scratch/Jatin/Proj1/cdvae_reproduction/miniconda_cdvae_org/bin/python" \
+    "${CRYSTALFLOW_PYTHON:-}" \
+    "${JOINT_PYTHON:-}"
+do
+    [ -n "$cand" ] && [ -x "$cand" ] || continue
+    if "$cand" -c "import matminer, pymatgen, smact, p_tqdm" 2>/dev/null; then
+        CF_PY="$cand"
+        break
+    fi
+done
+test -n "$CF_PY" || { echo "No metrics python with matminer"; exit 1; }
+
+pbs_banner "Ablation-7 UMA-relaxed metrics"
+"$CF_PY" -u after_break/scripts/compute_gen_metrics.py \
+    --root-path "$OUT_DIR" \
+    --gt-file "$QUERY_CSV" \
+    --crystalflow-root "$CF_ROOT" \
+    --eval-model-name mp20 \
+    -j 8
+"$CF_PY" -u after_break/scripts/compute_gen_metrics.py \
+    --root-path "$OUT_DIR" \
+    --gt-file "$QUERY_CSV" \
+    --crystalflow-root "$CF_ROOT" \
+    --eval-model-name mp20 \
+    -j 8 \
+    --ignore-smact
+echo "---- eval_metrics.json ----"
+cat "$OUT_DIR/eval_metrics.json"
+echo
+pbs_banner "Ablation-7 UMA relax done"

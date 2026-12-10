@@ -1,0 +1,21 @@
+# Soft twin of comp_dng: same original joint loss weights.
+defaults:
+  - joint_uma_global_flow
+  - _self_
+
+type_bridge: soft
+
+cost_natom: 1.0
+cost_lattice: 10.0
+cost_composition: 1.0
+beta: 0.01
+lambda_flow: 1.0
+
+flow:
+  cost_type: 1.0
+  cost_coord: 10.0
+  cost_lattice: 1.0
+  type_encoding: table
+  decoder:
+    pred_type: true
+    smooth: true

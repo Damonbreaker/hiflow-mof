@@ -1,0 +1,236 @@
+{
+  "methods": [
+    {
+      "method": "HiFlow-MOF (Ours)",
+      "n_queries": 1000,
+      "n_draws": 64,
+      "recipe_validity_pct": 99.92,
+      "buildable_success_pct": 97.9,
+      "denovo_query_rate_pct": 88.9,
+      "strict_novel_unique": 175,
+      "strict_novel_query_pct": 34.7,
+      "strict_novel_mae": 0.5762016036131609,
+      "strict_novel_mae_ci": [
+        0.520180240202868,
+        0.6379964216322591
+      ],
+      "strict_novel_r": 0.4376305126999769,
+      "strict_novel_r_ci": [
+        0.32466016280440846,
+        0.5559658461197226
+      ],
+      "all_denovo_mae": 0.5139417381650927,
+      "all_denovo_mae_ci": [
+        0.47979411837723973,
+        0.5495245728442659
+      ],
+      "all_denovo_r": 0.4065444370578476,
+      "all_denovo_r_ci": [
+        0.33825554335525065,
+        0.47789284676323307
+      ],
+      "diversity_jaccard": NaN,
+      "sec_per_query": NaN,
+      "training_mean": 0.8706189215250001,
+      "source": "/home/chemical/phd/chz258281/~scratch/Jatin/Proj1/uma_aligned_pipeline/after_break/ablation_30_dual_enc_jepa/results/assemble_bridge_co2_wc_ms3all_n64"
+    },
+    {
+      "method": "Cond-AR (MOFGPT-style)",
+      "n_queries": 1000,
+      "n_draws": 64,
+      "recipe_validity_pct": 100.0,
+      "buildable_success_pct": 100.0,
+      "denovo_query_rate_pct": 100.0,
+      "strict_novel_unique": 1,
+      "strict_novel_query_pct": 0.1,
+      "strict_novel_mae": 0.36466491461944583,
+      "strict_novel_mae_ci": [
+        0.36466491461944583,
+        0.36466491461944583
+      ],
+      "strict_novel_r": NaN,
+      "strict_novel_r_ci": [
+        NaN,
+        NaN
+      ],
+      "all_denovo_mae": 0.6206045268888235,
+      "all_denovo_mae_ci": [
+        0.5879641461994715,
+        0.6545052370858234
+      ],
+      "all_denovo_r": 0.1372185043141211,
+      "all_denovo_r_ci": [
+        0.07814044219764794,
+        0.2281370367642851
+      ],
+      "diversity_jaccard": 0.806153984206748,
+      "sec_per_query": 8.557868003845214e-05,
+      "training_mean": 0.8706189215250001
+    },
+    {
+      "method": "Cond-CVAE",
+      "n_queries": 1000,
+      "n_draws": 64,
+      "recipe_validity_pct": 100.0,
+      "buildable_success_pct": 100.0,
+      "denovo_query_rate_pct": 100.0,
+      "strict_novel_unique": 180,
+      "strict_novel_query_pct": 22.2,
+      "strict_novel_mae": 0.8935585859456407,
+      "strict_novel_mae_ci": [
+        0.8040983575201622,
+        0.9878292855569181
+      ],
+      "strict_novel_r": 0.0961803170220882,
+      "strict_novel_r_ci": [
+        -0.07911603699023011,
+        0.27775306969063646
+      ],
+      "all_denovo_mae": 0.6535484742959634,
+      "all_denovo_mae_ci": [
+        0.6203330517457183,
+        0.6896423944503625
+      ],
+      "all_denovo_r": 0.10170365874065344,
+      "all_denovo_r_ci": [
+        0.019981335846165644,
+        0.18991346991633923
+      ],
+      "diversity_jaccard": 0.8423176597272075,
+      "sec_per_query": 8.758997917175293e-05,
+      "training_mean": 0.8706189215250001
+    },
+    {
+      "method": "Reticular-GA",
+      "n_queries": 1000,
+      "n_draws": 64,
+      "recipe_validity_pct": 100.0,
+      "buildable_success_pct": 97.6,
+      "denovo_query_rate_pct": 97.6,
+      "strict_novel_unique": 825,
+      "strict_novel_query_pct": 86.1,
+      "strict_novel_mae": 0.685401119889103,
+      "strict_novel_mae_ci": [
+        0.6496296415460997,
+        0.7224848441660375
+      ],
+      "strict_novel_r": 0.09718852874302225,
+      "strict_novel_r_ci": [
+        0.028608507819646616,
+        0.17329194979650106
+      ],
+      "all_denovo_mae": 0.6738500643045032,
+      "all_denovo_mae_ci": [
+        0.6410423442346529,
+        0.7071710661671685
+      ],
+      "all_denovo_r": 0.07819992504809682,
+      "all_denovo_r_ci": [
+        0.01380829467254676,
+        0.14960013660747654
+      ],
+      "diversity_jaccard": 0.9222008853792775,
+      "sec_per_query": 8.634686470031739e-05,
+      "training_mean": 0.8706189215250001
+    },
+    {
+      "method": "kNN-Mutate",
+      "n_queries": 1000,
+      "n_draws": 64,
+      "recipe_validity_pct": 100.0,
+      "buildable_success_pct": 100.0,
+      "denovo_query_rate_pct": 100.0,
+      "strict_novel_unique": 772,
+      "strict_novel_query_pct": 90.0,
+      "strict_novel_mae": 0.7035789525300904,
+      "strict_novel_mae_ci": [
+        0.6680988864788445,
+        0.7434920513521776
+      ],
+      "strict_novel_r": 0.10097481603592716,
+      "strict_novel_r_ci": [
+        0.014668963064777147,
+        0.2033657383408327
+      ],
+      "all_denovo_mae": 0.6988665052040014,
+      "all_denovo_mae_ci": [
+        0.6654029167448815,
+        0.7337732124684055
+      ],
+      "all_denovo_r": 0.08929157891386713,
+      "all_denovo_r_ci": [
+        0.010763953363964499,
+        0.18981572502165828
+      ],
+      "diversity_jaccard": 0.9017620244077532,
+      "sec_per_query": 9.322786331176758e-05,
+      "training_mean": 0.8706189215250001
+    },
+    {
+      "method": "Random Buildable",
+      "n_queries": 1000,
+      "n_draws": 64,
+      "recipe_validity_pct": 100.0,
+      "buildable_success_pct": 100.0,
+      "denovo_query_rate_pct": 100.0,
+      "strict_novel_unique": 703,
+      "strict_novel_query_pct": 75.3,
+      "strict_novel_mae": 0.700932929041622,
+      "strict_novel_mae_ci": [
+        0.6616682438642578,
+        0.7447068522449055
+      ],
+      "strict_novel_r": 0.004600633516406286,
+      "strict_novel_r_ci": [
+        -0.05418092801671455,
+        0.06400513348114267
+      ],
+      "all_denovo_mae": 0.6826698712637015,
+      "all_denovo_mae_ci": [
+        0.647323980738784,
+        0.7203139178684972
+      ],
+      "all_denovo_r": -0.007191893589586481,
+      "all_denovo_r_ci": [
+        -0.05550032771190864,
+        0.046635274466931644
+      ],
+      "diversity_jaccard": 0.9261060062215841,
+      "sec_per_query": 0.0,
+      "training_mean": 0.8706189215250001
+    },
+    {
+      "method": "Training Mean",
+      "n_queries": 1000,
+      "n_draws": 64,
+      "recipe_validity_pct": 100.0,
+      "buildable_success_pct": 100.0,
+      "denovo_query_rate_pct": 100.0,
+      "strict_novel_unique": 0,
+      "strict_novel_query_pct": 0.0,
+      "strict_novel_mae": NaN,
+      "strict_novel_mae_ci": [
+        NaN,
+        NaN
+      ],
+      "strict_novel_r": NaN,
+      "strict_novel_r_ci": [
+        NaN,
+        NaN
+      ],
+      "all_denovo_mae": 0.42513933832295003,
+      "all_denovo_mae_ci": [
+        0.40238748635187754,
+        0.4505718889522963
+      ],
+      "all_denovo_r": NaN,
+      "all_denovo_r_ci": [
+        NaN,
+        NaN
+      ],
+      "diversity_jaccard": NaN,
+      "sec_per_query": 0.0,
+      "training_mean": 0.8706189215250001
+    }
+  ]
+}

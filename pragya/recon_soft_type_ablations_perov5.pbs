@@ -1,0 +1,161 @@
+#!/bin/bash
+#PBS -N recon_soft_ablate
+#PBS -P ai4sus.spons
+#PBS -q standard
+#PBS -l walltime=12:00:00
+#PBS -l select=1:ncpus=8:ngpus=1
+#PBS -j oe
+#PBS -o pragya/logs/recon_soft_type_ablations_perov5.log
+
+# Five-point reconstruction for soft / mix_soft / blend joint runs vs CDVAE.
+# Joint runs are optional: missing checkpoints are skipped (not fatal).
+#
+# After training finishes:
+#   cd ~/~scratch/Jatin/Proj1/cdvae_official/uma_aligned_pipeline
+#   source pragya/common_env.sh
+#   CDVAE_RUN="$PWD/hydra/singlerun/2026-08-03/cdvae-perov5-100ep"
+#   qsub -v CDVAE_RUN="$CDVAE_RUN" pragya/recon_soft_type_ablations_perov5.pbs
+
+set -euo pipefail
+cd "${PBS_O_WORKDIR:-$PWD}"
+source pragya/common_env.sh
+
+: "${CDVAE_RUN:?Pass CDVAE_RUN via qsub -v CDVAE_RUN=/abs/cdvae-run}"
+
+normalize_path() {
+    local path="$1"
+    path="${path//\$PWD/$PIPELINE_ROOT}"
+    [[ "$path" = /* ]] || path="$PIPELINE_ROOT/$path"
+    printf '%s' "$path"
+}
+
+resolve_run_dir() {
+    local name="$1"
+    local candidates=(
+        "$PIPELINE_ROOT/hydra/singlerun/$name"
+        "$PIPELINE_ROOT/\$PROJECT_ROOT/hydra/singlerun/$name"
+    )
+    local candidate
+    for candidate in "$candidates"; do
+        if [[ -d "$candidate" ]]; then
+            printf '%s' "$candidate"
+            return 0
+        fi
+    done
+    return 1
+}
+
+CDVAE_RUN="$(normalize_path "$CDVAE_RUN")"
+INDICES="${INDICES:-0,100,500,1000,2000}"
+DATA_ROOT="${DATA_ROOT:-$PIPELINE_ROOT/data/perov_5}"
+N_STEP_EACH="${N_STEP_EACH:-100}"
+BASE_OUT="${BASE_OUT:-$PIPELINE_ROOT/outputs/recon_compare/perov5_soft_type_ablations}"
+REQUIRE_ALL_JOINT="${REQUIRE_ALL_JOINT:-0}"
+
+validate_run_dir() {
+    local label="$1"
+    local run="$2"
+    if [[ ! -d "$run" ]]; then
+        echo "ERROR: $label run directory not found: $run" >&2
+        return 1
+    fi
+    if [[ ! -f "$run/hparams.yaml" ]] || [[ ! -f "$run/lattice_scaler.pt" ]]; then
+        echo "ERROR: $label run missing hparams.yaml or lattice_scaler.pt: $run" >&2
+        return 1
+    fi
+    if ! compgen -G "$run/*.ckpt" >/dev/null; then
+        echo "ERROR: no .ckpt in $run" >&2
+        return 1
+    fi
+    return 0
+}
+
+validate_run_dir CDVAE "$CDVAE_RUN"
+
+export PROJECT_ROOT="$PIPELINE_ROOT"
+export PYTHONPATH="$PIPELINE_ROOT:${PYTHONPATH:-}"
+export_joint_uma_embed_paths perov_5
+UMA_TEST="${JOINT_UMA_EMBED_TEST:?Missing Perov-5 UMA test embeddings}"
+test -f "$UMA_TEST"
+
+mkdir -p "$BASE_OUT"/{soft,mix_soft,blend,cdvae} "$PIPELINE_ROOT/pragya/logs"
+pbs_banner "soft type-bridge ablations vs CDVAE (5 test indices)"
+printf 'CDVAE_RUN=%s\nINDICES=%s\nBASE_OUT=%s\n' "$CDVAE_RUN" "$INDICES" "$BASE_OUT"
+
+run_joint_recon() {
+    local tag="$1"
+    local run_dir="$2"
+    local out_dir="$3"
+    "$JOINT_PYTHON" -u scripts/validation/recon_spotcheck.py \
+        --backend joint \
+        --run-dir "$run_dir" \
+        --data-root "$DATA_ROOT" \
+        --indices "$INDICES" \
+        --ode-steps 100 \
+        --device cuda \
+        --uma-embeddings-path "$UMA_TEST" \
+        --output-dir "$out_dir"
+}
+
+maybe_run_joint() {
+    local tag="$1"
+    local default_name="$2"
+    local override="${3:-}"
+    local run_dir=""
+
+    if [[ -n "$override" ]]; then
+        run_dir="$(normalize_path "$override")"
+    else
+        run_dir="$(resolve_run_dir "$default_name" || true)"
+    fi
+
+    if [[ -z "$run_dir" ]]; then
+        echo "SKIP: $tag — no run directory (train first: joint-perov5-100ep-ablate-comp-${tag}-dng or similar)"
+        return 0
+    fi
+
+    if ! validate_run_dir "$tag" "$run_dir"; then
+        if [[ "$REQUIRE_ALL_JOINT" == "1" ]]; then
+            exit 1
+        fi
+        echo "SKIP: $tag — incomplete run at $run_dir"
+        return 0
+    fi
+
+    echo "RUN: $tag at $run_dir"
+    run_joint_recon "$tag" "$run_dir" "$BASE_OUT/$tag"
+}
+
+SOFT_RUN="${SOFT_RUN:-}"
+MIXSOFT_RUN="${MIXSOFT_RUN:-}"
+BLEND_RUN="${BLEND_RUN:-}"
+
+maybe_run_joint soft "joint-perov5-100ep-ablate-comp-soft-dng" "$SOFT_RUN"
+maybe_run_joint mix_soft "joint-perov5-100ep-ablate-comp-mix50-soft-dng" "$MIXSOFT_RUN"
+maybe_run_joint blend "joint-perov5-100ep-ablate-comp-blend50-dng" "$BLEND_RUN"
+
+export PROJECT_ROOT="$PIPELINE_ROOT/baselines/cdvae"
+export PYTHONPATH="$PROJECT_ROOT:$PIPELINE_ROOT"
+"$CDVAE_PYTHON" -u scripts/validation/recon_spotcheck.py \
+    --backend cdvae \
+    --run-dir "$CDVAE_RUN" \
+    --data-root "$DATA_ROOT" \
+    --indices "$INDICES" \
+    --device cuda \
+    --n-step-each "$N_STEP_EACH" \
+    --output-dir "$BASE_OUT/cdvae"
+
+export PROJECT_ROOT="$PIPELINE_ROOT"
+export PYTHONPATH="$PIPELINE_ROOT:${PYTHONPATH:-}"
+
+for tag in soft mix_soft blend; do
+    if [[ -f "$BASE_OUT/$tag/results.json" ]]; then
+        "$JOINT_PYTHON" -u scripts/validation/summarize_recon_spotcheck.py \
+            "$BASE_OUT/$tag/results.json" "$BASE_OUT/cdvae/results.json" \
+            | tee "$BASE_OUT/${tag}_vs_cdvae_summary.txt"
+    else
+        echo "SKIP summary for $tag (no results.json)"
+    fi
+done
+
+echo "Done. Outputs under: $BASE_OUT"

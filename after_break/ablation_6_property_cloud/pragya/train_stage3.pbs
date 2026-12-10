@@ -1,0 +1,85 @@
+#!/bin/bash
+#PBS -N ab6_s3_flow
+#PBS -P ai4sus.spons
+#PBS -q standard_ext
+#PBS -l walltime=48:00:00
+#PBS -l select=1:ncpus=24:ngpus=4
+#PBS -j oe
+#PBS -o after_break/ablation_6_property_cloud/logs/stage3_flow.log
+#
+# Ablation 6 Stage 3. Prior is the existing ablation-1 flat Stage 2.
+# Flow t=0 coordinates come from a same-N train crystal with close total energy.
+# Does not train Stage 2 and does not write into ablation_1 run dirs.
+# qsub from the pipeline root. Resubmit to resume from last.ckpt.
+
+cd "${PBS_O_WORKDIR:-$PWD}"
+source pragya/common_env.sh
+source after_break/ablation_6_property_cloud/pragya/env.sh
+
+test -f "$ABL6_STAGE2_DIR/hparams.yaml" && test -f "$ABL6_STAGE2_DIR/lattice_scaler.pt" || {
+    echo "Stage 2 incomplete: $ABL6_STAGE2_DIR"
+    exit 1
+}
+compgen -G "$ABL6_STAGE2_DIR"'/epoch=*.ckpt' >/dev/null || {
+    echo "No Stage-2 epoch=*.ckpt in $ABL6_STAGE2_DIR"
+    exit 1
+}
+
+if [ ! -f "$ABL6_CLOUD" ]; then
+    pbs_banner "Build train property cloud"
+    "$JOINT_PYTHON" -u after_break/scripts/build_property_cloud.py \
+        --train-cache "$ODAC_DATA_ROOT/train.pt" \
+        --output "$ABL6_CLOUD"
+fi
+test -f "$ABL6_CLOUD" || { echo "Missing $ABL6_CLOUD"; exit 1; }
+
+mkdir -p "$ABL6_STAGE3_DIR"
+echo "Part A prior (Stage 2, not trained here):"
+ls -lt "$ABL6_STAGE2_DIR"/epoch=*.ckpt | head
+ls -lt "$ABL6_STAGE3_DIR"/*.ckpt 2>/dev/null | head || echo "(no Stage 3 ckpt yet)"
+
+BATCH="${PARTB_BATCH:-4}"
+NGPUS="${NGPUS:-4}"
+DDP_ARGS=(train.pl_trainer.devices="$NGPUS")
+if [ "$NGPUS" -gt 1 ]; then
+    DDP_ARGS+=(+train.pl_trainer.strategy=ddp_find_unused_parameters_true)
+    export NCCL_P2P_DISABLE="${NCCL_P2P_DISABLE:-1}"
+fi
+
+pbs_banner "Ablation-6 Stage 3 (property cloud, $NGPUS GPU, max $ABL6_MAX_EPOCHS ep)"
+"$JOINT_PYTHON" -u diffcsp/run.py \
+  --config-dir "$SEQ_CONF_DIR" \
+  data=odac_nle150_joint \
+  model=ab6_stage3_property_cloud \
+  data.datamodule.datasets.train._target_=after_break.property_cloud.TaggedCrystDataset \
+  data.datamodule.datasets.val.0._target_=after_break.property_cloud.TaggedCrystDataset \
+  data.datamodule.datasets.test.0._target_=after_break.property_cloud.TaggedCrystDataset \
+  "$(hydra_path_override model.prior_run_dir "$ABL6_STAGE2_DIR")" \
+  "$(hydra_path_override model.property_cloud_path "$ABL6_CLOUD")" \
+  model.property_neighbors="$ABL6_NEIGHBORS" \
+  model.neighbor_weight="$ABL6_NEIGHBOR_WEIGHT" \
+  model.flow.decoder.uma_trainable_blocks="${PARTB_UMA_BLOCKS:-2}" \
+  expname="${ABL6_TAG}-stage3_flow" \
+  "$(hydra_path_override hydra.run.dir "$ABL6_STAGE3_DIR")" \
+  data.datamodule.batch_size.train="$BATCH" \
+  data.datamodule.batch_size.val="$BATCH" \
+  data.datamodule.batch_size.test="$BATCH" \
+  data.train_max_epochs="$ABL6_MAX_EPOCHS" \
+  data.early_stopping_patience="$ABL6_ES_PATIENCE" \
+  train.early_stopping.verbose=true \
+  train.model_checkpoints.save_last=true \
+  "${DDP_ARGS[@]}" \
+  train.pl_trainer.max_epochs="$ABL6_MAX_EPOCHS" \
+  train.pl_trainer.gradient_clip_val=1.0 \
+  train.pl_trainer.gradient_clip_algorithm=norm \
+  data.preprocess_workers=24 \
+  'logging.epoch_summary.metrics=[loss,flow_lattice_loss,flow_coord_loss,flow_type_loss,source_type_mismatch,cloud_neighbor_used,cloud_energy_gap,nonfinite_skipped,repa_loss]' \
+  logging.wandb.mode="$WANDB_MODE" \
+  logging.wandb.group="${ABL6_TAG}" \
+  logging.wandb.name=ab6-stage3-${NGPUS}gpu-es${ABL6_ES_PATIENCE}
+status=$?
+if [ $status -ne 0 ]; then
+    echo "Stage 3 exited $status — resubmit to resume from last.ckpt"
+    exit $status
+fi
+pbs_banner "Ablation-6 Stage 3 done"

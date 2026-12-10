@@ -1,0 +1,235 @@
+{
+  "baselines": {
+    "composition_only_rmse_test_unseen": 8.648149342031852,
+    "composition_only_mae_test_unseen": 5.837695489356585,
+    "block_type_ridge_rmse_test_unseen": 6.791998107396195,
+    "block_type_ridge_mae_test_unseen": 3.4603556948277387,
+    "residual_std_train": 7.748539049989739
+  },
+  "rep": "atom",
+  "n_params": 436353,
+  "epochs_run": 30,
+  "best_val_rmse_unseen": 4.979835417609371,
+  "val_rmse_unseen_full": 5.057118240959322,
+  "test_rmse_unseen": 6.205245729663586,
+  "test_mae_unseen": 2.321342201802256,
+  "n_test_unseen": 5318,
+  "history": [
+    {
+      "epoch": 0,
+      "train_huber": 1.0457877369265784,
+      "val_rmse_unseen": 7.7072160543957855,
+      "sec": 9.449197053909302
+    },
+    {
+      "epoch": 1,
+      "train_huber": 0.2339738942492171,
+      "val_rmse_unseen": 5.421145505182987,
+      "sec": 18.884499549865723
+    },
+    {
+      "epoch": 2,
+      "train_huber": 0.1380342184900053,
+      "val_rmse_unseen": 7.139466260352334,
+      "sec": 28.10596776008606
+    },
+    {
+      "epoch": 3,
+      "train_huber": 0.09950517504035214,
+      "val_rmse_unseen": 5.390512338073231,
+      "sec": 38.156973123550415
+    },
+    {
+      "epoch": 4,
+      "train_huber": 0.0844110145266213,
+      "val_rmse_unseen": 5.541341560885326,
+      "sec": 47.606489181518555
+    },
+    {
+      "epoch": 5,
+      "train_huber": 0.0682674286659387,
+      "val_rmse_unseen": 6.060048792894047,
+      "sec": 57.89858078956604
+    },
+    {
+      "epoch": 6,
+      "train_huber": 0.05503742565479923,
+      "val_rmse_unseen": 5.309727588288841,
+      "sec": 68.01482033729553
+    },
+    {
+      "epoch": 7,
+      "train_huber": 0.054400678927694894,
+      "val_rmse_unseen": 6.130797029541149,
+      "sec": 78.0618348121643
+    },
+    {
+      "epoch": 8,
+      "train_huber": 0.03639126984723911,
+      "val_rmse_unseen": 5.608050056382592,
+      "sec": 88.53920936584473
+    },
+    {
+      "epoch": 9,
+      "train_huber": 0.028453854161852088,
+      "val_rmse_unseen": 5.7576803777320515,
+      "sec": 98.73615288734436
+    },
+    {
+      "epoch": 10,
+      "train_huber": 0.025293392414943033,
+      "val_rmse_unseen": 5.768886142704157,
+      "sec": 108.91789984703064
+    },
+    {
+      "epoch": 11,
+      "train_huber": 0.019360831646959092,
+      "val_rmse_unseen": 5.636347439265652,
+      "sec": 119.03197884559631
+    },
+    {
+      "epoch": 12,
+      "train_huber": 0.017416480688967808,
+      "val_rmse_unseen": 5.672986924540439,
+      "sec": 129.12216186523438
+    },
+    {
+      "epoch": 13,
+      "train_huber": 0.015522525514951369,
+      "val_rmse_unseen": 5.779787273325391,
+      "sec": 138.7093427181244
+    },
+    {
+      "epoch": 14,
+      "train_huber": 0.013447006822116848,
+      "val_rmse_unseen": 5.304982158093649,
+      "sec": 148.9390459060669
+    },
+    {
+      "epoch": 15,
+      "train_huber": 0.010810141613918701,
+      "val_rmse_unseen": 5.269544805562132,
+      "sec": 158.60466051101685
+    },
+    {
+      "epoch": 16,
+      "train_huber": 0.009292609987418444,
+      "val_rmse_unseen": 5.347471810578235,
+      "sec": 169.08431720733643
+    },
+    {
+      "epoch": 17,
+      "train_huber": 0.009102639397787769,
+      "val_rmse_unseen": 5.192102503093361,
+      "sec": 179.48516154289246
+    },
+    {
+      "epoch": 18,
+      "train_huber": 0.0075279872115820035,
+      "val_rmse_unseen": 5.189904771964533,
+      "sec": 190.33559823036194
+    },
+    {
+      "epoch": 19,
+      "train_huber": 0.006555201125182033,
+      "val_rmse_unseen": 5.112982621435942,
+      "sec": 201.18366146087646
+    },
+    {
+      "epoch": 20,
+      "train_huber": 0.005863221602456348,
+      "val_rmse_unseen": 5.216735715213438,
+      "sec": 211.78992009162903
+    },
+    {
+      "epoch": 21,
+      "train_huber": 0.005375768631391629,
+      "val_rmse_unseen": 5.112254970660216,
+      "sec": 222.09360122680664
+    },
+    {
+      "epoch": 22,
+      "train_huber": 0.004981685919628957,
+      "val_rmse_unseen": 5.068157435776514,
+      "sec": 232.8137984275818
+    },
+    {
+      "epoch": 23,
+      "train_huber": 0.004524882476647217,
+      "val_rmse_unseen": 5.027558936997696,
+      "sec": 243.62873148918152
+    },
+    {
+      "epoch": 24,
+      "train_huber": 0.00416590979280503,
+      "val_rmse_unseen": 5.009562024304587,
+      "sec": 253.82820439338684
+    },
+    {
+      "epoch": 25,
+      "train_huber": 0.003907756995391142,
+      "val_rmse_unseen": 5.05305777019146,
+      "sec": 263.9189124107361
+    },
+    {
+      "epoch": 26,
+      "train_huber": 0.0036545193138557263,
+      "val_rmse_unseen": 5.028833265284792,
+      "sec": 274.28134322166443
+    },
+    {
+      "epoch": 27,
+      "train_huber": 0.0035054779688347367,
+      "val_rmse_unseen": 4.979835417609371,
+      "sec": 283.98127841949463
+    },
+    {
+      "epoch": 28,
+      "train_huber": 0.00338190764112075,
+      "val_rmse_unseen": 4.988325570174374,
+      "sec": 294.6265754699707
+    },
+    {
+      "epoch": 29,
+      "train_huber": 0.0033011725619496736,
+      "val_rmse_unseen": 4.991336780070374,
+      "sec": 305.0260362625122
+    }
+  ],
+  "test_rmse_minus_block_ridge": {
+    "delta": -0.5867523777326085,
+    "ci95": [
+      -2.6539993283575165,
+      0.8870111546989414
+    ]
+  },
+  "size_per_crystal": {
+    "atom": 353.2931974802351,
+    "block": 50.65057286602123,
+    "hier": 403.9437703462563,
+    "net": 50.65057286602123,
+    "bag_block": 11.4599416564495,
+    "bag_atom": 101.40193632942967,
+    "atoms": 101.40193632942967,
+    "atom_edges": 251.8912611508054,
+    "blocks": 11.4599416564495,
+    "block_edges": 39.19063120957173
+  },
+  "args": {
+    "cache_dir": "/tmp/abl24",
+    "rep": "atom",
+    "task": "energy",
+    "out_dir": "after_break/ablation_24_representations/runs",
+    "epochs": 30,
+    "batch": 64,
+    "lr": 0.001,
+    "hidden": 128,
+    "patience": 8,
+    "val_frames": 2500,
+    "k": 5,
+    "max_train_frames": 0,
+    "max_frames": 0,
+    "seed": 0,
+    "device": "cuda:0"
+  }
+}

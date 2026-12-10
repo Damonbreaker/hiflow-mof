@@ -1,0 +1,31 @@
+#!/bin/bash
+#PBS -N ab29_gen
+#PBS -P ai4sus.spons
+#PBS -q standard_ext
+#PBS -l walltime=08:00:00
+#PBS -l select=1:ncpus=4:ngpus=1:mem=48gb
+#PBS -j oe
+#PBS -o after_break/ablation_29_arc_moformer_jepa/logs/generate.log
+cd "${PBS_O_WORKDIR:-$PWD}"
+source pragya/common_env.sh
+source after_break/ablation_29_arc_moformer_jepa/pragya/env.sh
+PY="${ABL29_PYTHON:-$JOINT_PYTHON}"
+
+CKPT="$ABL29_CKPT"
+if [ ! -f "$CKPT" ] && [ -f "$ABL29_ROOT/clouds/moformer_jepa_${ABL29_PROP}.pt" ]; then
+  CKPT="$ABL29_ROOT/clouds/moformer_jepa_${ABL29_PROP}.pt"
+fi
+test -f "$CKPT" || { echo "missing ckpt $ABL29_CKPT"; exit 1; }
+
+pbs_banner "Ablation-29 generate MOFid"
+"$PY" -u after_break/ablation_29_arc_moformer_jepa/generate_mofid.py \
+  --ckpt "$CKPT" \
+  --queries "$ABL29_TEST" \
+  --pool-mofid "$ABL29_TRAIN" \
+  --k "$ABL29_K" \
+  --out "$ABL29_PRED" \
+  --device cuda
+
+pbs_banner "generate done → $ABL29_PRED"
+wc -l "$ABL29_PRED"
+head -3 "$ABL29_PRED"

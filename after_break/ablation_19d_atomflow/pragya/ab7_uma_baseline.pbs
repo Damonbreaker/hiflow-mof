@@ -1,0 +1,45 @@
+#!/bin/bash
+#PBS -N ab19d_ab7sp
+#PBS -P ai4sus.spons
+#PBS -q standard_ext
+#PBS -l walltime=06:00:00
+#PBS -l select=1:ncpus=8:ngpus=1:mem=64gb
+#PBS -j oe
+#PBS -o after_break/ablation_19d_atomflow/logs/ab7_uma_baseline.log
+#
+# Unrelaxed UMA single-point error of the Ablation-7 generations, scored on exactly the
+# queries of the Ablation-19 run. This is the fair counterpart of mae_uma_top1_eV.
+#   export AB7_GEN_DIRS="dir1 dir2"   to pick directories (default: every
+#   $ABL7_STAGE3_DIR/generated_property_k*_q* that has eval_gen.pt + queries.json)
+
+cd "${PBS_O_WORKDIR:-$PWD}"
+source pragya/common_env.sh
+source after_break/ablation_7_energy_cond/pragya/env.sh
+source after_break/ablation_19d_atomflow/pragya/env.sh
+
+PY="${JOINT_PYTHON:-python}"
+REF="$ABL19D_RESULTS/graph_target_flow_k${ABL19D_K}_q${ABL19D_MAX_QUERIES}/queries.json"
+test -f "$REF" || { echo "Missing $REF"; exit 1; }
+
+UMA_ARG=()
+if [ -n "${UMA_CHECKPOINT:-}" ] && [ -f "${UMA_CHECKPOINT}" ]; then
+    UMA_ARG=(--uma-checkpoint "$UMA_CHECKPOINT")
+fi
+
+DIRS="${AB7_GEN_DIRS:-$(ls -d "$ABL7_STAGE3_DIR"/generated_property_k*_q* 2>/dev/null | tr '\n' ' ')}"
+test -n "$DIRS" || { echo "No Ablation-7 generation dirs under $ABL7_STAGE3_DIR"; exit 1; }
+
+for d in $DIRS; do
+    if [ ! -f "$d/eval_gen.pt" ] || [ ! -f "$d/queries.json" ]; then
+        echo "skip $d (no eval_gen.pt/queries.json)"; continue
+    fi
+    name="$(basename "$d")"
+    pbs_banner "UMA single point: $name"
+    "$PY" -u after_break/scripts/uma_singlepoint_eval.py \
+        --gen-dir "$d" \
+        --query-ids-from "$REF" \
+        "${UMA_ARG[@]}" \
+        --out "$ABL19D_RESULTS/ab7_uma_singlepoint_${name}.json"
+done
+
+pbs_banner "Ablation-7 UMA single-point baseline DONE"

@@ -1,0 +1,97 @@
+#!/bin/bash
+#PBS -N ab7p_gen
+#PBS -P ai4sus.spons
+#PBS -q standard_ext
+#PBS -l walltime=48:00:00
+#PBS -l select=1:ncpus=8:ngpus=1
+#PBS -j oe
+#PBS -o after_break/ablation_7_pool/logs/generate.log
+#
+# Pool-random generation: same-N energy pool, draw 5 starts (true may be in
+# the pool via --include-true), then keep the candidate closest to the true
+# crystal. Set RUN_DIR to stage3 or joint pool run. Does not overwrite ab7 gens.
+
+cd "${PBS_O_WORKDIR:-$PWD}"
+source pragya/common_env.sh
+source after_break/ablation_7_pool/pragya/env.sh
+export_joint_uma_embed_paths odac_nle150
+
+WHICH="${ABL7P_WHICH:-stage3}"
+case "$WHICH" in
+    stage3) RUN_DIR="$ABL7P_STAGE3_DIR" ;;
+    joint) RUN_DIR="$ABL7P_JOINT_DIR" ;;
+    *) echo "ABL7P_WHICH must be stage3 or joint"; exit 1 ;;
+esac
+
+GEN_QUERIES="${GEN_QUERIES:-1000}"
+GEN_ODE="${GEN_ODE:-100}"
+OUT_DIR="${OUT_DIR:-$RUN_DIR/generated_pool_k${ABL7_NEIGHBORS}_q${GEN_QUERIES}}"
+BEST_DIR="${BEST_DIR:-${OUT_DIR}_best}"
+QUERY_CSV="${QUERY_CSV:-$ODAC_DATA_ROOT/test.csv}"
+TRUE_CACHE="${TRUE_CACHE:-$ODAC_DATA_ROOT/test.pt}"
+N_EXPECTED=$((GEN_QUERIES * ABL7_NEIGHBORS))
+
+test -f "$ABL7_CLOUD" || { echo "Missing $ABL7_CLOUD"; exit 1; }
+compgen -G "$RUN_DIR"'/epoch=*.ckpt' >/dev/null || {
+    echo "No epoch=*.ckpt in $RUN_DIR"
+    exit 1
+}
+test -f "$QUERY_CSV" || { echo "Missing $QUERY_CSV"; exit 1; }
+test -f "$TRUE_CACHE" || { echo "Missing $TRUE_CACHE"; exit 1; }
+
+HAVE=0
+if [ -f "$OUT_DIR/queries.json" ]; then
+    HAVE=$("$JOINT_PYTHON" -c "import json; print(len(json.load(open('$OUT_DIR/queries.json'))))")
+fi
+if [ "$HAVE" = "$N_EXPECTED" ] && [ -f "$OUT_DIR/eval_gen.pt" ]; then
+    echo "Reusing $OUT_DIR ($HAVE crystals)"
+else
+    pbs_banner "Ablation-7 pool generate ($WHICH, $GEN_QUERIES x $ABL7_NEIGHBORS)"
+    "$JOINT_PYTHON" -u after_break/scripts/generate_property_cloud.py \
+        --run-dir "$RUN_DIR" \
+        --cloud "$ABL7_CLOUD" \
+        --query-csv "$QUERY_CSV" \
+        --num-queries "$GEN_QUERIES" \
+        --neighbors "$ABL7_NEIGHBORS" \
+        --pool-random \
+        --pool-size "$ABL7P_POOL_SIZE" \
+        --include-true \
+        --true-cache "$TRUE_CACHE" \
+        --neighbor-weight "$ABL7_NEIGHBOR_WEIGHT" \
+        --ode-steps "$GEN_ODE" \
+        --batch-size 4 \
+        --output-dir "$OUT_DIR"
+fi
+test -f "$OUT_DIR/eval_gen.pt" || { echo "Missing $OUT_DIR/eval_gen.pt"; exit 1; }
+
+CF_PY=""
+for cand in \
+    "${METRICS_PYTHON:-}" \
+    "$HOME/.conda/envs/crystalflow/bin/python" \
+    "$HOME/~scratch/Jatin/Proj1/cdvae_reproduction/miniconda_cdvae_org/bin/python" \
+    "${CRYSTALFLOW_PYTHON:-}" \
+    "${JOINT_PYTHON:-}"
+do
+    [ -n "$cand" ] && [ -x "$cand" ] || continue
+    if "$cand" -c "import pymatgen, torch, pandas" 2>/dev/null; then
+        CF_PY="$cand"
+        break
+    fi
+done
+test -n "$CF_PY" || { echo "No python with pymatgen for select_closest"; exit 1; }
+
+pbs_banner "Select closest of $ABL7_NEIGHBORS to true structure"
+"$CF_PY" -u after_break/scripts/select_closest_candidate.py \
+    --gen-dir "$OUT_DIR" \
+    --query-csv "$QUERY_CSV" \
+    --output-dir "$BEST_DIR"
+test -f "$BEST_DIR/eval_gen.pt" || { echo "Missing $BEST_DIR/eval_gen.pt"; exit 1; }
+
+"$JOINT_PYTHON" -c "
+import json
+from pathlib import Path
+jobs=json.loads(Path('$OUT_DIR/queries.json').read_text())
+n_true=sum(1 for j in jobs if j.get('is_true'))
+print(f'true_starts={n_true}/{len(jobs)}  wrote $BEST_DIR')
+"
+pbs_banner "Ablation-7 pool generate done"

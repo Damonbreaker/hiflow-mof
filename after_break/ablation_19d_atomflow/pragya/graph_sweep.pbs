@@ -1,0 +1,86 @@
+#!/bin/bash
+#PBS -N ab19d_sweep
+#PBS -P ai4sus.spons
+#PBS -q standard_ext
+#PBS -l walltime=24:00:00
+#PBS -l select=1:ncpus=8:ngpus=1:mem=128gb
+#PBS -j oe
+#PBS -o after_break/ablation_19d_atomflow/logs/graph_sweep.log
+#
+# Blend-weight sweep for the targeted crystal-graph flow. Reuses the finished run's
+# targeted graphs (no live targeting), so the cost is flow + UMA scoring only.
+#
+#   pass 1: free types,   several (coord/lattice, type) weights, optional UMA polish
+#   pass 2: frozen types (flow moves coordinates + lattice only)
+#
+# Needs the first run's targeted_pre_flow_k*_q* dir (graph_target_flow.pbs).
+# Tunables (export before qsub -V, or edit):
+#   ABL19D_SWEEP_QUERIES   queries to use           (default 40, first N of the run)
+#   ABL19D_SWEEP           "cw:tw,..." free types   (default below)
+#   ABL19D_SWEEP_FROZEN    "cw:tw,..." frozen types (default 1.0:1.0,0.8:1.0)
+#   ABL19D_POLISH          polish steps per crystal (default 6; 0 = off)
+
+cd "${PBS_O_WORKDIR:-$PWD}"
+source pragya/common_env.sh
+source after_break/ablation_7_energy_cond/pragya/env.sh
+source after_break/ablation_19d_atomflow/pragya/env.sh
+
+PY="${JOINT_PYTHON:-python}"
+SWQ="${ABL19D_SWEEP_QUERIES:-40}"
+SWEEP="${ABL19D_SWEEP:-1.0:1.0,0.8:1.0,0.6:1.0,0.8:0.8,0.6:0.6}"
+SWEEP_FROZEN="${ABL19D_SWEEP_FROZEN:-1.0:1.0,0.8:1.0}"
+POLISH="${ABL19D_POLISH:-6}"
+
+GRAPH_INDEX="$ABL19D_RESULTS/crystal_graph_index.pt"
+ASCENT_CKPT="$ABL19D_RESULTS/graph_energy_ascent.pt"
+PRE_DIR="$ABL19D_RESULTS/targeted_pre_flow_k${ABL19D_K}_q${ABL19D_MAX_QUERIES}"
+for f in "$ABL19D_CLOUD" "$GRAPH_INDEX" "$ASCENT_CKPT" "$PRE_DIR/eval_gen.pt" "$PRE_DIR/queries.json"; do
+    test -f "$f" || { echo "Missing $f (run graph_target_flow.pbs first)"; exit 1; }
+done
+
+UMA_ARG=()
+if [ -n "${UMA_CHECKPOINT:-}" ] && [ -f "${UMA_CHECKPOINT}" ]; then
+    UMA_ARG=(--uma-checkpoint "$UMA_CHECKPOINT")
+fi
+
+run_pass() {  # $1 = results root, $2 = sweep spec, $3... = extra flags
+    local root="$1" spec="$2"; shift 2
+    "$PY" -u after_break/scripts/generate_targeted_graph_flow.py \
+        --run-dir "$ABL7_STAGE3_DIR" \
+        --cloud "$ABL19D_CLOUD" \
+        --graph-index "$GRAPH_INDEX" \
+        --ascent-ckpt "$ASCENT_CKPT" \
+        "${UMA_ARG[@]}" \
+        --query-csv "$ABL19D_QUERY_CSV" \
+        --results-root "$root" \
+        --num-queries "$SWQ" \
+        --neighbors "$ABL19D_K" \
+        --pool "${ABL19D_GRAPH_POOL:-48}" \
+        --diversity-weight "${ABL19D_DIVERSITY_WEIGHT:-0.65}" \
+        --target-steps "${ABL19D_TARGET_STEPS:-12}" \
+        --ode-steps "${ABL19D_ODE:-100}" \
+        --batch-size "${ABL19D_BATCH:-4}" \
+        --same-n \
+        --reuse-pre-flow "$PRE_DIR" \
+        --sweep "$spec" \
+        --polish-steps "$POLISH" \
+        "$@"
+}
+
+OUT1="$ABL19D_RESULTS/sweep_q${SWQ}"
+OUT2="$ABL19D_RESULTS/sweep_q${SWQ}_frozen"
+
+pbs_banner "Sweep pass 1/2 (free types): $SWEEP  polish=$POLISH  queries=$SWQ"
+run_pass "$OUT1" "$SWEEP"
+
+pbs_banner "Sweep pass 2/2 (frozen types): $SWEEP_FROZEN"
+run_pass "$OUT2" "$SWEEP_FROZEN" --freeze-types
+
+pbs_banner "Per-stage analysis"
+"$PY" after_break/scripts/analyze_graph_target_runs.py \
+    "$OUT1"/graph_target_flow_k${ABL19D_K}_q${SWQ}_c* \
+    "$OUT2"/graph_target_flow_k${ABL19D_K}_q${SWQ}_c* \
+    --out "$ABL19D_RESULTS/sweep_q${SWQ}_analysis.json" \
+    | tee "$ABL19D_RESULTS/sweep_q${SWQ}_analysis.txt"
+
+pbs_banner "Ablation-19 blend sweep DONE  ($OUT1, $OUT2)"

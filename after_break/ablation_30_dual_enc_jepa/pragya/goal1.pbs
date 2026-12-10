@@ -1,0 +1,33 @@
+#!/bin/bash
+#PBS -N ab30_goal1
+#PBS -P ai4sus.spons
+#PBS -q standard_ext
+#PBS -l walltime=12:00:00
+#PBS -l select=1:ncpus=8:ngpus=1:mem=64gb
+#PBS -j oe
+#PBS -o after_break/ablation_30_dual_enc_jepa/logs/goal1.log
+cd "${PBS_O_WORKDIR:-$PWD}"
+source pragya/common_env.sh
+source after_break/ablation_30_dual_enc_jepa/pragya/env_staged.sh
+PY="${ABL30_PYTHON:-$JOINT_PYTHON}"
+PRE=(--no-pretrained); [ -f "$ABL30_PRETRAIN" ] && PRE=(--pretrained "$ABL30_PRETRAIN")
+test -s "$ABL30_VOCAB" || { echo "missing vocab — run goal2 first (or set ABL30_VOCAB)"; exit 1; }
+
+pbs_banner "Ab30 Goal1 COMPLETE (I-JEPA + F(z) + refine-eval)"
+"$PY" -u after_break/ablation_30_dual_enc_jepa/train_goal1.py \
+  --pairs "$ABL30_PAIRS" --val-pairs "$ABL30_PAIRS_VAL" \
+  --vocab "$ABL30_VOCAB" --out "$ABL30_GOAL1" \
+  --epochs "${ABL30_G1_EPOCHS:-20}" --batch-size "${ABL30_BATCH:-128}" \
+  --lr "${ABL30_G1_LR:-1e-4}" --lr-ctx "${ABL30_G1_LR_CTX:-3e-5}" \
+  --weight-decay "${ABL30_G1_WD:-0.05}" \
+  --ema-start "${ABL30_EMA_START:-0.996}" --ema-end "${ABL30_EMA_END:-1.0}" \
+  --y-noise "${ABL30_Y_NOISE:-0.08}" --w-prop "${ABL30_W_PROP:-0.25}" \
+  --pred-dropout "${ABL30_PRED_DROPOUT:-0.1}" \
+  --patience "${ABL30_G1_PATIENCE:-5}" \
+  --refine-steps "${ABL30_REFINE_STEPS:-20}" \
+  --refine-lr "${ABL30_REFINE_LR:-0.05}" \
+  --refine-trust "${ABL30_REFINE_TRUST:-0.25}" \
+  --num-workers "$ABL30_NUM_WORKERS" --amp --device cuda "${PRE[@]}"
+cp -f "$ABL30_GOAL1" "$ABL30_ROOT/clouds/goal1_${ABL30_PROP}.pt"
+cp -f "${ABL30_GOAL1%.pt}.json" "$ABL30_ROOT/clouds/goal1_${ABL30_PROP}.json" 2>/dev/null || true
+pbs_banner "Goal1 done → $ABL30_GOAL1 (see .json for VERDICT)"

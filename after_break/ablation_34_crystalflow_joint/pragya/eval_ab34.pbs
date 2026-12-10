@@ -1,0 +1,34 @@
+#!/bin/bash
+#PBS -N ab34_eval
+#PBS -P ai4sus.spons
+#PBS -q standard_ext
+#PBS -l walltime=12:00:00
+#PBS -l select=1:ncpus=16:ngpus=1:mem=96gb
+#PBS -j oe
+#PBS -m n
+#PBS -o after_break/ablation_34_crystalflow_joint/logs/ab34_eval.log
+# *** DRAFT - DO NOT QSUB before the dry-run review. *** Refine the exact n=60 strict-novel UMA panel with a trained Ab34 ckpt,
+# then run the go/no-go evaluator (chemistry + UMA vs As-Assembled/SHCF + OOF folds {3,4}). Existing uma_scaled_60 rows are reused.
+#   AB34_CKPT=<.../joint_cfm.pt>  AB34_TAG=<name of this arm>  PAPER_BRIDGE_MS3ALL=<bridge>  UMA_CHECKPOINT=<uma>  ABL30_SURROGATE=<joblib>
+cd "${PBS_O_WORKDIR:-$PWD}"
+source pragya/common_env.sh
+A34=after_break/ablation_34_crystalflow_joint
+PY=""
+for cand in "${AB34_PYTHON:-}" "${AB32_PYTHON:-}" "${JOINT_PYTHON:-}" "$HOME/~scratch/Jatin/Proj1/cdvae_reproduction/miniconda_cdvae_uma/bin/python"; do
+  [ -n "$cand" ] && [ -x "$cand" ] || continue
+  if "$cand" -c "import torch, ase, pandas, fairchem" 2>/dev/null; then PY="$cand"; break; fi
+done
+[ -n "$PY" ] || { echo "FATAL: no python with fairchem"; exit 1; }
+export PYTHONPATH="${PIPELINE_ROOT:-$PWD}${PYTHONPATH:+:$PYTHONPATH}" MKL_THREADING_LAYER=GNU
+BR="${PAPER_BRIDGE_MS3ALL:?}"; CK="${AB34_CKPT:?}"; TAG="${AB34_TAG:?}"
+OUT="$A34/results/$TAG"; mkdir -p "$OUT" "$A34/logs"
+EXTRA=(); [ -n "${AB34_REFINE_EXTRA:-}" ] && EXTRA=(${AB34_REFINE_EXTRA})   # e.g. "--apply-lattice" or "--atom-type-mode unconstrained"
+pbs_banner "refine panel60 with $CK"
+"$PY" -u "$A34/refine_joint.py" --ckpt "$CK" --bridge-dir "$BR" --n-total 60 --out-dir "$OUT/refined" --device cuda "${EXTRA[@]}" || exit $?
+# shuffled-y* reward-hacking control (same ckpt, permuted y*)
+"$PY" -u "$A34/refine_joint.py" --ckpt "$CK" --bridge-dir "$BR" --n-total 60 --out-dir "$OUT/refined_shufy" --device cuda --shuffle-y "${EXTRA[@]}" || exit $?
+pbs_banner "evaluate"
+"$PY" -u "$A34/eval_joint_crystalflow.py" --manifest "$OUT/refined/manifest_shard00.json" \
+  --extra-arm "joint_shufy=$OUT/refined_shufy/manifest_shard00.json" --arms as_assembled,shcf,joint \
+  --out-dir "$OUT/eval" --checkpoint "${UMA_CHECKPOINT:?}" --device cuda \
+  --reuse-uma-dir after_break/paper_artifacts/icml_baselines/uma_scaled_60 --surrogate "${ABL30_SURROGATE:?}"

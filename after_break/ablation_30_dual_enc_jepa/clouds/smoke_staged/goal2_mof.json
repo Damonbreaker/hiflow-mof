@@ -1,0 +1,50 @@
+{
+  "out": "after_break/ablation_30_dual_enc_jepa/clouds/smoke_staged/goal2_mof.pt",
+  "variant": "goal2_mof_cond",
+  "verdict": "FAIL",
+  "best_exact_str": 0.0,
+  "goal1": "after_break/ablation_30_dual_enc_jepa/clouds/smoke_staged/goal1_ijepa.pt",
+  "goal2_init": "after_break/ablation_30_dual_enc_jepa/clouds/smoke_staged/goal2_ar.pt",
+  "history": [
+    {
+      "epoch": 1,
+      "train_loss": 1.2514774395247636,
+      "token_acc": 0.7053750268483566,
+      "exact_str": 0.0,
+      "exact_metal": 0.43333333333333335,
+      "exact_linker": 0.0,
+      "exact_topo": 0.3,
+      "sec": 0.6488780975341797
+    },
+    {
+      "epoch": 2,
+      "train_loss": 0.8752431172435566,
+      "token_acc": 0.7191283369468431,
+      "exact_str": 0.0,
+      "exact_metal": 0.3,
+      "exact_linker": 0.0,
+      "exact_topo": 0.3333333333333333,
+      "sec": 0.10538721084594727
+    },
+    {
+      "epoch": 3,
+      "train_loss": 0.764012276116064,
+      "token_acc": 0.7308988359014866,
+      "exact_str": 0.0,
+      "exact_metal": 0.36666666666666664,
+      "exact_linker": 0.0,
+      "exact_topo": 0.4,
+      "sec": 0.13138246536254883
+    },
+    {
+      "epoch": 4,
+      "train_loss": 0.7094801765377239,
+      "token_acc": 0.7648644548351482,
+      "exact_str": 0.0,
+      "exact_metal": 0.36666666666666664,
+      "exact_linker": 0.0,
+      "exact_topo": 0.4,
+      "sec": 0.1255354881286621
+    }
+  ]
+}

@@ -1,0 +1,45 @@
+#!/bin/bash
+#PBS -N ab19d_br
+#PBS -P ai4sus.spons
+#PBS -q standard_ext
+#PBS -l walltime=24:00:00
+#PBS -l select=1:ncpus=8:ngpus=1:mem=128gb
+#PBS -j oe
+#PBS -o after_break/ablation_19d_atomflow/logs/bridge.log
+#
+# Phase 3a: BB+energy bridge sampler (no AtomMOF DiT). qsub from pipeline root.
+
+cd "${PBS_O_WORKDIR:-$PWD}"
+source pragya/common_env.sh
+source after_break/ablation_7_energy_cond/pragya/env.sh
+source after_break/ablation_19d_atomflow/pragya/env.sh
+
+PY="${JOINT_PYTHON:-python}"
+INDEX="$ABL19D_RESULTS/bb_energy_index.pt"
+test -f "$INDEX" || { echo "Missing $INDEX — run submit.sh prep first"; exit 1; }
+test -f "$ABL19D_CLOUD" || { echo "Missing cloud"; exit 1; }
+
+OUT="$ABL19D_RESULTS/bridge_k${ABL19D_K}_q${ABL19D_MAX_QUERIES}"
+CRITIC_ARGS=()
+# Optional critic; default off unless ABL19D_USE_CRITIC=1 and run dir exists.
+CRITIC_DIR="${ABL19D_CRITIC_DIR:-${ABL19_CRITIC_DIR:-}}"
+if [ "${ABL19D_USE_CRITIC:-0}" = "1" ] && [ -n "$CRITIC_DIR" ] && [ -f "$CRITIC_DIR/hparams.yaml" ]; then
+    CRITIC_ARGS=(--critic-run-dir "$CRITIC_DIR")
+    echo "Bridge will steer with critic $CRITIC_DIR"
+else
+    echo "Bridge: energy+BB retrieval + proxy lattice steer (no critic)"
+fi
+
+pbs_banner "Ablation-19d bridge sample"
+"$PY" -u after_break/scripts/bridge_bb_energy_sample.py \
+    --cloud "$ABL19D_CLOUD" \
+    --bb-energy-index "$INDEX" \
+    --query-csv "$ABL19D_QUERY_CSV" \
+    --output-dir "$OUT" \
+    --k "$ABL19D_K" \
+    --max-queries "$ABL19D_MAX_QUERIES" \
+    --steer-steps "${ABL19D_STEER_STEPS:-40}" \
+    --same-n \
+    "${CRITIC_ARGS[@]}"
+
+pbs_banner "Ablation-19d bridge done → $OUT"

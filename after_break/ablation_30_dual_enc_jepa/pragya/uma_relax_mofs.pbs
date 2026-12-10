@@ -1,0 +1,51 @@
+#!/bin/bash
+#PBS -N uma_rlx_gpu
+#PBS -P ai4sus.spons
+#PBS -q standard_ext
+#PBS -l walltime=12:00:00
+#PBS -l select=1:ncpus=8:ngpus=1:mem=64gb
+#PBS -j oe
+#PBS -o after_break/ablation_30_dual_enc_jepa/logs/uma_rlx_gpu.log
+# UMA (uma-s-1p2, task odac) relaxation of the de novo MOFs of an assemble bridge - ablation-7 settings
+# (FIRE, cell free, fmax 0.1, <=500 steps). Launcher: pragya/run_uma_relax.sh. Resumable: resubmit to continue.
+# GPU by default; `run_uma_relax.sh --cpu` overrides the resources and sets UR_DEVICE=cpu (slow).
+# Exit 0 = all requested structures done; 2 = stopped at the time budget (resubmit to continue).
+cd "${PBS_O_WORKDIR:-$PWD}"
+DEV="${UR_DEVICE:-cuda}"
+if [ "$DEV" = "cuda" ]; then
+  case "$(hostname -s)" in login*) echo "FATAL: GPU job on login node $(hostname -s) - use qsub"; exit 2;; esac
+  nvidia-smi -L >/dev/null 2>&1 || { echo "FATAL: no CUDA GPU on $(hostname -s)"; exit 2; }
+fi
+source pragya/common_env.sh
+S=after_break/ablation_30_dual_enc_jepa
+BR="${UR_BRIDGE:?UR_BRIDGE unset}"
+CK="${UR_CKPT:-${UMA_CHECKPOINT:-}}"
+if [ -z "$CK" ] || [ ! -f "$CK" ]; then echo "FATAL: UMA checkpoint missing (UMA_CHECKPOINT='$CK'); set it in .env or qsub -v UR_CKPT=..."; exit 1; fi
+test -f "$BR/assembly_log.csv" -a -f "$BR/ab31_refine/results.json" || { echo "FATAL: $BR is not a finished bridge (assembly_log.csv / ab31_refine/results.json)"; exit 1; }
+
+PY=""
+for cand in "${UR_PYTHON:-}" "${JOINT_PYTHON:-}" "$HOME/~scratch/Jatin/Proj1/cdvae_reproduction/miniconda_cdvae_uma/bin/python"; do
+  [ -n "$cand" ] && [ -x "$cand" ] || continue
+  if "$cand" -c "import torch, ase, pandas, fairchem" 2>/dev/null; then PY="$cand"; break; fi
+done
+[ -n "$PY" ] || { echo "FATAL: no python with torch, ase, pandas, fairchem"; exit 1; }
+if [ "$DEV" = "cuda" ]; then
+  "$PY" -c "import torch,sys; sys.exit(0 if torch.cuda.is_available() else 3)" \
+    || { echo "FATAL: torch.cuda.is_available() is False on $(hostname -s)"; exit 3; }
+fi
+export OMP_NUM_THREADS="${NCPUS:-8}"
+EXTRA=()
+[ "${UR_ALSO_PRE:-0}" = "1" ] && EXTRA+=(--also-pre)
+[ "${UR_SAVE_CIFS:-0}" = "1" ] && EXTRA+=(--save-cifs)
+[ "${UR_NO_DEDUP:-0}" = "1" ] && EXTRA+=(--no-dedup)
+pbs_banner "UMA relax bridge=$BR n=${UR_N:-100} also_pre=${UR_ALSO_PRE:-0} dev=$DEV fmax=${UR_FMAX:-0.1} steps=${UR_STEPS:-500}"
+echo "python: $PY"; echo "checkpoint: $CK"
+"$PY" -u "$S/uma_relax_mofs.py" \
+  --bridge-dir "$BR" --checkpoint "$CK" --task odac --device "$DEV" \
+  --fmax "${UR_FMAX:-0.1}" --steps "${UR_STEPS:-500}" \
+  --n-structures "${UR_N:-100}" --max-atoms "${UR_MAX_ATOMS:-1500}" \
+  --max-minutes "${UR_MINUTES:-660}" --seed "${UR_SEED:-0}" \
+  ${EXTRA[@]+"${EXTRA[@]}"}
+RC=$?
+echo "uma_relax_mofs.py rc=$RC (0=complete, 2=time budget reached -> resubmit the same command to continue)"
+exit "$RC"

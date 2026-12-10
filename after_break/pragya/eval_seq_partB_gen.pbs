@@ -1,0 +1,106 @@
+#!/bin/bash
+#PBS -N odac_seqB_met
+#PBS -P ai4sus.spons
+#PBS -q standard_ext
+#PBS -l walltime=12:00:00
+#PBS -l select=1:ncpus=8:ngpus=1
+#PBS -j oe
+#PBS -o after_break/logs/odac_nle150_seq_partB_gen_metrics.log
+#
+# CrystalFlow-style gen metrics for sequential Part B samples
+# (qsub from the pipeline root).
+#
+# Reads:
+#   $SEQ_PARTB_RUN_DIR/generated_aggregate/eval_gen.pt
+#   $PIPELINE_ROOT/data/odac_nle150/test.csv
+# Writes:
+#   $SEQ_PARTB_RUN_DIR/generated_aggregate/eval_metrics.json
+#   (+ eval_metrics_ignore_smact.json — composition filter relaxed)
+#
+# Uses after_break/scripts/compute_gen_metrics.py (same GenEval as CrystalFlow,
+# but allows <1000 SMACT-valid samples; ODAC often only has a few hundred).
+# Optional:
+#   qsub -v GEN_NJOBS=8,METRICS_PYTHON=$HOME/.conda/envs/crystalflow/bin/python \
+#     after_break/pragya/eval_seq_partB_gen.pbs
+
+cd "${PBS_O_WORKDIR:-$PWD}"
+source pragya/common_env.sh
+source after_break/pragya/seq_env.sh
+
+GEN_DIR="${GEN_DIR:-$SEQ_PARTB_RUN_DIR/generated_aggregate}"
+GEN_NJOBS="${GEN_NJOBS:-8}"
+GT_FILE="${GT_FILE:-$PIPELINE_ROOT/data/odac_nle150/test.csv}"
+CF_ROOT="$PIPELINE_ROOT/baselines/crystalflow"
+
+test -f "$GEN_DIR/eval_gen.pt" || {
+    echo "Missing $GEN_DIR/eval_gen.pt — run generate_seq_partB.pbs first"
+    exit 1
+}
+test -f "$GT_FILE" || {
+    echo "Missing ground-truth CSV: $GT_FILE"
+    exit 1
+}
+test -f "$PIPELINE_ROOT/after_break/scripts/compute_gen_metrics.py" || {
+    echo "Missing after_break/scripts/compute_gen_metrics.py"
+    exit 1
+}
+
+# Pick a python that can import matminer (gen metrics need it). The pipeline
+# .env often sets CRYSTALFLOW_PYTHON to the UMA/joint env, which lacks matminer.
+CF_PY=""
+for cand in \
+    "${METRICS_PYTHON:-}" \
+    "$HOME/.conda/envs/crystalflow/bin/python" \
+    "$HOME/~scratch/Jatin/Proj1/cdvae_reproduction/miniconda_cdvae_org/bin/python" \
+    "${CRYSTALFLOW_PYTHON:-}" \
+    "${JOINT_PYTHON:-}"
+do
+    [ -n "$cand" ] && [ -x "$cand" ] || continue
+    if "$cand" -c "import matminer, pymatgen, smact, p_tqdm" 2>/dev/null; then
+        CF_PY="$cand"
+        break
+    fi
+    echo "skip (no matminer/pymatgen/smact/p_tqdm): $cand"
+done
+if [ -z "$CF_PY" ]; then
+    echo "ERROR: no python with matminer+pymatgen+smact+p_tqdm found."
+    echo "Override: qsub -v METRICS_PYTHON=/path/to/python ..."
+    exit 1
+fi
+echo "metrics python: $CF_PY"
+echo "gen dir:        $GEN_DIR"
+echo "gt file:        $GT_FILE"
+
+run_metrics() {
+    local extra=("$@")
+    "$CF_PY" -u after_break/scripts/compute_gen_metrics.py \
+        --root-path "$GEN_DIR" \
+        --gt-file "$GT_FILE" \
+        --crystalflow-root "$CF_ROOT" \
+        --eval-model-name mp20 \
+        -j "$GEN_NJOBS" \
+        "${extra[@]}"
+}
+
+pbs_banner "Seq Part B gen metrics (SMACT on, ODAC N<=150)"
+run_metrics
+status=$?
+if [ $status -ne 0 ]; then
+    echo "SMACT-on metrics failed with $status"
+    exit $status
+fi
+
+pbs_banner "Seq Part B gen metrics (ignore SMACT)"
+run_metrics --ignore-smact
+status=$?
+if [ $status -ne 0 ]; then
+    echo "ignore-smact metrics failed with $status"
+    exit $status
+fi
+
+echo "---- eval_metrics.json ----"
+cat "$GEN_DIR/eval_metrics.json"
+echo
+echo "---- eval_metrics_ignore_smact.json ----"
+cat "$GEN_DIR/eval_metrics_ignore_smact.json"
+pbs_banner "Seq Part B gen metrics done"

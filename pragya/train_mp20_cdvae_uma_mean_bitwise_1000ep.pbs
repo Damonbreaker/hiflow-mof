@@ -1,0 +1,84 @@
+#!/bin/bash
+#PBS -N mp20_a2_mean_bw
+#PBS -P ai4sus.spons
+#PBS -q standard
+#PBS -l walltime=48:00:00
+#PBS -l select=1:ncpus=24:ngpus=1
+#PBS -j oe
+#PBS -o pragya/logs/mp20_cdvae_uma_mean_bitwise_1000ep.log
+#
+# Ablation A2 on MP-20 (for comparison with paper CDVAE Table-1 RecEval):
+#   updated CDVAE + UMA@384 cache + mean pool + bitwise N-head + GemNet/Langevin.
+# Fresh 1000-ep run (same recipe as MPTS-52 A2, different dataset).
+
+cd "${PBS_O_WORKDIR:-$PWD}"
+source pragya/common_env.sh
+
+UPDATED_ROOT="$PIPELINE_ROOT/baselines/updated_Cdvae"
+UPSTREAM="$UPDATED_ROOT/cdvae_upstream"
+if [ ! -x "$CDVAE_PYTHON" ]; then
+    echo "CDVAE_PYTHON is not executable: $CDVAE_PYTHON"
+    exit 1
+fi
+
+# Prefer the same UMA root used by MPTS A1/A2 on PRAGYA when present.
+if [ -z "${UMA_EMBEDDINGS_ROOT:-}" ] || [ ! -d "${UMA_EMBEDDINGS_ROOT}/mp_20" ]; then
+    for cand in \
+        "$HOME/~scratch/Jatin/Proj1/uma_aligned_pipeline/outputs/uma_embeddings" \
+        "$PIPELINE_ROOT/outputs/uma_embeddings" \
+        "$PIPELINE_ROOT/perov_uma_forward/outputs/uma_embeddings"
+    do
+        if [ -d "$cand/mp_20" ]; then
+            export UMA_EMBEDDINGS_ROOT="$cand"
+            break
+        fi
+    done
+fi
+export UMA_EMBEDDINGS_ROOT="${UMA_EMBEDDINGS_ROOT:?Set UMA_EMBEDDINGS_ROOT (needs mp_20/*_uma_l012.pt)}"
+
+if [ -f "$UPDATED_ROOT/pragya/set_uma_embeds.sh" ]; then
+    # shellcheck disable=SC1091
+    source "$UPDATED_ROOT/pragya/set_uma_embeds.sh" mp_20
+else
+    export UMA_EMBED_TRAIN="$UMA_EMBEDDINGS_ROOT/mp_20/train_uma_l012.pt"
+    export UMA_EMBED_VAL="$UMA_EMBEDDINGS_ROOT/mp_20/val_uma_l012.pt"
+    export UMA_EMBED_TEST="$UMA_EMBEDDINGS_ROOT/mp_20/test_uma_l012.pt"
+fi
+for split in train val test; do
+    test -f "$UMA_EMBEDDINGS_ROOT/mp_20/${split}_uma_l012.pt" || {
+        echo "Missing UMA cache: $UMA_EMBEDDINGS_ROOT/mp_20/${split}_uma_l012.pt"
+        echo "Build with: qsub pragya/forward_mp20_uma_l012.pbs  (or your UMA forward job)"
+        exit 1
+    }
+done
+test -f "$PIPELINE_ROOT/data/mp_20/train.csv" || {
+    echo "Missing $PIPELINE_ROOT/data/mp_20/train.csv"
+    exit 1
+}
+
+export PROJECT_ROOT="$UPSTREAM"
+export PYTHONPATH="$UPSTREAM:${PYTHONPATH:-}"
+# Must match run_cdvae_hydra.py (not $PIPELINE_ROOT/hydra).
+export HYDRA_JOBS="$UPDATED_ROOT/outputs/hydra_jobs"
+export WABDB_DIR="$UPDATED_ROOT/outputs/wandb"
+export HYDRA_FULL_ERROR=1
+mkdir -p "$HYDRA_JOBS" "$WABDB_DIR" "$PIPELINE_ROOT/pragya/logs"
+
+EXPNAME=mp20-cdvae-uma-mean-bitwise-1000ep
+
+pbs_banner "A2 MP-20 CDVAE UMA mean + bitwise N (1000 ep, fresh)"
+"$CDVAE_PYTHON" -u "$UPDATED_ROOT/pragya/run_cdvae_hydra.py" \
+  data=mp_20 \
+  "$(hydra_path_override data.root_path "$PIPELINE_ROOT/data/mp_20")" \
+  data.graph_method=none \
+  model=vae_mean_bitwise \
+  expname="$EXPNAME" \
+  data.preprocess_workers=24 \
+  train.pl_trainer.gpus=1 \
+  train.pl_trainer.num_sanity_val_steps=0 \
+  logging.val_check_interval=1 \
+  logging.wandb.mode="$WANDB_MODE" \
+  logging.wandb.group=mp20-uma-ablations \
+  logging.wandb.name=a2-mp20-mean-bitwise-1000ep
+
+pbs_banner "A2 MP-20 done"

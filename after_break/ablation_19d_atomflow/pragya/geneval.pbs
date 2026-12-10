@@ -1,0 +1,89 @@
+#!/bin/bash
+#PBS -N ab19d_ge
+#PBS -P ai4sus.spons
+#PBS -q standard_ext
+#PBS -l walltime=12:00:00
+#PBS -l select=1:ncpus=8:mem=64gb
+#PBS -j oe
+#PBS -o after_break/ablation_19d_atomflow/logs/geneval.log
+#
+# GenEval for 19d eval_gen.pt dirs + side-by-side comparison table.
+#   -v ABL19D_GENEVAL_WHICH=graph_all|graph_flow|graph_top1|pre_flow|flow|bridge
+
+cd "${PBS_O_WORKDIR:-$PWD}"
+nvidia-smi() { command nvidia-smi "$@" || true; }
+source pragya/common_env.sh
+unset -f nvidia-smi
+source after_break/ablation_7_energy_cond/pragya/env.sh
+source after_break/ablation_19d_atomflow/pragya/env.sh
+
+CF_ROOT="$PIPELINE_ROOT/baselines/crystalflow"
+CF_PY=""
+for cand in \
+    "${METRICS_PYTHON:-}" \
+    "$HOME/.conda/envs/crystalflow/bin/python" \
+    "$HOME/~scratch/Jatin/Proj1/cdvae_reproduction/miniconda_cdvae_org/bin/python"
+do
+    [ -n "$cand" ] && [ -x "$cand" ] || continue
+    if "$cand" -c "import matminer, pymatgen, smact, p_tqdm" 2>/dev/null; then
+        CF_PY="$cand"
+        break
+    fi
+done
+test -n "$CF_PY" || { echo "No metrics python with matminer/smact"; exit 1; }
+
+run_one_dir() {
+    local out_dir="$1"
+    test -f "$out_dir/eval_gen.pt" || { echo "Missing $out_dir/eval_gen.pt"; exit 1; }
+    pbs_banner "Ablation-19d GenEval → $out_dir"
+    "$CF_PY" -u after_break/scripts/compute_gen_metrics.py \
+        --root-path "$out_dir" \
+        --gt-file "$ABL19D_QUERY_CSV" \
+        --crystalflow-root "$CF_ROOT" \
+        --eval-model-name mp20 \
+        -j 8
+    "$CF_PY" -u after_break/scripts/compute_gen_metrics.py \
+        --root-path "$out_dir" \
+        --gt-file "$ABL19D_QUERY_CSV" \
+        --crystalflow-root "$CF_ROOT" \
+        --eval-model-name mp20 \
+        -j 8 \
+        --ignore-smact
+    echo "---- $out_dir/eval_metrics.json ----"
+    cat "$out_dir/eval_metrics.json"
+    echo
+}
+
+WHICH="${ABL19D_GENEVAL_WHICH:-graph_all}"
+K_TAG="k${ABL19D_K}_q${ABL19D_MAX_QUERIES}"
+case "$WHICH" in
+    bridge)
+        run_one_dir "$ABL19D_RESULTS/bridge_${K_TAG}"
+        ;;
+    flow)
+        run_one_dir "$ABL19D_RESULTS/bb_flow_${K_TAG}"
+        ;;
+    pre_flow)
+        run_one_dir "$ABL19D_RESULTS/targeted_pre_flow_${K_TAG}"
+        ;;
+    graph_flow)
+        run_one_dir "$ABL19D_RESULTS/graph_target_flow_${K_TAG}"
+        ;;
+    graph_top1)
+        run_one_dir "$ABL19D_RESULTS/graph_target_flow_top1_uma_q${ABL19D_MAX_QUERIES}"
+        ;;
+    graph_all)
+        run_one_dir "$ABL19D_RESULTS/graph_target_flow_${K_TAG}"
+        run_one_dir "$ABL19D_RESULTS/graph_target_flow_top1_uma_q${ABL19D_MAX_QUERIES}"
+        run_one_dir "$ABL19D_RESULTS/targeted_pre_flow_${K_TAG}"
+        ;;
+    *)
+        run_one_dir "$WHICH"
+        ;;
+esac
+
+pbs_banner "Ablation 7 vs Ablation 19 Comparison Table"
+"${JOINT_PYTHON:-$CF_PY}" -u after_break/scripts/compare_ablation19_results.py \
+    --pipeline-root "$PIPELINE_ROOT" \
+    --out "$ABL19D_RESULTS/ablation19_comparison.json" || true
+pbs_banner "Ablation-19d GenEval done"

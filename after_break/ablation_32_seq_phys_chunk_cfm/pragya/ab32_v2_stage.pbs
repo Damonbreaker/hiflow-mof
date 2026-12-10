@@ -1,0 +1,89 @@
+#!/bin/bash
+#PBS -N ab32_v2
+#PBS -P ai4sus.spons
+#PBS -q standard_ext
+#PBS -l walltime=24:00:00
+#PBS -l select=1:ncpus=16:mem=96gb
+#PBS -j oe
+#PBS -m n
+#PBS -o after_break/ablation_32_seq_phys_chunk_cfm/logs/ab32_v2.log
+# Ab32-v2 stages via AB32_STAGE={cache,train,compare}. Never writes ablation_32_co2_wc_seq_phys/.
+cd "${PBS_O_WORKDIR:-$PWD}"
+STAGE="${AB32_STAGE:?}"
+DEV="${AB32_DEVICE:-cpu}"
+if [ "$DEV" = "cuda" ]; then
+  case "$(hostname -s)" in login*) echo "FATAL: GPU on login"; exit 2;; esac
+  nvidia-smi -L >/dev/null 2>&1 || { echo "FATAL: no GPU"; exit 2; }
+fi
+source pragya/common_env.sh
+A32=after_break/ablation_32_seq_phys_chunk_cfm
+mkdir -p "$A32/logs" "$A32/clouds"
+NEED="import torch, ase, pandas"
+[ "$STAGE" = "compare" ] && [ "${AB32_DRY_UMA:-0}" != "1" ] && NEED="import torch, ase, pandas, fairchem"
+PY=""
+for cand in "${AB32_PYTHON:-}" "${JOINT_PYTHON:-}" "$HOME/~scratch/Jatin/Proj1/cdvae_reproduction/miniconda_cdvae_uma/bin/python"; do
+  [ -n "$cand" ] && [ -x "$cand" ] || continue
+  if "$cand" -c "$NEED" 2>/dev/null; then PY="$cand"; break; fi
+done
+[ -n "$PY" ] || { echo "FATAL: no python with $NEED"; exit 1; }
+export PYTHONPATH="${PIPELINE_ROOT:-$PWD}${PYTHONPATH:+:$PYTHONPATH}"
+export OMP_NUM_THREADS="${NCPUS:-8}"
+MIN="${AB32_MINUTES:-0}"
+TAG="${AB32_TAG:-ablation_32_co2_wc_seq_phys_v2}"
+CKPT="${AB32_CKPT:-${HYDRA_JOBS:-$PWD/hydra}/singlerun/${TAG}/seq_phys_cfm.pt}"
+case "$CKPT" in *ablation_32_co2_wc_seq_phys/seq_phys_cfm.pt*) echo "FATAL: v2 must not write the base ckpt"; exit 1;; esac
+
+case "$STAGE" in
+cache)
+  DATA="${AB32_DATA_ROOT:?}"
+  test -s "$DATA/train.csv" || { echo "FATAL: missing $DATA/train.csv"; exit 1; }
+  YS=(); [ -n "${AB32_YSTATS:-}" ] && [ -s "$AB32_YSTATS" ] && YS=(--y-stats-from "$AB32_YSTATS")
+  pbs_banner "Ab32-v2 cache cells=${AB32_CELLS:-20000} -> $AB32_TRAIN_CACHE"
+  "$PY" -u "$A32/build_halo_cache.py" --csv "$DATA/train.csv" --out "$AB32_TRAIN_CACHE" \
+    --limit "${AB32_CELLS:-20000}" --max-chunks-per-cell "${AB32_CPC:-8}" --max-minutes "$MIN" ${YS[@]+"${YS[@]}"} || exit $?
+  if [ -s "$DATA/val.csv" ]; then
+    "$PY" -u "$A32/build_halo_cache.py" --csv "$DATA/val.csv" --out "$AB32_VAL_CACHE" \
+      --limit "${AB32_VAL_CELLS:-1000}" --max-chunks-per-cell "${AB32_CPC:-8}" ${YS[@]+"${YS[@]}"} || exit $?
+  fi
+  ;;
+train)
+  test -s "$AB32_TRAIN_CACHE" || { echo "FATAL: missing $AB32_TRAIN_CACHE"; exit 1; }
+  mkdir -p "$(dirname "$CKPT")"
+  VAL=(); [ -s "${AB32_VAL_CACHE:-}" ] && VAL=(--val "$AB32_VAL_CACHE")
+  pbs_banner "Ab32-v2 train (epochs=${AB32_EPOCHS:-150} patience=${AB32_PATIENCE:-12}) -> $CKPT"
+  "$PY" -u "$A32/train_seq_phys_cfm.py" --train "$AB32_TRAIN_CACHE" ${VAL[@]+"${VAL[@]}"} \
+    --out "$CKPT" \
+    --epochs "${AB32_EPOCHS:-150}" --patience "${AB32_PATIENCE:-12}" --min-delta "${AB32_MIN_DELTA:-1e-5}" \
+    --batch-size "${AB32_BATCH:-128}" --device "$DEV" --max-minutes "$MIN" \
+    --hidden "${AB32_HIDDEN:-192}" --layers "${AB32_LAYERS:-6}" \
+    --ema-decay "${AB32_EMA:-0.999}" --lr-schedule cosine --warmup-epochs "${AB32_WARMUP:-3}" --min-lr "${AB32_MIN_LR:-1e-6}" \
+    --w-bond "${AB32_W_BOND:-80}" --w-rep "${AB32_W_REP:-20}" --rep-d0 "${AB32_REP_D0:-1.45}" --rep-heavy-only \
+    --max-rot-deg "${AB32_MAX_ROT:-10}" --shift-sigma "${AB32_SHIFT_SIGMA:-0.20}" \
+    --p-clean-internal "${AB32_P_CLEAN:-0.30}" --halo-noise "${AB32_HALO_NOISE:-0.04}" \
+    --sigma-local-max "${AB32_SIGMA_LOCAL_MAX:-0.08}" \
+    --num-workers 2 --prop co2_wc_mean || exit $?
+  ;;
+compare)
+  BR="${AB32_BRIDGE:?}"
+  BASE_CKPT="${AB32_BASE_CKPT:-${HYDRA_JOBS:-$PWD/hydra}/singlerun/ablation_32_co2_wc_seq_phys/seq_phys_cfm.pt}"
+  test -s "$CKPT" || { echo "FATAL: missing v2 ckpt $CKPT"; exit 1; }
+  test -s "$BASE_CKPT" || { echo "FATAL: missing base ckpt $BASE_CKPT"; exit 1; }
+  pbs_banner "refine v2 + base on ${AB32_N:-20} MOFs"
+  "$PY" -u "$A32/refine_sequential.py" --ckpt "$CKPT" --bridge-dir "$BR" --n-structures "${AB32_N:-20}" \
+    --out "$BR/ab32_v2" --n-passes "${AB32_PASSES:-1}" --solver "${AB32_SOLVER:-heun}" --noise-scale 0 --device cpu || exit $?
+  "$PY" -u "$A32/refine_sequential.py" --ckpt "$BASE_CKPT" --bridge-dir "$BR" --n-structures "${AB32_N:-20}" \
+    --out "$BR/ab32_seq_phys" --n-passes 1 --solver euler --noise-scale 0 --device cpu || exit $?
+  EXTRA=(); [ "${AB32_DRY_UMA:-0}" = "1" ] && EXTRA+=(--dummy-lj-calc)
+  OUTU="$BR/uma_relax_ab32_v2"
+  "$PY" -u "$A32/uma_compare_stages.py" --bridge-dir "$BR" --n-structures "${AB32_N:-20}" \
+    --ab32-dir "$BR/ab32_seq_phys" --stage-dir "ab32_v2=$BR/ab32_v2" \
+    --stages "pre,ab32,ab32_v2" --out-dir "$OUTU" \
+    --checkpoint "${UMA_CKPT:-${UMA_CHECKPOINT:-}}" --device "$DEV" --max-minutes "$MIN" ${EXTRA[@]+"${EXTRA[@]}"} || exit $?
+  if [ -f "$OUTU/ab32_vs_ab31_vs_pre.md" ]; then
+    cp -f "$OUTU/ab32_vs_ab31_vs_pre.md" "$OUTU/ab32_v2_vs_ab32_base_vs_pre.md"
+  fi
+  ls -lh "$OUTU" | head
+  ;;
+*) echo "unknown STAGE=$STAGE"; exit 2 ;;
+esac
+echo "ab32_v2 stage=$STAGE done"

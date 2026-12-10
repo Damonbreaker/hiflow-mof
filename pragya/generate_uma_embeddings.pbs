@@ -1,0 +1,68 @@
+#!/bin/bash
+#PBS -N uma_embed_cache
+#PBS -P ai4sus.spons
+#PBS -q standard
+#PBS -l walltime=24:00:00
+#PBS -l select=1:ncpus=24:ngpus=1
+#PBS -j oe
+#PBS -o pragya/logs/generate_uma_embeddings.log
+
+# Generate frozen UMA [N,384] caches for joint training.
+#
+# Usage (from repo root):
+#   qsub pragya/generate_uma_embeddings.pbs
+#   qsub -v DATASET=mp_20 pragya/generate_uma_embeddings.pbs
+#   qsub -v DATASET=both pragya/generate_uma_embeddings.pbs
+
+cd "${PBS_O_WORKDIR:-$PWD}"
+source pragya/common_env.sh
+
+DATASET="${DATASET:-both}"
+PACK_DIR="$PIPELINE_ROOT/perov_uma_forward"
+OUT_DIR="$PIPELINE_ROOT/outputs/uma_embeddings"
+EMBED_BATCH_SIZE="${EMBED_BATCH_SIZE:-8}"
+
+if [ ! -x "$JOINT_PYTHON" ]; then
+    echo "JOINT_PYTHON is not executable: $JOINT_PYTHON"
+    exit 1
+fi
+if [ -z "${UMA_CHECKPOINT:-}" ] || [ ! -f "$UMA_CHECKPOINT" ]; then
+    echo "Set UMA_CHECKPOINT in .env to uma-s-1p2.pt"
+    exit 1
+fi
+
+cd "$PACK_DIR"
+export PYTHONPATH="$PACK_DIR"
+unset PROJECT_ROOT
+
+run_one() {
+    local hydra_data="$1"
+    local stem="$2"
+    echo "=== encoding $stem (data=$hydra_data) -> $OUT_DIR/$stem ==="
+    "$JOINT_PYTHON" scripts/03_save_uma_embeddings.py \
+        --device cuda \
+        --batch-size "$EMBED_BATCH_SIZE" \
+        --overwrite \
+        --output-dir "$OUT_DIR" \
+        --checkpoint "$UMA_CHECKPOINT" \
+        data="$hydra_data"
+}
+
+case "$DATASET" in
+  perov_5)
+    run_one perov_5 perov_5
+    ;;
+  mp_20)
+    run_one mp_20 mp_20
+    ;;
+  both)
+    run_one perov_5 perov_5
+    run_one mp_20 mp_20
+    ;;
+  *)
+    echo "DATASET must be perov_5, mp_20, or both"
+    exit 2
+    ;;
+esac
+
+echo "Done. Set UMA_EMBEDDINGS_ROOT=$OUT_DIR in .env before joint training."

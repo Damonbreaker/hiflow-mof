@@ -1,0 +1,78 @@
+#!/bin/bash
+#PBS -N perov_uma_smoke
+#PBS -P ai4sus.spons
+#PBS -q standard
+#PBS -l walltime=00:30:00
+#PBS -l select=1:ncpus=4:ngpus=1
+#PBS -j oe
+#PBS -o perov_uma_smoke.log
+
+set -euo pipefail
+
+echo "================ UMA SMOKE TEST (5 crystals) ================"
+date
+hostname
+
+PACK_DIR="${PACK_DIR:-${PROJECT_DIR:-$PBS_O_WORKDIR}}"
+cd "$PACK_DIR"
+
+if [ -f .env ]; then
+    set -a
+    source .env
+    set +a
+else
+    echo "WARN: no .env file in $PACK_DIR"
+fi
+
+export PYTHONPATH="$PACK_DIR"
+unset PROJECT_ROOT
+export PYTHONNOUSERSITE=1
+export PYTHONUNBUFFERED=1
+
+if [ -x "$PACK_DIR/.venv/bin/python" ]; then
+    PY="$PACK_DIR/.venv/bin/python"
+elif [ -n "${PYTHON_BIN:-}" ] && [ -x "$PYTHON_BIN" ]; then
+    PY="$PYTHON_BIN"
+else
+    PY="$HOME/~scratch/Jatin/Proj1/cdvae_reproduction/miniconda_cdvae_uma/bin/python"
+fi
+
+SMOKE_BATCH_SIZE="${SMOKE_BATCH_SIZE:-5}"
+
+if [ ! -x "$PY" ]; then
+    echo "ERROR: Python not found at $PY"
+    echo "Submit with: qsub -v PYTHON_BIN=/path/to/python run_smoke_uma.pbs"
+    exit 1
+fi
+
+if [ -z "${UMA_CHECKPOINT:-}" ]; then
+    echo "ERROR: UMA_CHECKPOINT is empty."
+    echo "Create .env in $PACK_DIR with:"
+    echo '  export UMA_CHECKPOINT="/path/to/uma-s-1p2.pt"'
+    exit 1
+fi
+
+if [ ! -f "$UMA_CHECKPOINT" ]; then
+    echo "ERROR: checkpoint file not found:"
+    echo "  UMA_CHECKPOINT=$UMA_CHECKPOINT"
+    echo "Find it with: find ~/~scratch -name 'uma-s-1p2.pt' 2>/dev/null"
+    exit 1
+fi
+
+echo "PACK_DIR=$PACK_DIR"
+echo "PYTHON=$PY"
+echo "UMA_CHECKPOINT=$UMA_CHECKPOINT"
+echo "SMOKE_BATCH_SIZE=$SMOKE_BATCH_SIZE"
+"$PY" --version
+nvidia-smi
+
+"$PY" "$PACK_DIR/scripts/check_env.py"
+
+echo ""
+echo "--- UMA forward smoke test ($SMOKE_BATCH_SIZE crystals) ---"
+"$PY" "$PACK_DIR/scripts/02_uma_forward.py" \
+  --device cuda \
+  --batch-size "$SMOKE_BATCH_SIZE"
+
+echo "================ UMA SMOKE TEST FINISHED ================"
+date

@@ -1,0 +1,6 @@
+defaults:
+  - ab12_jepa_sum
+  - _self_
+
+# Bitwise head on the same sum difference, shifted into 0…60.
+n_loss: bitwise

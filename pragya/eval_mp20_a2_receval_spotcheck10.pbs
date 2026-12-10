@@ -1,0 +1,75 @@
+#!/bin/bash
+#PBS -N mp20_a2_receval10
+#PBS -P ai4sus.spons
+#PBS -q standard
+#PBS -l walltime=04:00:00
+#PBS -l select=1:ncpus=8:ngpus=1
+#PBS -j oe
+#PBS -o pragya/logs/mp20_a2_receval_spotcheck10.log
+#
+# After MP-20 A2 training finishes: Langevin RecEval on 10 test crystals.
+# Compare match_rate / rms_dist to paper CDVAE Table 1 (MP-20).
+
+cd "${PBS_O_WORKDIR:-$PWD}"
+source pragya/common_env.sh
+
+UPDATED_ROOT="$PIPELINE_ROOT/baselines/updated_Cdvae"
+if [ ! -x "$CDVAE_PYTHON" ]; then
+    echo "CDVAE_PYTHON is not executable: $CDVAE_PYTHON"
+    exit 1
+fi
+
+if [ -z "${UMA_EMBEDDINGS_ROOT:-}" ] || [ ! -d "${UMA_EMBEDDINGS_ROOT}/mp_20" ]; then
+    for cand in \
+        "$HOME/~scratch/Jatin/Proj1/uma_aligned_pipeline/outputs/uma_embeddings" \
+        "$PIPELINE_ROOT/outputs/uma_embeddings" \
+        "$PIPELINE_ROOT/perov_uma_forward/outputs/uma_embeddings"
+    do
+        if [ -d "$cand/mp_20" ]; then
+            export UMA_EMBEDDINGS_ROOT="$cand"
+            break
+        fi
+    done
+fi
+export UMA_EMBEDDINGS_ROOT="${UMA_EMBEDDINGS_ROOT:?Set UMA_EMBEDDINGS_ROOT}"
+# shellcheck disable=SC1091
+source "$UPDATED_ROOT/pragya/set_uma_embeds.sh" mp_20
+
+export HYDRA_JOBS="$UPDATED_ROOT/outputs/hydra_jobs"
+export PROJECT_ROOT="$UPDATED_ROOT/cdvae_upstream"
+export HYDRA_FULL_ERROR=1
+mkdir -p "$PIPELINE_ROOT/pragya/logs"
+
+EXPNAME=mp20-cdvae-uma-mean-bitwise-1000ep
+RUN_DIR="${A2_MP20_RUN_DIR:-}"
+if [ -z "$RUN_DIR" ] || [ ! -d "$RUN_DIR" ]; then
+    RUN_DIR="$(find "$HYDRA_JOBS/singlerun" -type d -name "$EXPNAME" \
+      -exec sh -c 'compgen -G "$1"/*.ckpt >/dev/null && echo "$1"' _ {} \; \
+      | sort | tail -1)"
+fi
+if [ -z "${RUN_DIR:-}" ] || [ ! -d "$RUN_DIR" ]; then
+    echo "ERROR: no MP-20 A2 run dir with checkpoints for $EXPNAME"
+    echo "Train first: bash pragya/submit_mp20_a2_only.sh"
+    exit 1
+fi
+
+N_STRUCTURES="${N_STRUCTURES:-10}"
+SEED="${SEED:-0}"
+
+echo "A2 MP-20 RecEval-10 RUN_DIR=$RUN_DIR"
+ls -lt "$RUN_DIR"/*.ckpt | head
+
+pbs_banner "A2 MP-20 RecEval spot-check ($N_STRUCTURES test structures)"
+"$CDVAE_PYTHON" -u pragya/receval_mpts52_spotcheck.py \
+  --model_path "$RUN_DIR" \
+  --n_structures "$N_STRUCTURES" \
+  --seed "$SEED" \
+  --n_step_each 100 \
+  --step_lr 1e-4
+
+# Script labels dataset from hparams; rewrite note in log.
+echo "Paper CDVAE Table-1 MP-20 reference: match_rate≈45.43%, rms_dist≈0.0356"
+OUT_JSON="$RUN_DIR/receval_spotcheck_${N_STRUCTURES}.json"
+echo "---- $OUT_JSON ----"
+cat "$OUT_JSON"
+pbs_banner "A2 MP-20 RecEval-10 done"

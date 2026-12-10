@@ -1,0 +1,37 @@
+#!/bin/bash
+#PBS -N joint_type_eval
+#PBS -P ai4sus.spons
+#PBS -q standard
+#PBS -l walltime=12:00:00
+#PBS -l select=1:ncpus=8:ngpus=1
+#PBS -j oe
+#PBS -o pragya/logs/evaluate_joint_type_endpoints_perov5.log
+
+# Full held-out source-vs-final type/formula diagnostic for a joint checkpoint.
+# Submit with an explicit completed run:
+#   qsub -v JOINT_RUN=/abs/path/to/joint-run pragya/evaluate_joint_type_endpoints_perov5.pbs
+
+cd "${PBS_O_WORKDIR:-$PWD}"
+source pragya/common_env.sh
+
+export PROJECT_ROOT="$PIPELINE_ROOT"
+export PYTHONPATH="$PIPELINE_ROOT:${PYTHONPATH:-}"
+export_joint_uma_embed_paths perov_5
+
+JOINT_RUN="${JOINT_RUN:?Pass the completed joint run via qsub -v JOINT_RUN=/abs/path}"
+[[ "$JOINT_RUN" = /* ]] || JOINT_RUN="$PIPELINE_ROOT/$JOINT_RUN"
+test -f "$JOINT_RUN"/lattice_scaler.pt
+test -f "$JOINT_RUN"/prop_scaler.pt
+ls "$JOINT_RUN"/*.ckpt >/dev/null
+test -f "$JOINT_UMA_EMBED_TEST"
+
+OUT="${OUT:-$PIPELINE_ROOT/outputs/type_endpoint_eval/$(basename "$JOINT_RUN").json}"
+pbs_banner "joint type endpoint evaluation"
+"$JOINT_PYTHON" -u scripts/validation/evaluate_joint_type_endpoints.py \
+  --run-dir "$JOINT_RUN" \
+  --data-root "$PIPELINE_ROOT/data/perov_5" \
+  --uma-embeddings-path "$JOINT_UMA_EMBED_TEST" \
+  --ode-steps 100 \
+  --batch-size 32 \
+  --device cuda \
+  --output "$OUT"

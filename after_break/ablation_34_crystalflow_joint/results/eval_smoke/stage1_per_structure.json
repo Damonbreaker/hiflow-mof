@@ -1,0 +1,94 @@
+{
+  "as_assembled": [
+    {
+      "query_id": "r_m12__o11_o11__bcu__denovo",
+      "n_atoms": 184,
+      "d_min": 1.0779460493794368,
+      "clash_free": true,
+      "n_valence_viol": 0,
+      "n_metal_cn_viol": 0,
+      "n_isolated": 0,
+      "valence_viol_frac": 0.0,
+      "metal_cn_viol_frac": 0.0
+    },
+    {
+      "query_id": "r_m12__o12_o22__bcu__denovo",
+      "n_atoms": 232,
+      "d_min": 1.0778559713260993,
+      "clash_free": true,
+      "n_valence_viol": 0,
+      "n_metal_cn_viol": 0,
+      "n_isolated": 0,
+      "valence_viol_frac": 0.0,
+      "metal_cn_viol_frac": 0.0
+    }
+  ],
+  "joint": [
+    {
+      "query_id": "r_m12__o11_o11__bcu__denovo",
+      "n_atoms": 184,
+      "d_min": 1.0555360944156946,
+      "clash_free": true,
+      "n_valence_viol": 0,
+      "n_metal_cn_viol": 0,
+      "n_isolated": 0,
+      "valence_viol_frac": 0.0,
+      "metal_cn_viol_frac": 0.0,
+      "mut": {
+        "n_preserved": true,
+        "frac_atoms_mutated": 0.0,
+        "n_mutated": 0,
+        "mutated_by_class_frac_of_class": {
+          "metal": 0.0,
+          "organic_backbone": 0.0,
+          "terminal_H_halogen_on_C": 0.0,
+          "terminal_on_heteroatom": 0.0
+        },
+        "mutated_by_class_n": {
+          "metal": 0,
+          "organic_backbone": 0,
+          "terminal_H_halogen_on_C": 0,
+          "terminal_on_heteroatom": 0
+        },
+        "n_illegal_mutations": 0,
+        "n_substituent_geom_checked": 0,
+        "n_substituent_geom_ok": 0,
+        "mutation_pairs": {},
+        "composition_changed": false
+      }
+    },
+    {
+      "query_id": "r_m12__o12_o22__bcu__denovo",
+      "n_atoms": 232,
+      "d_min": 1.0549868875676294,
+      "clash_free": true,
+      "n_valence_viol": 0,
+      "n_metal_cn_viol": 0,
+      "n_isolated": 0,
+      "valence_viol_frac": 0.0,
+      "metal_cn_viol_frac": 0.0,
+      "mut": {
+        "n_preserved": true,
+        "frac_atoms_mutated": 0.0,
+        "n_mutated": 0,
+        "mutated_by_class_frac_of_class": {
+          "metal": 0.0,
+          "organic_backbone": 0.0,
+          "terminal_H_halogen_on_C": 0.0,
+          "terminal_on_heteroatom": 0.0
+        },
+        "mutated_by_class_n": {
+          "metal": 0,
+          "organic_backbone": 0,
+          "terminal_H_halogen_on_C": 0,
+          "terminal_on_heteroatom": 0
+        },
+        "n_illegal_mutations": 0,
+        "n_substituent_geom_checked": 0,
+        "n_substituent_geom_ok": 0,
+        "mutation_pairs": {},
+        "composition_changed": false
+      }
+    }
+  ]
+}

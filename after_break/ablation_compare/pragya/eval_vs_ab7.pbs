@@ -1,0 +1,115 @@
+#!/bin/bash
+#PBS -N abl_vs_ab7
+#PBS -P ai4sus.spons
+#PBS -q standard_ext
+#PBS -l walltime=48:00:00
+#PBS -l select=1:ncpus=8:ngpus=1
+#PBS -j oe
+#PBS -o after_break/ablation_compare/logs/eval_vs_ab7.log
+#
+# Score every finished flow ablation exactly like Ablation 7: the SAME query set
+# (GEN_QUERIES test crystals, k=5 energy neighbours, seed 0), the SAME generator
+# (generate_property_cloud.py), query-side-only selection (closest neighbour energy),
+# UMA single-point error against the query energy, GenEval on all and on top-1,
+# seen/unseen parent. Results land next to the Ablation 7 paper variants, so one summary
+# gives every ablation, the retrieval baseline and Ablation 7 in a single table, with a
+# paired bootstrap difference to Ablation 7.
+#
+# Needs the Ablation 7 paper job done first (variants "retrieval" and "flow" in PAPER_DIR).
+# Resubmit to resume. ENTRIES="ab6 ab7_joint" limits what is evaluated.
+# SMOKE=1 evaluates 8 queries into a separate directory to test an unproven model type.
+# qsub from the pipeline root.
+
+cd "${PBS_O_WORKDIR:-$PWD}"
+source pragya/common_env.sh
+source after_break/ablation_7_energy_cond/pragya/env.sh
+type export_joint_uma_embed_paths >/dev/null 2>&1 && export_joint_uma_embed_paths odac_nle150
+
+SMOKE="${SMOKE:-0}"
+GEN_QUERIES="${GEN_QUERIES:-200}"
+QUERY_CSV="${QUERY_CSV:-$ODAC_DATA_ROOT/test.csv}"
+TRAIN_CSV="${TRAIN_CSV:-$ODAC_DATA_ROOT/train.csv}"
+if [ "$SMOKE" = 1 ]; then
+    GEN_QUERIES=8
+    PAPER_DIR="${PAPER_DIR:-$ABL7_STAGE3_DIR/ablation_smoke_q8}"
+else
+    PAPER_DIR="${PAPER_DIR:-$ABL7_STAGE3_DIR/paper_q${GEN_QUERIES}}"
+fi
+ENTRIES="${ENTRIES:-ab6 ab7_joint ab7_pool_s3 ab7_pool_joint ab15_joint ab16_joint ab17_joint}"
+ENTRIES="${ENTRIES//+/ }"
+mkdir -p "$PAPER_DIR" after_break/ablation_compare/logs
+JOBS_ROOT="$HYDRA_JOBS/singlerun"
+
+test -f "$ABL7_CLOUD" || { echo "Missing $ABL7_CLOUD"; exit 1; }
+if [ "$SMOKE" != 1 ]; then
+    for v in retrieval flow; do
+        test -f "$PAPER_DIR/$v/uma_singlepoint.json" || { echo "Run the Ablation 7 paper job first ($PAPER_DIR/$v missing)"; exit 1; }
+    done
+fi
+if [ -z "${UMA_CHECKPOINT:-}" ] || [ ! -f "$UMA_CHECKPOINT" ]; then
+    echo "UMA_CHECKPOINT must point at uma-s-1p2.pt"; exit 1
+fi
+
+CF_ROOT="$PIPELINE_ROOT/baselines/crystalflow"
+CF_PY=""
+for cand in "${METRICS_PYTHON:-}" "$HOME/.conda/envs/crystalflow/bin/python" \
+    "$HOME/~scratch/Jatin/Proj1/cdvae_reproduction/miniconda_cdvae_org/bin/python" \
+    "${CRYSTALFLOW_PYTHON:-}" "${JOINT_PYTHON:-}"; do
+    [ -n "$cand" ] && [ -x "$cand" ] || continue
+    if "$cand" -c "import matminer, pymatgen, smact, p_tqdm" 2>/dev/null; then CF_PY="$cand"; break; fi
+done
+test -n "$CF_PY" || { echo "No metrics python with matminer"; exit 1; }
+
+metrics() {  # dir
+    local d="$1"
+    [ -f "$d/eval_metrics.json" ] || "$CF_PY" -u after_break/scripts/compute_gen_metrics.py \
+        --root-path "$d" --gt-file "$QUERY_CSV" --crystalflow-root "$CF_ROOT" --eval-model-name mp20 -j 8
+    [ -f "$d/eval_metrics_ignore_smact.json" ] || "$CF_PY" -u after_break/scripts/compute_gen_metrics.py \
+        --root-path "$d" --gt-file "$QUERY_CSV" --crystalflow-root "$CF_ROOT" \
+        --eval-model-name mp20 -j 8 --ignore-smact
+}
+
+dual_stack_env() {  # eSCN needs the fairchem1 site-packages next to JOINT_PYTHON
+    local py="${FAIRCHEM1_PYTHON:-$HOME/~scratch/Jatin/Proj1/cdvae_reproduction/miniconda_fairchem1/bin/python}"
+    test -x "$py" || { echo "missing fairchem1 python $py"; return 1; }
+    export FAIRCHEM1_PYTHON="$py"
+    local site; site=$(ls -d "$(dirname "$(dirname "$py")")"/lib/python*/site-packages 2>/dev/null | tail -1)
+    test -d "$site" || return 1
+    export FAIRCHEM1_SITE="$site"
+    "$JOINT_PYTHON" -u -m after_break.fairchem_v1_bootstrap
+}
+
+eval_entry() {  # id
+    local id="$1" run d
+    run=$("$JOINT_PYTHON" after_break/ablation_compare/resolve.py "$JOBS_ROOT" "$id")
+    d="$PAPER_DIR/abl_$id"
+    pbs_banner "evaluate $id  <-  $run"
+    if ! compgen -G "$run"'/epoch=*.ckpt' >/dev/null; then
+        echo "SKIP $id: no epoch=*.ckpt in $run (not trained yet; see status_all.py)"; return 0
+    fi
+    [ "$id" = ab15_joint ] && { dual_stack_env || { echo "SKIP $id: dual-stack preflight failed"; return 0; }; }
+    if [ ! -f "$d/eval_gen.pt" ]; then
+        "$JOINT_PYTHON" -u after_break/scripts/generate_property_cloud.py \
+            --run-dir "$run" --cloud "$ABL7_CLOUD" \
+            --query-csv "$QUERY_CSV" --train-csv "$TRAIN_CSV" \
+            --num-queries "$GEN_QUERIES" --neighbors "$ABL7_NEIGHBORS" \
+            --neighbor-weight "$ABL7_NEIGHBOR_WEIGHT" --ode-steps 100 --batch-size 4 \
+            --output-dir "$d" || { echo "FAILED generation for $id (kept going)"; return 0; }
+    fi
+    test -f "$d/eval_gen.pt" || return 0
+    "$JOINT_PYTHON" after_break/scripts/select_energy_only.py --in "$d" --out "${d}_top1"
+    metrics "$d"
+    metrics "${d}_top1"
+    [ -f "$d/uma_singlepoint.json" ] || "$JOINT_PYTHON" -u after_break/scripts/uma_singlepoint_eval.py \
+        --gen-dir "$d" --uma-checkpoint "$UMA_CHECKPOINT" --out "$d/uma_singlepoint.json"
+}
+
+for id in $ENTRIES; do eval_entry "$id" || echo "entry $id failed, continuing"; done
+
+pbs_banner "summarise"
+"$JOINT_PYTHON" after_break/scripts/paper_summarize_ab7.py \
+    --paper-dir "$PAPER_DIR" --test-csv "$QUERY_CSV" --train-csv "$TRAIN_CSV" \
+    --out "$PAPER_DIR/ablation_numbers.json"
+"$JOINT_PYTHON" after_break/ablation_compare/make_table.py \
+    --numbers "$PAPER_DIR/ablation_numbers.json" --out "$PAPER_DIR/ablation_table.md" || true
+echo "scp back: $PAPER_DIR/ablation_numbers.json  $PAPER_DIR/ablation_table.md"

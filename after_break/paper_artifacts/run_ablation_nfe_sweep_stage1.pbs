@@ -1,0 +1,56 @@
+#!/bin/bash
+#PBS -N abl_nfe_s1
+#PBS -P ai4sus.spons
+#PBS -q standard
+#PBS -l walltime=00:25:00
+#PBS -l select=1:ncpus=4:ngpus=1:mem=24gb
+#PBS -j oe
+#PBS -m n
+#PBS -o after_break/paper_artifacts/logs/ablation_nfe_sweep_stage1.log
+# Read-only Stage-1 CFM NFE sweep. Does NOT modify Flagship checkpoints
+# or assemble_bridge_* folders.
+cd "${PBS_O_WORKDIR:-$PWD}"
+case "$(hostname -s)" in login*) echo "FATAL: login node"; exit 2;; esac
+source pragya/common_env.sh
+source after_break/ablation_30_dual_enc_jepa/pragya/env_staged.sh
+A30=after_break/ablation_30_dual_enc_jepa
+PA=after_break/paper_artifacts
+export PYTHONPATH="$PWD/$A30:$PWD/$PA${PYTHONPATH:+:$PYTHONPATH}"
+PY="${PAPER_PYTHON:-${ABL30_PYTHON:-$JOINT_PYTHON}}"
+BRIDGE="${PAPER_BRIDGE_MS3ALL:-$PWD/$A30/results/assemble_bridge_co2_wc_ms3all_n64}"
+LRF="${ABL30_GOAL1_CFM:-$ABL30_CKPT_DIR/goal1_cfm_noise.pt}"
+ARC_ZIP="${PAPER_ARC_ZIP:-${ABL30_ARC_ZIP:-}}"
+CACHE="$PWD/$PA/icml_baselines/shared_cache"
+OUT_JSON="$PWD/$PA/icml_baselines/ablation_nfe_sweep_stage1.json"
+mkdir -p "$PA/logs" "$PWD/$PA/icml_baselines"
+
+test -x "$PY" || { echo "FATAL: bad python $PY"; exit 1; }
+test -s "$LRF" || { echo "FATAL: Flagship CFM ckpt $LRF"; exit 1; }
+
+EXTRA=()
+[ -d "$BRIDGE" ] && EXTRA+=(--bridge-dir "$BRIDGE")
+[ -f "$ARC_ZIP" ] && EXTRA+=(--arc-zip "$ARC_ZIP")
+
+DEV=cuda
+"$PY" - <<'PY' || DEV=cpu
+import torch, sys
+sys.exit(0 if torch.cuda.is_available() else 1)
+PY
+
+export OMP_NUM_THREADS=1 MKL_NUM_THREADS=1
+pbs_banner "Stage-1 NFE sweep device=$DEV lrf=$LRF"
+"$PY" -u "$PA/ablation_nfe_sweep_stage1.py" \
+  --seed 0 \
+  --max-queries 1000 \
+  --lrf-ckpt "$LRF" \
+  --cache-dir "$CACHE" \
+  --out-json "$OUT_JSON" \
+  --device "$DEV" \
+  --cfg-scale 2.5 \
+  --temperature 0.0 \
+  --n-steps-list 1 2 5 10 20 50 \
+  "${EXTRA[@]}" || exit $?
+
+test -s "$OUT_JSON" || { echo "FATAL: missing $OUT_JSON"; exit 1; }
+pbs_banner "done -> $OUT_JSON"
+ls -lh "$OUT_JSON"

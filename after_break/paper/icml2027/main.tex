@@ -1,0 +1,694 @@
+\documentclass{article}
+
+% ICML double-blind switch: \icmlanontrue = anonymous review PDF;
+% \icmlanonfalse = authors + affiliations shown (preprint / camera-ready).
+\newif\ificmlanon
+\icmlanonfalse
+
+\usepackage{microtype}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{placeins}
+\usepackage{amsmath,amssymb}
+\usepackage{hyperref}
+
+% Official ICML style (icml2026.sty, the latest released template).
+\ificmlanon
+\usepackage{icml2026}
+\else
+\usepackage[preprint]{icml2026}
+\fi
+
+\usepackage{iftex}
+\ifPDFTeX
+  \usepackage[utf8]{inputenc}
+  \usepackage[T1]{fontenc}
+\else
+  \IfFileExists{/usr/share/fonts/opentype/urw-base35/NimbusRoman-Regular.otf}{%
+    %
+  }{%
+    %
+  }
+\fi
+
+\graphicspath{{image/}}
+% Allow up to three full-width floats at the top of a page so figures/tables sit next to their first citation.
+\setcounter{dbltopnumber}{3}
+\renewcommand{\dbltopfraction}{0.80}
+\renewcommand{\topfraction}{0.85}
+\renewcommand{\floatpagefraction}{0.70}
+\renewcommand{\dblfloatpagefraction}{0.70}
+\setlength{\textfloatsep}{7pt plus 2pt minus 2pt}
+\setlength{\floatsep}{6pt plus 2pt minus 2pt}
+\setlength{\intextsep}{6pt plus 2pt minus 2pt}
+\setlength{\abovecaptionskip}{3pt}
+\setlength{\belowcaptionskip}{1pt}
+
+\newcommand{\co}{CO\textsubscript{2} working capacity}
+\newcommand{\method}{HiFlow-MOF}
+\newcommand{\lrf}{Latent Recipe Flow (LRF)}
+\newcommand{\ard}{Autoregressive Recipe Decoder (ARD)}
+\newcommand{\shcf}{SHCF}
+% One table typeface for the whole paper (no \resizebox scaling): identical size, padding and row height.
+\newcommand{\tabfontc}{\scriptsize\setlength{\tabcolsep}{2.6pt}\renewcommand{\arraystretch}{1.12}}
+\newcommand{\tabfont}{\footnotesize\setlength{\tabcolsep}{2.6pt}\renewcommand{\arraystretch}{1.12}}
+
+\icmltitlerunning{Hierarchical Latent-to-Atomic Flow Matching for MOF Inverse Design}
+
+\begin{document}
+
+\twocolumn[
+\icmltitle{Hierarchical Latent-to-Atomic Flow Matching\\ for De Novo Metal--Organic Framework Inverse Design}
+
+\begin{icmlauthorlist}
+\icmlauthor{Jatin Pratap Singh}{iitd}
+\icmlauthor{Deepak Kumar}{mbzuai}
+\icmlauthor{Aidar Alimbayev}{mbzuai}
+\icmlauthor{Martin Takáč}{mbzuai}
+\icmlauthor{Hariprasad Kodamana}{iitd,yardi}
+\icmlauthor{Manojkumar Ramteke}{iitd,yardi}
+\end{icmlauthorlist}
+
+\icmlaffiliation{iitd}{Department of Chemical Engineering, Indian Institute of Technology Delhi, New Delhi, India}
+\icmlaffiliation{mbzuai}{Mohamed bin Zayed University of Artificial Intelligence (MBZUAI), Abu Dhabi, United Arab Emirates}
+\icmlaffiliation{yardi}{Yardi School of Artificial Intelligence, Indian Institute of Technology Delhi, New Delhi, India}
+
+\icmlcorrespondingauthor{Hariprasad Kodamana}{kodamana@chemical.iitd.ac.in}
+\icmlkeywords{Machine Learning, ICML, Flow Matching, Metal--Organic Frameworks, Inverse Design}
+
+\vskip 0.3in
+]
+% Re-assert the running head: some engines (tectonic/XeTeX font metrics) trip icml2026's 6.25pt height check
+% and fall back to "Title Suppressed Due to Excessive Size". No effect where the check already passes.
+\makeatletter\gdef\@icmltitlerunning{Hierarchical Latent-to-Atomic Flow Matching for MOF Inverse Design}\makeatother
+
+\printAffiliationsAndNotice{}
+
+\begin{abstract}
+Property-conditioned generation of metal--organic frameworks faces three ML bottlenecks: a discrete--continuous scale barrier in $100$--$600$ atom periodic cells, a memorization vs.\ unguided-novelty Pareto trap, and reward hacking when the same critic trains and ranks.
+HiFlow-MOF addresses them hierarchically via JEPA-aligned Latent Recipe Flow, deterministic PORMake assembly with fold-disjoint ranking, and fixed-lattice $E(3)$-equivariant Sequential Halo Chunk Flow (SHCF).
+On $5{,}000$ ARC-MOF queries ($N{=}64$), it reaches $99.92\%$ validity, $97.9\%$ buildable success, $86.6\%$ per-query \emph{de novo} yield, and strictly novel MAE $0.658$ ($r{=}0.525$; $3.1\times$ the strongest neural baseline), uniquely beating the Training Mean on All-\emph{de-novo} MAE ($0.540$ vs.\ $0.639$).
+Independent UMA-s-1p2/ODAC on $n{=}60$ strictly novel pairs gives $37/60$ wins ($F_0$: $12.34\!\rightarrow\!10.30$\,eV\,\AA$^{-1}$; Wilcoxon $p{=}0.0066$); SHCF+HardFlow preserves $F_0{=}10.30$ while lifting FIRE convergence $93.3\%\!\rightarrow\!96.7\%$; zero-retraining HardFlow ($n{=}500$) lifts clash-free validity $86.2\%\!\rightarrow\!93.2\%$.
+\end{abstract}
+
+\section{Introduction}
+\label{sec:intro}
+
+Metal--organic frameworks (MOFs) combine metal nodes, organic linkers and a topology in periodic cells with routinely $100$--$600$ atoms---far beyond typical inorganic prototypes.
+The scalar we target, \co{}, depends on both building-block identity and atomic coordinates, exposing three ML bottlenecks.
+(i)~\emph{Discrete--continuous scale barrier:} single-stage atomistic generators must jointly invent chemistry and place coordinates on disconnected manifolds \citep{xie2022cdvae,jiao2023diffcsp,zeni2025mattergen,luo2025crystalflow}.
+(ii)~\emph{Memorization vs.\ unguided novelty:} MOF models that diffuse coarse nodes \citep{fu2024mofdiff}, assemble linkers \citep{park2024ghp}, flow all-atom cells \citep{kim2024mofflow}, use Bayesian flow \citep{wu2025mofbfn}, or emit language-model recipes \citep{kang2025mofgpt} either recover training chemistry or explore without property fidelity.
+(iii)~\emph{Reward hacking:} coupling the same property critic to generation and ranking overfits the surrogate.
+
+\begin{table*}[t]
+\centering
+\caption{Related-work capability matrix (qualitative; ``---'' = not central). Prop.\ = property-conditioned generation; $100$--$600$ = application-scale cells; Gate = buildability gate; Disj.\ = fold-disjoint critic; 3D = coordinate model (CG = coarse-grained; BFN = Bayesian flow network).}
+\label{tab:related}
+\tabfont
+\begin{tabular}{@{}lccccl@{}}
+\toprule
+Method & Prop. & $100$--$600$ & Gate & Disj. & 3D \\
+\midrule
+MatterGen \citep{zeni2025mattergen} & \checkmark & --- & --- & --- & diffusion \\
+CrystalFlow \citep{luo2025crystalflow} & --- & --- & --- & --- & flow \\
+MOFDiff \citep{fu2024mofdiff} & \checkmark & CG & --- & --- & diffusion \\
+GHP-MOFassemble \citep{park2024ghp} & \checkmark & \checkmark & --- & --- & diffusion \\
+MOFFlow \citep{kim2024mofflow} & --- & \checkmark & --- & --- & flow \\
+MOF-BFN \citep{wu2025mofbfn} & --- & \checkmark & --- & --- & BFN \\
+MOFGPT \citep{kang2025mofgpt} & \checkmark & recipe & --- & --- & --- \\
+\midrule
+\textbf{HiFlow-MOF (this work)} & \checkmark & \checkmark & \checkmark & \checkmark & flow (SHCF) \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{graphical_abstract.pdf}
+\caption{HiFlow-MOF inference. LRF integrates a property-conditioned latent velocity ($25$ Euler steps, guidance $2.5$); ARD greedily decodes a recipe; buildable recipes are assembled and ranked; SHCF refines coordinates under a periodic halo. UMA forces are an independent check.}
+\label{fig:ga}
+\end{figure*}
+
+\method{} decouples these bottlenecks into three verifiable stages: JEPA-aligned Latent Recipe Flow invents recipes; deterministic PORMake assembly \citep{lee2023pormake} with fold-disjoint ranking gates buildability; fixed-lattice $E(3)$-equivariant Sequential Halo Chunk Flow (SHCF) repairs coordinates under a $3.5$\,\AA{} periodic halo.
+Complementary few-step flow maps \citep{geng2025meanflow,dey2026uflowcsp,omatgflash2026} remain future distillation targets.
+
+\paragraph{Related work.}
+Generative models for periodic crystals learn joint distributions over atom types, coordinates and lattices with variational, diffusion or flow-matching objectives \citep{xie2022cdvae,jiao2023diffcsp,zeni2025mattergen,luo2025crystalflow}, and mostly target cells with far fewer atoms than application-scale MOFs.
+MOF-specific generators reduce the problem by diffusing coarse-grained building blocks \citep{fu2024mofdiff}, assembling generated linkers into frameworks \citep{park2024ghp}, flowing all-atom cells \citep{kim2024mofflow} or Bayesian-flow distributions \citep{wu2025mofbfn}, or by emitting recipe strings with a language model \citep{kang2025mofgpt}.
+Table~\ref{tab:related} records which of these axes each method treats as central.
+\method{} differs in assigning each bottleneck to a separate, individually auditable stage: recipe invention (LRF and ARD), buildability-gated assembly with a fold-disjoint critic, and equivariant coordinate repair (SHCF) with a zero-retraining geometric-validity wrapper \citep{hardflow2025}.
+
+We contribute four results.
+
+
+
+(i)~LRF+ARD maps $y^{\star}$ to token-valid recipes at $99.92\%$ validity ($25$ Euler steps, guidance $2.5$).
+(ii)~Buildability-gated Flagship ($N{=}64$) reaches $97.9\%$ assembly success and $86.6\%$ per-query \emph{de novo} cells, with $524$ strictly novel recipes vs.\ $203{,}024$ MOFid-parseable ARC-MOF entries \citep{burner2023arcmof}---escaping the memorization/unguided-novelty trap on $5{,}000$ queries.
+(iii)~Anti-reward-hacking evaluation: fold-disjoint OOF critics, shuffled-$y^{\star}$ null test, and frozen UMA-s-1p2/ODAC (never the surrogate) give strictly novel MAE $0.658$ ($r{=}0.525$) and $37/60$ paired force wins ($F_0$: $12.34\!\rightarrow\!10.30$\,eV\,\AA$^{-1}$; Wilcoxon $p{=}0.0066$).
+(iv)~Zero-retraining HardFlow \citep{hardflow2025} on frozen SHCF ($n{=}500$) lifts $\geq\!0.85$\,\AA{} clash-free validity from $86.2\%$ to $93.2\%$.
+
+
+
+
+
+\section{Method}
+\label{sec:method}
+
+Figure~\ref{fig:ga} summarises the hierarchy.
+The only inputs at inference are the target \co{} $y^{\star}$ and Gaussian latent draws.
+
+
+
+\subsection{Latent Recipe Flow}
+\label{sec:lrf}
+
+Let $r$ be a training recipe and $E$ a frozen recipe encoder with embedding $z_1=E(r)\in\mathbb{R}^{d}$ (encoder weights do not receive gradients).
+Running mean $\mu$ and scale $\sigma$ of training embeddings define the de novo prior.
+LRF uses the conditional flow-matching interpolant \citep{lipman2023flow,tong2024otcfm}
+\begin{equation}
+\label{eq:lrf}
+z_t=(1-t)z_0+t z_1,\qquad v^{\star}=z_1-z_0,\qquad t\sim\mathcal{U}(0,1),
+\end{equation}
+with $z_0\sim\mathcal{N}(\mu,\mathrm{diag}(\sigma^{2}))$ drawn from the de novo Gaussian prior.
+A velocity network $v_\theta(z_t,t,c)$ sees a Fourier and radial-basis embedding $c=c(y^{\star})$ of \co{}.
+During training, $c$ is replaced by the zero vector with probability $0.1$.
+The objective is velocity regression plus a late-time token cross-entropy through the frozen decoder,
+\begin{equation}
+\label{eq:lrf-loss}
+\mathcal{L}_{\mathrm{LRF}}
+=\mathbb{E}\big[\|v_\theta(z_t,t,c)-v^{\star}\|_2^2\big]
++\lambda_{\mathrm{CE}}\,\mathcal{L}_{\mathrm{CE}},
+\end{equation}
+where $\mathcal{L}_{\mathrm{CE}}$ is evaluated on the one-step endpoint $z_t+(1-t)v_\theta$ only for $t>0.5$, and $\lambda_{\mathrm{CE}}=0.15$.
+
+At inference we integrate~\eqref{eq:lrf} with $25$ explicit Euler steps from a fresh $z_0$.
+Classifier-free guidance \citep{ho2022cfg} at scale $s=2.5$ mixes the conditional velocity $v_{c}$ and the null velocity $v_{\emptyset}$,
+\begin{equation}
+\label{eq:cfg}
+v=v_{\emptyset}+s(v_{c}-v_{\emptyset}).
+\end{equation}
+Flagship ($N{=}64$) draws $64$ latents per query.
+Mid-Budget ($N{=}32$) and Single-Draw ($N{=}1$) use the same field with fewer draws.
+The encoder--decoder pair follows a joint-embedding recipe model \citep{assran2023jepa}; only the velocity, time and property embeddings are trained in LRF.
+
+\subsection{Autoregressive Recipe Decoder}
+\label{sec:ard}
+
+ARD is the frozen decoder tied to $E$.
+Given a latent, it emits metal-node, linker and topology tokens at temperature $0$ (greedy).
+A draw is token-valid when the string parses as a MOFid-style triple.
+On the Flagship bridge, $99.92\%$ of decoded strings are token-valid.
+Invalid strings never enter assembly.
+ARD does not rescore $y^{\star}$; property control comes from the LRF condition and from the later surrogate ranker.
+
+\subsection{Buildability and fold-disjoint ranking}
+\label{sec:build}
+
+A deterministic pre-check drops recipes whose building blocks are absent from the PORMake library.
+On the reported bridge this filter reduces $5{,}034$ candidates to $2{,}278$ buildable recipes.
+PORMake then writes a periodic cell \citep{lee2023pormake}.
+Five surrogate models of \co{} are trained so that folds $\{0,1,2\}$ may choose among the $N$ assembled draws for a query, while folds $\{3,4\}$ supply every reported error and correlation.
+No test-fold label is an input to selection.
+
+Canonicalisation sorts linker identifiers and normalises spelling before matching.
+A recipe is strictly novel when that canonical form is absent from the labelled training pool and from $203{,}024$ parseable ARC-MOF entries.
+Zero-shot recovery means the canonical form occurs in ARC-MOF but not in the labelled pool used to train LRF.
+Linker-order permutations of an otherwise seen recipe are counted separately and are not treated as novel.
+
+\subsection{Sequential halo chunk flow}
+\label{sec:shcf}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{fig_method_shcf.pdf}
+\caption{SHCF mechanism: (a)~$3.5$\,\AA{} periodic minimum-image halo with pinned halo atoms; (b)~metal-then-linker sequential ODEs; (c)~$t^{2}$-weighted physics schedule.}
+\label{fig:method}
+\end{figure*}
+
+
+SHCF is an $E(3)$-equivariant chunk flow on Cartesian coordinates.
+Atom types and the PORMake lattice are held fixed.
+For active atoms the probability path is linear,
+\begin{equation}
+\label{eq:shcf}
+x_t=(1-t)x_0+t x_1,\qquad v^{\star}=x_1-x_0,
+\end{equation}
+while halo atoms inside a $3.5$\,\AA{} periodic minimum-image ball stay at the current crystal coordinates and are excluded from the velocity target.
+The loss is uncentered conditional flow matching plus a $t^{2}$-weighted bond term and a heavy-atom repulsion,
+\begin{equation}
+\label{eq:shcf-loss}
+\mathcal{L}_{\mathrm{SHCF}}
+=\mathcal{L}_{\mathrm{CFM}}+w_{b}\mathcal{L}_{\mathrm{bond}}+w_{r}\mathcal{L}_{\mathrm{rep}}.
+\end{equation}
+Uncentered $\mathcal{L}_{\mathrm{CFM}}$ keeps the rigid translation that a centred velocity loss removes.
+Training noise is a local perturbation of $x_1$ (no large rigid kick), with exponential moving average decay $0.999$, a cosine learning-rate schedule and early stopping (patience $12$, at most $150$ epochs).
+
+Inference is sequential with $50$ Euler steps per chunk ODE.
+The metal secondary building unit is flowed first under the halo of surrounding atoms; those coordinates are written back; linker atoms are then flowed under the refreshed halo
+(Figure~\ref{fig:method}).
+SHCF does not apply a separate clash-relief displacement.
+Uncoupled Chunk Flow is the non-sequential chunk baseline that does apply that relief.
+As-Assembled (PORMake) is the assembled cell before either coordinate model.
+
+
+
+\section{Experiments}
+\label{sec:exp}
+
+\subsection{Protocol}
+\label{sec:protocol}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{fig2_novelty_buildability_funnel.pdf}
+\caption{Buildability and full-ARC novelty funnel for Flagship ($N{=}64$): (a)~deterministic pre-check and top rejection causes; (b)~composition of the $1{,}167$ distinct canonical recipes.}
+\label{fig:funnel}
+\end{figure*}
+
+
+Labels are ARC-MOF \co{} values \citep{burner2023arcmof}: $5{,}000$ held-out test queries and a training pool of order $4\times 10^{4}$ labelled recipes.
+MAE, RMSE and Pearson $r$ use paired bootstrap intervals over queries.
+Geometry uses the UMA-$s$-$1p2$ potential with the ODAC head \citep{wood2025uma}.
+Each cell is relaxed with FIRE \citep{bitzek2006fire} in ASE \citep{larsen2017ase} under a Fr\'echet cell filter ($f_{\max}{=}0.1$, $500$ steps).
+We record the initial maximum force $F_0$, energy change per atom, bond retention, FIRE steps and convergence on a primary paired panel of $n{=}60$ strictly novel Flagship cells (Section~\ref{sec:uma}), with leave-one-out SHCF components reported on a higher-strain $n{=}19$ slice (Section~\ref{sec:ablate}).
+A win is a lower $F_0$ than the paired As-Assembled (PORMake) start; significance uses the Wilcoxon signed-rank test on paired $F_0$.
+Structural checks use the ASE minimum distance with metal and organic heuristics at floors $0.6$\,\AA{} and $0.85$\,\AA{} \citep{ong2013pymatgen}.
+Geometric pore realism uses a Monte Carlo periodic void audit ($\mathrm{pymatgen}$/$\mathrm{scipy}$; Appendix~\ref{sec:app-pore}).
+
+\subsection{Sampling budget and strict novelty}
+\label{sec:budget}
+
+
+
+
+\begin{table}[t]
+\centering
+\caption{Sampling budget on \co{}. Flagship is the operating point. De novo MAE$/r$ is the out-of-fold surrogate on assembled \emph{de novo} rows.}
+\label{tab:budget}
+\tabfontc
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+Setting & Queries & De novo & Strict novel & dn MAE$/r$ \\
+\midrule
+Single-Draw ($N{=}1$) & 5{,}000 & 3.4\% & --- & 0.697/0.181 \\
+Mid-Budget ($N{=}32$) & 500 & 63.4\% & --- & --- \\
+Flagship ($N{=}64$) & 5{,}000 & 86.6\% & 524 (33.6\%) & 0.540/0.517 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:budget} isolates the draw budget.
+Single-Draw ($N{=}1$) assembles a \emph{de novo} cell for only $3.4\%$ of the $5{,}000$ queries, and the \emph{de novo} correlation falls to $r{=}0.181$ even though pre-assembly CIF validity is $100\%$.
+Mid-Budget ($N{=}32$), reported on a $500$-query slice, raises the \emph{de novo} rate to $63.4\%$.
+Flagship ($N{=}64$) is the setting used throughout the rest of the paper: $97.9\%$ assembly success on recipes that pass the buildability pre-check, $86.6\%$ per-query \emph{de novo} cells, $1{,}167$ distinct canonical recipes, $524$ strictly novel recipes ($1{,}682$ rows, $33.6\%$ of queries), $266$ zero-shot ARC-MOF recoveries and $98.3\%$ valid pre-relaxation CIFs.
+Figure~\ref{fig:funnel} separates buildable success, \emph{de novo} cells, strict novelty and zero-shot recovery, including linker-order permutations that are not counted as novel.
+
+
+
+\subsection{Property control on strictly novel frameworks}
+\label{sec:control}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{fig1_parity_and_controls.pdf}
+\caption{Property control with 95\% CI. (a)~MAE; (b)~Pearson $r$ for All de novo ($n{=}4{,}331$) and Strictly novel ($n{=}1{,}682$) rows.}
+\label{fig:parity}
+\end{figure*}
+
+
+
+
+\begin{table}[t]
+\centering
+\caption{Out-of-fold \co{} on strictly novel Flagship rows ($n{=}1{,}682$). Intervals are paired bootstrap $95\%$ CIs.}
+\label{tab:control}
+\tabfontc
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+Arm & MAE & MAE CI & $r$ & $r$ CI \\
+\midrule
+Flagship selector & 0.658 & [0.623, 0.695] & 0.525 & [0.488, 0.562] \\
+Same-query redraw & 0.835 & [0.798, 0.873] & 0.341 & [0.310, 0.375] \\
+Random buildable & 0.996 & [0.956, 1.038] & 0.004 & [$-$0.017, 0.026] \\
+Training mean & 0.753 & [0.722, 0.783] & --- & --- \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:control} and Figure~\ref{fig:parity} evaluate property control only on strictly novel rows, so memorisation of a training recipe cannot explain the correlation.
+The Flagship selector attains MAE $0.658$ $[0.623,0.695]$ and $r{=}0.525$ $[0.488,0.562]$.
+A same-query redraw among other buildable samples is weaker ($0.835$, $r{=}0.341$).
+A globally random buildable recipe is consistent with no correlation ($0.996$, $r{=}0.004$) and is worse than predicting the training mean ($0.753$).
+On the wider \emph{de novo} slice ($n{=}4{,}331$) the same ordering holds: selector MAE$/r$ $=0.540/0.517$, same-query redraw $0.644/0.360$, random buildable $0.751/0.007$, training mean $0.646$.
+An auxiliary recipe-property head changes selector MAE by $0.000$, so the published ranker does not depend on that head.
+Shuffling $y^{\star}$ on $4{,}331$ rows before geometric relaxation yields correlation $0.0000$ $[-0.0005,+0.0005]$: coordinate cleanup does not re-introduce property signal.
+
+
+
+\subsection{External baselines on 5{,}000 queries}
+\label{sec:baselines}
+
+\begin{table*}[t]
+\centering
+\caption{External baselines on $5{,}000$ ARC-MOF test queries (shared recipe cache; Flagship $N{=}64$). Best accuracy/correlation and validity/buildability are bold. Training Mean has no strict-novel designs. Table~\ref{tab:control} reports MAE on HiFlow-MOF's exact $n{=}1{,}682$/$4{,}331$ query subsets (Random Buildable $0.996$, Training Mean $0.753$); here each method is scored on its own generated subset across all $5{,}000$ queries (Random Buildable $0.727$, Training Mean $0.639$). $^{\dagger}$Strict-novel unique count under the shared external-benchmark cache filter; Flagship canonical novelty vs.\ all $203{,}024$ MOFid-parseable ARC-MOF entries is $524$ (Table~\ref{tab:budget}).}
+\label{tab:baselines5k}
+\tabfont
+\begin{tabular}{@{}lrrrrrrr@{}}
+\toprule
+Method & Val.\% & Bld.\% & SN uniq (Q\%) & SN MAE & SN $r$ & All MAE & All $r$ \\
+\midrule
+\textbf{HiFlow-MOF} & 99.92 & 97.90 & 537$^{\dagger}$ (33.6) & \textbf{0.658} & \textbf{0.525} & \textbf{0.540} & \textbf{0.517} \\
+Cond-AR & \textbf{100} & \textbf{100} & 9 (0.26) & 1.048 & 0.096 & 0.659 & 0.220 \\
+Cond-CVAE & \textbf{100} & \textbf{100} & 607 (22.6) & 1.084 & 0.168 & 0.681 & 0.152 \\
+Reticular-GA & \textbf{100} & 92.24 & 3292 (79.5) & 0.711 & 0.113 & 0.696 & 0.119 \\
+kNN-Mutate & \textbf{100} & 99.84 & 2270 (86.9) & 0.738 & 0.096 & 0.714 & 0.090 \\
+Random Build. & \textbf{100} & \textbf{100} & 3386 (82.4) & 0.727 & 0.025 & 0.727 & 0.014 \\
+Train.\ mean & --- & --- & --- & --- & --- & 0.639 & --- \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+
+
+
+
+
+
+Table~\ref{tab:baselines5k} compares \method{} to neural generative (Cond-AR, Cond-CVAE), heuristic (Reticular-GA, kNN-Mutate) and reference (Random Buildable, Training Mean) arms on the same $5{,}000$ held-out queries and shared recipe cache ($N{=}64$ draws where applicable).
+Trends on a matched $1{,}000$-query slice are consistent; we report the full $5{,}000$-query table as the primary result.
+\method{} is the only method whose All-\emph{de-novo} MAE ($0.540$) beats the Training Mean constant predictor ($0.639$).
+On strictly novel rows it cuts MAE by $37$--$39\%$ relative to Cond-AR ($1.048$) and Cond-CVAE ($1.084$), and raises Pearson $r$ by $3.1\times$ over the strongest neural baseline ($0.525$ vs.\ $0.168$).
+Cond-AR saturates validity/buildability but collapses to $0.26\%$ strict-novel query rate (memorisation trap), while Reticular-GA / kNN-Mutate flood the novel region ($r{\approx}0.10$) without property fidelity (unguided-novelty trap).
+Figure~\ref{fig:pareto} plots the strict-novel MAE--$r$ Pareto together with per-method MAE and Pearson $r$.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{fig_main_benchmark_pareto.pdf}
+\caption{Five-thousand-query external baselines. (a)~Strict-novel MAE--$r$ Pareto; (b)~MAE vs.\ Training Mean; (c)~Pearson $r$.}
+\label{fig:pareto}
+\end{figure*}
+
+
+
+
+
+\subsection{Independent UMA geometry}
+\label{sec:uma}
+
+\begin{table*}[t]
+\centering
+\caption{Primary paired UMA-$s$-$1p2$/ODAC benchmark on $n{=}60$ strictly novel Flagship MOFs (FIRE $f_{\max}{=}0.1$, $500$ steps; $240/240$ rows OK). $F_0$ and $\mathrm{d}E$/atom are medians with $95\%$ bootstrap CIs on $F_0$. Win: lower $F_0$ than As-Assembled on the same query; $p$: Wilcoxon signed-rank on paired $F_0$.}
+\label{tab:uma}
+\tabfont
+\begin{tabular}{@{}lcccccc@{}}
+\toprule
+Stage & $F_0$ [CI] & $\mathrm{d}E$/at. & FIRE & Bond & Conv. & Win ($p$) \\
+\midrule
+As-Assembled (PORMake) & $12.34$ $[6.73,18.17]$ & $-$0.129 & 105.5 & 1.000 & 96.7\% & --- \\
+Uncoupled Chunk Flow & $29.55$ $[24.50,32.18]$ & $-$0.466 & 162.0 & 0.977 & 80.0\% & $5/60$ ($9.5{\times}10^{-10}$) \\
+SHCF (Ours) & $\mathbf{10.30}$ $[5.16,18.17]$ & $-$0.098 & 117.5 & 0.998 & 93.3\% & $\mathbf{37/60}$ ($0.0066$) \\
+SHCF + HardFlow ($t{=}0.50$) & $10.30$ $[5.16,18.20]$ & $-$0.098 & 123.0 & 0.998 & \textbf{96.7\%} & $36/60$ ($0.0056$) \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+
+
+
+Table~\ref{tab:uma} is the primary geometry check under UMA-$s$-$1p2$/ODAC---a frozen potential never used to train LRF, ARD or SHCF---on $n{=}60$ strictly novel paired Flagship cells.
+As-Assembled (PORMake) starts at median $F_0{=}12.34$\,eV\,\AA$^{-1}$ ($\mathrm{d}E/\mathrm{atom}{=}{-}0.129$\,eV; $105.5$ FIRE steps; $96.7\%$ converged; bond retention $1.000$).
+Uncoupled Chunk Flow \emph{increases} strain ($F_0{=}29.55$; $5/60$ wins; Wilcoxon $p{=}9.5{\times}10^{-10}$).
+SHCF lowers median $F_0$ to $10.30$\,eV\,\AA$^{-1}$ ($\mathrm{d}E/\mathrm{atom}{=}{-}0.098$\,eV; bond $0.998$) and wins on $37/60$ cells ($61.7\%$; Wilcoxon $p{=}0.0066$).
+Wrapping the same frozen SHCF ODE with HardFlow ($t_{\mathrm{start}}{=}0.50$) preserves identical medians $F_0{=}10.30$ and $\mathrm{d}E/\mathrm{atom}{=}{-}0.098$ ($36/60$ wins; $p{=}0.0056$) because HardFlow leaves already clash-free cells untouched (median RMSD $0.000$\,\AA{}) while rescuing clash-stalled trajectories to lift FIRE convergence $93.3\%\!\rightarrow\!96.7\%$; the Fr\'echet cell filter FIRE step counts ($117.5$/$123.0$ vs.\ PORMake $105.5$) reflect low-curvature lattice relaxation that fixed-lattice SHCF does not alter.
+Leave-one-out architectural ablations on a higher-strain $n{=}19$ slice appear in Section~\ref{sec:ablate}.
+
+\paragraph{Monte Carlo pore audit.}
+A read-only Monte Carlo periodic geometric pore audit ($\mathrm{pymatgen}$/$\mathrm{scipy}$; He/$r_p{=}1.20$\,\AA{} and $\mathrm{CO}_2$/$r_p{=}1.65$\,\AA{} probes; \emph{not} Zeo++) compares the $524$ strictly novel Flagship cells to a random ARC-MOF reference ($n{=}500$).
+HiFlow-MOF Strictly Novel cells have median $156$ atoms (P05--P95 $54$--$377$ vs.\ ARC $98.5$), density $0.369$\,g\,cm$^{-3}$ ($0.13$--$0.90$), He/$\mathrm{CO}_2$ void fractions $0.634$/$0.549$ (vs.\ ARC $0.413$/$0.308$), and LCD proxy $13.72$\,\AA{} ($6.5$--$29.9$), while $d_{\min}{=}1.072$\,\AA{} matches ARC ($1.071$\,\AA{}); fixed-lattice local SHCF refinement (bond retention $0.998$) preserves cell density and macroscopic pore geometry.
+$\mathrm{CO}_2$-capacity conditioning plus non-interpenetrated PORMake assembly therefore shifts generation toward open, high-porosity frameworks that remain inside physical MOF bounds.
+Figure~\ref{fig:pore} and Table~\ref{tab:pore} (Appendix~\ref{sec:app-pore}) report the full distributions and quantiles.
+
+\section{Ablations}
+\label{sec:ablate}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{fig3_uma_3way_comparison.pdf}
+\caption{UMA leave-one-out geometry on the $n{=}19$ higher-strain slice. Median initial force and energy change for As-Assembled (PORMake), Uncoupled Chunk Flow, SHCF leave-one-out arms, SHCF (Rigid-Noise Prior), and SHCF (Ours).}
+\label{fig:uma}
+\end{figure*}
+
+
+\begin{table}[t]
+\centering
+\caption{Leave-one-out SHCF components on a higher-strain $n{=}19$ paired slice (PORMake $F_0{=}18.0$; win: lower $F_0$ than As-Assembled). Primary $n{=}60$ Flagship panel is Table~\ref{tab:uma}.}
+\label{tab:uma19}
+\tabfontc
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+Stage & $F_0$ & $\mathrm{d}E$/at. & Win \\
+\midrule
+As-Assembled (PORMake) & 18.0 & $-$0.186 & --- \\
+Uncoupled Chunk Flow & 34 & $-$0.493 & 2/19 \\
+SHCF w/o Periodic Halo & 18 & $-$0.121 & 12/19 \\
+SHCF w/o Sequential Order & 18 & $-$0.113 & 11/19 \\
+SHCF w/o Physics Loss & 18 & $-$0.134 & 11/19 \\
+SHCF (Rigid-Noise Prior) & 21.7 & $-$0.175 & 12/19 \\
+SHCF ($0.15$\,\AA{}/$5^{\circ}$) & 13.3 & $-$0.143 & 13/19 \\
+SHCF (Ours) & \textbf{11.3} & $-$0.110 & \textbf{16/19} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+
+
+Table~\ref{tab:uma19} and Figure~\ref{fig:uma} isolate SHCF architectural components on a higher-strain $n{=}19$ leave-one-out slice (As-Assembled PORMake $F_0{=}18.0$).
+Removing the periodic halo, the metal-then-linker order, or the bond and repulsion losses returns median $F_0$ to $18$\,eV\,\AA$^{-1}$, with paired win rates of $12/19$, $11/19$ and $11/19$.
+Each term in~\eqref{eq:shcf-loss} and the sequential write-back are therefore essential to force reduction.
+Replacing the local prior by rigid noise is monotone in the noise scale: $0.15$\,\AA{}/$5^{\circ}$ yields $F_0{=}13.3$, while $0.20$\,\AA{}/$10^{\circ}$ yields $21.7$ and is worse than leaving the PORMake coordinates untouched.
+SHCF reaches $F_0{=}11.3$\,eV\,\AA$^{-1}$ and $16/19$ paired wins on this slice; the published checkpoint uses the local prior and the exponential moving average.
+
+\begin{table}[t]
+\centering
+\caption{ASE minimum-distance validity. Pass rate at two distance floors; median minimum distance in \AA{}.}
+\label{tab:valid}
+\tabfontc
+\begin{tabular}{@{}lccc@{}}
+\toprule
+Stage & min.\ dist. & Pass $0.60$ & Pass $0.85$ \\
+\midrule
+As-Assembled (PORMake) & 1.035 & 100\% & 85.4\% \\
+Uncoupled Chunk Flow & 0.919 & 100\% & 51.0\% \\
+SHCF (Ours) & 1.036 & 100\% & 91.6\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:valid} shows why relief without a sequential halo is not a substitute.
+All three stages pass a $0.60$\,\AA{} floor.
+At $0.85$\,\AA{}, Uncoupled Chunk Flow falls to $51.0\%$ while SHCF rises to $91.6\%$, above the $85.4\%$ of As-Assembled (PORMake).
+Median minimum distances are $1.035$, $0.919$ and $1.036$\,\AA{}.
+The sampling-budget rows in Table~\ref{tab:budget} are the analogous ablation for LRF: one draw does not produce a \emph{de novo} shortlist, and $N{=}32$ on a smaller query slice is intermediate.
+Figure~\ref{fig:struct} (Appendix~\ref{sec:app-struct}) renders the same generated crystal across As-Assembled (PORMake), Uncoupled Chunk Flow, SHCF (Rigid-Noise Prior) and SHCF (Ours).
+
+\subsection{HardFlow zero-retraining geometric validity}
+\label{sec:hardflow}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{fig_ablations_hardflow_nfe.pdf}
+\caption{(a)~HardFlow vs.\ late projection on frozen SHCF ($n{=}500$). (b)~Stage-1 Euler NFE latency--accuracy trade-off.}
+\label{fig:abl_panels}
+\end{figure*}
+
+
+We apply HardFlow \citep{hardflow2025} as a \emph{zero-retraining} wrapper around the frozen SHCF Euler ODE on $n{=}500$ held-out assemble-bridge structures (Table~\ref{tab:hardflow}, Figure~\ref{fig:abl_panels}a).
+Unlike Table~\ref{tab:valid}'s ASE heuristic pass rates on the full bridge ($91.6$\%/$100$\% at $0.85$/$0.60$\,\AA{} for SHCF), Table~\ref{tab:hardflow} uses a strict all-pair periodic minimum-image check on this $n{=}500$ subset (Nominal $86.2$\%/$95.6$\%).
+Naive Late projection ($t{=}1$) lifts the $0.60$\,\AA{} floor to $100\%$ but leaves $\geq 0.85$\,\AA{} clash-free validity stuck at $86.2\%$---identical to Nominal.
+Trajectory-consistent HardFlow with $t_{\mathrm{start}}{=}0.50$ raises $\geq 0.85$\,\AA{} validity by $+7.0$\,pp ($86.2\%\!\rightarrow\!93.2\%$), lifts the $5$th-percentile minimum distance from $0.736$\,\AA{} to $0.849$\,\AA{}, and leaves already-valid structures untouched (median RMSD vs.\ Nominal $0.000$\,\AA{}).
+
+\begin{table}[t]
+\centering
+\caption{HardFlow on frozen SHCF ($n{=}500$; $d_{\min}{=}0.85$\,\AA{}; Euler $t{:}0\!\rightarrow\!1$).}
+\label{tab:hardflow}
+\tabfontc
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+Arm & $\geq\!0.60$\,\AA{} & $\geq\!0.85$\,\AA{} & P05 (\AA) & Med.\ RMSD \\
+\midrule
+Nominal & 95.6\% & 86.2\% & 0.736 & --- \\
+Late projection ($t{=}1$) & 100\% & 86.2\% & 0.804 & 0.000 \\
+HardFlow ($t_{\mathrm{start}}{=}0.85$) & 100\% & 92.0\% & 0.849 & 0.000 \\
+HardFlow ($t_{\mathrm{start}}{=}0.70$) & 100\% & 92.8\% & 0.849 & 0.000 \\
+HardFlow ($t_{\mathrm{start}}{=}0.50$) & 100\% & \textbf{93.2\%} & \textbf{0.849} & 0.000 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+
+
+\subsection{Stage-1 Euler NFE sweep}
+\label{sec:nfe}
+
+Table~\ref{tab:nfe} and Figure~\ref{fig:abl_panels}b sweep Euler ODE steps $S\in\{1,2,5,10,20,50\}$ on the frozen Stage-1 CFM with identical initial noise $z_0$ and single-draw greedy ARD decode ($1{,}000$ Flagship-matched queries; cache-backed OOF metrics).
+Flagship LRF uses $S{=}25$ Euler steps, which sits in the $S\in[20,25]$ stability plateau identified here.
+Under \emph{standard Euler integration of our instantaneous-velocity CFM}, reducing NFE to $S\le 5$ degrades conditional property alignment ($r{=}{-}0.402$ at $S{=}1$; $r{=}0.258$ at $S{=}5$).
+$S{=}20$ achieves the lowest strict-novel MAE ($0.532$, $r{=}0.560$) at $40.6$\,ms/query; $S{=}50$ nearly doubles latency ($77.8$\,ms/query) without improving MAE ($0.596$).
+We did \emph{not} train a flow-map / mean-flow student: MeanFlow \citep{geng2025meanflow}, uFlowCSP \citep{dey2026uflowcsp} and OMatG-flash \citep{omatgflash2026} remain complementary few-step distillation objectives for future work.
+
+\begin{table}[t]
+\centering
+\caption{Stage-1 Euler NFE sweep (shared $z_0$; greedy ARD; cache-backed strict-novel metrics on $1{,}000$ queries).}
+\label{tab:nfe}
+\tabfontc
+\begin{tabular}{@{}rrrrrr@{}}
+\toprule
+$S$ & Valid\% & SN\% & SN MAE & SN $r$ & ms/q \\
+\midrule
+1 & 100 & 24.2 & 0.549 & $-$0.402 & 20.8 \\
+2 & 100 & 26.5 & 0.543 & 0.068 & 18.1 \\
+5 & 100 & 14.4 & 0.731 & 0.258 & 21.9 \\
+10 & 100 & 8.9 & 0.688 & 0.402 & 28.1 \\
+\textbf{20} & 100 & 7.4 & \textbf{0.532} & 0.560 & 40.6 \\
+50 & 100 & 6.6 & 0.596 & \textbf{0.591} & 77.8 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Conclusion and Limitations}
+\label{sec:limit}
+
+\method{} shows that separating reticular invention, buildability-gated assembly and sequential halo repair yields property-aligned, often strictly novel MOFs under a fold-disjoint OOF critic and an independent UMA force check ($37/60$ paired wins at $n{=}60$).
+
+The stages play separable roles.
+LRF+ARD supplies recipes that are token-valid ($99.92\%$); the buildability pre-check and PORMake assembly turn $97.9\%$ of Flagship draws into cells, with $86.6\%$ per-query strictly de novo recipes; SHCF and HardFlow then act only on coordinates, lowering the median $F_0$ from $12.34$ to $10.30$\,eV\,\AA$^{-1}$ on the paired panel and lifting $\geq\!0.85$\,\AA{} clash-free validity from $86.2\%$ to $93.2\%$ on the $n{=}500$ panel.
+Each stage is judged by a check it was not trained against (the fold-disjoint critic, the shuffled-$y^{\star}$ null and the UMA force field), so improvement at one stage is not measured by the quantity that the stage optimises.
+
+\paragraph{Limitations.}
+(i)~\emph{Surrogate labels.} Reported MAE and Pearson $r$ are out-of-fold errors of a surrogate of \co{} trained on ARC-MOF labels, not RASPA isotherms or experiments; they measure agreement with that surrogate on held-out folds.
+(ii)~\emph{Novelty scope.} Strict novelty is defined by MOFid-parseable ARC-MOF matching ($203{,}024$ entries); recipes that cannot be parsed, or that coincide with frameworks outside ARC-MOF, are not adjudicated.
+(iii)~\emph{Small geometry panel.} The primary UMA comparison has $n{=}60$ paired cells with wide per-structure variation in $F_0$ (the $95\%$ bootstrap intervals on the median overlap), so the geometric claim rests on paired win counts and the Wilcoxon test rather than on the median shift alone.
+(iv)~\emph{Fixed lattice.} SHCF freezes the PORMake lattice, and the Fr\'echet-filter FIRE step counts in Table~\ref{tab:uma} show that cell relaxation remains for the downstream potential.
+(v)~\emph{Potential dependence.} UMA-$s$-$1p2$/ODAC is a learned interatomic potential rather than DFT, so absolute forces are best read as a consistent relative check across stages.
+Joint cell--coordinate flow and few-step flow-map distillation are natural next steps.
+
+\section*{Impact Statement}
+This work aims to accelerate computational screening of porous sorbents for carbon capture by proposing ranked, buildable MOF hypotheses.
+Generated cells are not experimental measurements: they inherit the chemical support of ARC-MOF/PORMake libraries and should not skip transport, stability or laboratory validation.
+We release training, assembly and evaluation entry points to support independent auditing of Tables~\ref{tab:budget}--\ref{tab:nfe} and~\ref{tab:s1}--\ref{tab:pore}.
+
+\bibliographystyle{icml2026}
+\bibliography{references}
+
+\clearpage
+\appendix
+\setcounter{table}{0}\setcounter{figure}{0}
+\renewcommand{\thetable}{A\arabic{table}}\renewcommand{\thefigure}{A\arabic{figure}}
+\renewcommand{\theHtable}{A\arabic{table}}\renewcommand{\theHfigure}{A\arabic{figure}}
+
+\twocolumn[
+\section{Architectures, hyperparameters and baseline settings}
+\label{sec:app}
+
+Table~\ref{tab:s1} lists backbone architectures, approximate parameter counts and Flagship operating hyperparameters for LRF, ARD, the fold-disjoint OOF critic, SHCF and the zero-retraining HardFlow wrapper.
+Table~\ref{tab:base-settings} records the external-baseline protocols used in the $5{,}000$-query comparison (Table~\ref{tab:baselines5k}).
+Appendix~\ref{sec:app-pore} documents the Monte Carlo pore audit behind Section~\ref{sec:uma}, and Appendix~\ref{sec:app-struct} shows matched crystallographic snapshots across assembly and repair stages.
+
+\begin{center}
+\captionof{table}{Architectures, parameter counts and Flagship / SHCF hyperparameters.}
+\label{tab:s1}
+\tabfont
+\begin{tabular}{@{}llp{11.8cm}@{}}
+\toprule
+Stage & Component & Setting \\
+\midrule
+LRF & JEPA encoder & Frozen PaiNN geometric recipe encoder ($d{=}512$; ${\approx}1.46$M params) \\
+ & Latent CFM & Residual MLP velocity net ($\mathrm{LatentVelocityNet}$; $4$ residual blocks, hidden $1024$; ${\approx}11.4$M trainable) on recipe latents; $z_t=(1-t)z_0+t z_1$; CFG $2.5$; $25$ Euler steps \\
+ & Objective & Velocity MSE + late-time CE ($\lambda_{\mathrm{CE}}{=}0.15$, $t{>}0.5$) \\
+ARD & Transformer decoder & Causal Transformer ($d{=}512$, $8$ heads, $4$ layers, FF $1024$); greedy ($T{=}0$) metal/linker/topology tokens \\
+Screen & PORMake / OOF & Buildability gate; select folds $\{0,1,2\}$; eval folds $\{3,4\}$ \\
+OOF critic & Surrogate family & $5$-fold $\mathrm{sklearn}$ \texttt{MLPRegressor} $(256,128)$ on periodic geometric \& pore descriptors (Gaussian-smeared total \& metal-centred RDF, fixed-grid pore probes, packing fraction, NN stats, cell) \\
+SHCF & ChunkFlowNet & $E(3)$-equivariant halo graph net (hidden $128$, $4$ layers, RBF $24$, $r_{\mathrm{cut}}{=}4.5$\,\AA{}; ${\approx}0.57$M params) \\
+ & Halo / ODE & $3.5$\,\AA{} PBC halo; $50$ Euler steps; uncentered CFM + $t^{2}$ bond/repulsion physics \\
+HardFlow & $d_{\min}$ projection & Zero-retrain wrapper: for $t{\ge}t_{\mathrm{start}}$, after each Euler predictor step, if any active$\cup$halo pair has periodic $d{<}d_{\min}$, project active atoms (halo fixed) until $d{\ge}d_{\min}$; already-valid cells are untouched (median RMSD $0.000$\,\AA{}) \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\begin{center}
+\captionof{table}{External baseline settings used in Table~\ref{tab:baselines5k}.}
+\label{tab:base-settings}
+\tabfont
+\begin{tabular}{@{}lp{12.2cm}@{}}
+\toprule
+Baseline & Setting \\
+\midrule
+Cond-AR & Property-conditioned Transformer AR over recipe tokens (MOFGPT-style); $N{=}64$ draws \\
+Cond-CVAE & $y^{\star}$-conditioned CVAE in frozen recipe latent; decode with ARD; $N{=}64$ \\
+Reticular-GA & Mutation/crossover over train metal/linker/topo vocab under $y^{\star}$ fitness proxy; $N{=}64$ \\
+kNN-Mutate & Nearest train recipes by $|y-y^{\star}|$ then single-field mutation; $N{=}64$ \\
+Random Buildable / Train.\ mean & Shared-cache random buildable recipes / constant train-$y$ predictor \\
+\bottomrule
+\end{tabular}
+\end{center}
+]
+
+\section{Monte Carlo geometric pore audit}
+\label{sec:app-pore}
+
+Void fractions and an LCD proxy are computed with a pure Monte Carlo periodic geometric audit ($\mathrm{pymatgen}$ structures + $\mathrm{scipy}$ KD-trees; \emph{not} Zeo++).
+For each CIF we draw $N_{\mathrm{MC}}{=}2000$ uniform probe centres in the unit cell and, under a $3{\times}3{\times}3$ periodic minimum-image expansion, accept a sample if its distance to every atom exceeds $r_{\mathrm{vdW}}+r_p$ with He/$r_p{=}1.20$\,\AA{} and $\mathrm{CO}_2$/$r_p{=}1.65$\,\AA{}; the accepted fraction is the void fraction and the LCD proxy is twice the largest free radius among samples.
+Minimum pairwise distances use the same periodic image check; density and atom counts are read from the lattice and composition.
+Figure~\ref{fig:pore} compares the resulting distributions for the ARC-MOF reference and the strictly novel Flagship cells, and Table~\ref{tab:pore} gives the matching quantiles and distribution distances.
+
+\begin{figure*}[p]
+\centering
+\includegraphics[width=\textwidth]{fig_pore_realism_audit.pdf}
+\caption{Monte Carlo periodic geometric pore audit ($\mathrm{pymatgen}$/$\mathrm{scipy}$; He $r_p{=}1.20$\,\AA{}, $\mathrm{CO}_2$ $r_p{=}1.65$\,\AA{}; \emph{not} Zeo++). Distributions for ARC-MOF reference ($n{=}500$) vs.\ HiFlow-MOF Strictly Novel Flagship cells ($n{=}524$).}
+\label{fig:pore}
+\end{figure*}
+
+\begin{table*}[p]
+\centering
+\caption{Pore / crystal realism quantiles. Medians with P05--P95; KS and Wasserstein distances vs.\ ARC-MOF. Strictly novel cells are As-Assembled (PORMake) Flagship CIFs for the $524$ distinct novel recipes.}
+\label{tab:pore}
+\tabfont
+\begin{tabular}{@{}llcccccc@{}}
+\toprule
+Metric & Cohort & Median & P05 & P95 & KS vs ARC & Wass. \\
+\midrule
+Density (g\,cm$^{-3}$) & ARC ($n{=}500$) & 0.655 & 0.276 & 1.182 & --- & --- \\
+ & HiFlow SN ($n{=}524$) & 0.369 & 0.128 & 0.898 & 0.482 & 0.277 \\
+$N_{\mathrm{atoms}}$ & ARC & 98.5 & 53 & 452 & --- & --- \\
+ & HiFlow SN & 156 & 54 & 377 & 0.282 & 38.7 \\
+He void frac. & ARC & 0.413 & 0.132 & 0.723 & --- & --- \\
+ & HiFlow SN & 0.634 & 0.265 & 0.854 & 0.469 & 0.196 \\
+$\mathrm{CO}_2$ void frac. & ARC & 0.308 & 0.054 & 0.653 & --- & --- \\
+ & HiFlow SN & 0.549 & 0.153 & 0.822 & 0.459 & 0.208 \\
+LCD proxy (\AA{}) & ARC & 9.55 & 5.19 & 17.8 & --- & --- \\
+ & HiFlow SN & 13.72 & 6.48 & 29.9 & 0.352 & 4.90 \\
+$d_{\min}$ (\AA{}) & ARC & 1.071 & 0.947 & 1.110 & --- & --- \\
+ & HiFlow SN & 1.072 & 0.849 & 1.081 & 0.316 & 0.054 \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\section{Crystallographic comparison across stages}
+\label{sec:app-struct}
+
+Figure~\ref{fig:struct} renders one generated recipe per row at four stages: the As-Assembled (PORMake) cell, Uncoupled Chunk Flow, SHCF (Rigid-Noise Prior) and SHCF (Ours).
+The cell and element identities are identical across columns; only atomic coordinates differ, so changes in $F_0$ reflect local geometry repair rather than a different framework.
+
+\begin{figure*}[p]
+\centering
+\includegraphics[width=\textwidth,height=0.80\textheight,keepaspectratio]{fig4_ablation_structures.pdf}
+\caption{Crystallographic panel for one generated recipe per row (MOF-1 to MOF-4). Columns: As-Assembled (PORMake), Uncoupled Chunk Flow, SHCF (Rigid-Noise Prior), and SHCF (Ours) ; per-panel $F_0$ (eV\,\AA$^{-1}$), d$E$ and bond retention are annotated beneath each structure.}
+\label{fig:struct}
+\end{figure*}
+
+\paragraph{Reproducibility \& tool usage.}
+Training, assembly and evaluation entry points, together with the JSON artifacts behind Tables~\ref{tab:budget}--\ref{tab:nfe} and~\ref{tab:pore} (including \texttt{uma\_scaled\_60\_summary.json} and \texttt{eval\_pore\_realism.json}), will be released in an anonymous repository upon acceptance.
+All reported metrics are computed from frozen checkpoints and cached assemble-bridge outputs; no post-hoc filtering alters the published Flagship query set.
+
+\end{document}

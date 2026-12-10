@@ -1,0 +1,40 @@
+#!/bin/bash
+#PBS -N cdvae_perov_100
+#PBS -P ai4sus.spons
+#PBS -q standard
+#PBS -l walltime=48:00:00
+#PBS -l select=1:ncpus=24:ngpus=1
+#PBS -j oe
+#PBS -o pragya/logs/cdvae_perov_100ep.log
+
+cd "${PBS_O_WORKDIR:-$PWD}"
+source pragya/common_env.sh
+
+CDVAE_ROOT="$PIPELINE_ROOT/baselines/cdvae"
+test -f "$CDVAE_ROOT/cdvae/run.py"
+if [ ! -x "$CDVAE_PYTHON" ]; then
+    echo "CDVAE_PYTHON is not executable: $CDVAE_PYTHON"
+    echo "Run: bash pragya/verify_baseline_envs.sh"
+    exit 1
+fi
+if [ "$CDVAE_PYTHON" = "$JOINT_PYTHON" ]; then
+    echo "NOTE: CDVAE baseline shares JOINT_PYTHON (no miniconda_cdvae on this host)."
+fi
+
+cd "$CDVAE_ROOT"
+write_baseline_env "$CDVAE_ROOT"
+export PROJECT_ROOT="$CDVAE_ROOT"
+# Isolate vendored cdvae — parent repo cdvae/ has no gnn.py (UMA encoder only).
+export PYTHONPATH="$CDVAE_ROOT"
+
+pbs_banner "CDVAE training"
+"$CDVAE_PYTHON" -u cdvae/run.py \
+  data=perov \
+  "$(hydra_path_override data.root_path "$PIPELINE_ROOT/data/perov_5")" \
+  data.preprocess_workers=24 \
+  expname=cdvae-perov5-100ep \
+  train.pl_trainer.max_epochs=100 \
+  logging.val_check_interval=1 \
+  logging.wandb.mode="$WANDB_MODE" \
+  logging.wandb.group=comparison-perov5 \
+  logging.wandb.name=cdvae-perov5-100ep

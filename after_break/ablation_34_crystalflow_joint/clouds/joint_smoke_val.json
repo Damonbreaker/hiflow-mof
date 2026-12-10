@@ -1,0 +1,25 @@
+{
+  "source": "ARC-MOF CIFs (zip) + Ab29 label csv",
+  "split": "val",
+  "n_cells_ok": 4,
+  "n_cells_fail": 0,
+  "n_chunks": 14,
+  "r_halo": 3.5,
+  "max_halo": 96,
+  "n_max": 40,
+  "include_single_metals": true,
+  "max_chunks_per_cell": 8,
+  "max_metal_chunks_per_cell": 4,
+  "y_mean": 0.2295825,
+  "y_std": 0.10922685864406245,
+  "active_atoms": 186,
+  "class_counts": {
+    "pin": 122,
+    "metal_M2": 10,
+    "metal_M3": 0,
+    "metal_other": 0,
+    "term_H_on_C": 50,
+    "term_X_on_C": 4,
+    "term_on_heteroatom": 0
+  }
+}

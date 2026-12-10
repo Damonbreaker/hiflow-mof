@@ -1,0 +1,288 @@
+{
+  "panel_n": 3,
+  "arms": {
+    "as_assembled": 3,
+    "joint_C": 3
+  },
+  "stage1_chemical": {
+    "per_arm": {
+      "as_assembled": {
+        "n": 3,
+        "n_errors": 0,
+        "clash_free_rate": 0.6666666666666666,
+        "d_min_median": 1.0677711663465417,
+        "valence_viol_frac_mean": 0.0015290519877675841,
+        "structures_with_valence_viol": 0.3333333333333333,
+        "metal_cn_viol_frac_mean": 0.0,
+        "isolated_atoms_total": 0
+      },
+      "joint_C": {
+        "n": 3,
+        "n_errors": 0,
+        "clash_free_rate": 0.6666666666666666,
+        "d_min_median": 1.0679656294074023,
+        "valence_viol_frac_mean": 0.0,
+        "structures_with_valence_viol": 0.0,
+        "metal_cn_viol_frac_mean": 0.0,
+        "isolated_atoms_total": 0,
+        "mutation": {
+          "n_structures": 3,
+          "frac_atoms_mutated_mean": 0.0,
+          "frac_structures_any_mutation": 0.0,
+          "mutated_atoms_total": 0,
+          "by_class_n": {
+            "metal": 0,
+            "organic_backbone": 0,
+            "terminal_H_halogen_on_C": 0,
+            "terminal_on_heteroatom": 0
+          },
+          "by_class_frac_of_class_mean": {
+            "metal": 0.0,
+            "organic_backbone": 0.0,
+            "terminal_H_halogen_on_C": 0.0,
+            "terminal_on_heteroatom": 0.0
+          },
+          "illegal_mutations_total": 0,
+          "substituent_geom_ok_rate": null,
+          "n_atoms_preserved_all": true,
+          "composition_changed_structures": 0
+        }
+      }
+    }
+  },
+  "stage1b_geometry": {
+    "per_arm": {
+      "as_assembled": {
+        "n": 3,
+        "density_median": 0.39919675397459686,
+        "void_median": 0.50925
+      },
+      "joint_C": {
+        "n": 3,
+        "density_median": 0.3992098329398995,
+        "void_median": 0.5057499999999999,
+        "density_ratio_median": 0.9999752362496617,
+        "density_ratio_p05_p95": [
+          0.9999708667541507,
+          1.000027010509955
+        ],
+        "void_delta_median": -0.0034999999999999476,
+        "void_delta_max_abs": 0.0035000000000000586,
+        "frac_density_within_tol": 1.0,
+        "frac_void_within_tol": 1.0,
+        "cell": {
+          "volume_ratio": 1.0000247643635969,
+          "max_len_change_pct": 0.019623826223913454,
+          "max_angle_change_deg": 0.02337871005450154,
+          "max_len_change_pct_worst": 0.019929790849060325
+        }
+      }
+    }
+  },
+  "stage2_uma": {
+    "calculator": "dummy_lj",
+    "arms": {
+      "as_assembled": {
+        "n": 3,
+        "F0": {
+          "n": 3,
+          "median": 12163.753940190909,
+          "iqr": 2390022.409719528,
+          "p25": 11283.288497080972,
+          "p75": 2401305.698216609,
+          "median_ci95": [
+            10402.823053971037,
+            4790447.642493027
+          ]
+        },
+        "dE_per_atom": {
+          "n": 3,
+          "median": -313.7075472224473,
+          "iqr": 1091.5874976216442,
+          "p25": -1401.5334954285204,
+          "p75": -309.9459978068761,
+          "median_ci95": [
+            -2489.3594436345934,
+            -306.18444839130495
+          ]
+        },
+        "FIRE_steps": {
+          "n": 3,
+          "median": 192.0,
+          "iqr": 53.5,
+          "p25": 148.0,
+          "p75": 201.5
+        },
+        "bond_retention": {
+          "n": 3,
+          "median": 0.003952569169960474,
+          "iqr": 0.010000000000000002,
+          "p25": 0.001976284584980237,
+          "p75": 0.011976284584980238
+        },
+        "convergence_pct": 100.0,
+        "reused_rows": 0
+      },
+      "joint_C": {
+        "n": 3,
+        "F0": {
+          "n": 3,
+          "median": 12134.951396587107,
+          "iqr": 115130.15343800004,
+          "p25": 10380.316691143811,
+          "p75": 125510.47012914385,
+          "median_ci95": [
+            8625.681985700516,
+            238885.9888617006
+          ]
+        },
+        "dE_per_atom": {
+          "n": 3,
+          "median": -280.3059390394926,
+          "iqr": 167.2280991528213,
+          "p25": -433.50674128192,
+          "p75": -266.27864212909867,
+          "median_ci95": [
+            -586.7075435243473,
+            -252.25134521870476
+          ]
+        },
+        "FIRE_steps": {
+          "n": 3,
+          "median": 189.0,
+          "iqr": 48.5,
+          "p25": 145.0,
+          "p75": 193.5
+        },
+        "bond_retention": {
+          "n": 3,
+          "median": 0.011904761904761904,
+          "iqr": 0.009900990099009903,
+          "p25": 0.005952380952380952,
+          "p75": 0.015853371051390855
+        },
+        "convergence_pct": 100.0,
+        "reused_rows": 0
+      }
+    },
+    "paired": {
+      "joint_C_vs_as_assembled": {
+        "n_pairs": 3,
+        "wins": 3,
+        "win_rate": 1.0,
+        "median_F0_delta": -1777.141068270521,
+        "wilcoxon_p": NaN
+      },
+      "as_assembled_vs_shcf": {
+        "n_pairs": 0,
+        "wins": 0,
+        "win_rate": null,
+        "median_F0_delta": null,
+        "wilcoxon_p": NaN
+      },
+      "joint_C_vs_shcf": {
+        "n_pairs": 0,
+        "wins": 0,
+        "win_rate": null,
+        "median_F0_delta": null,
+        "wilcoxon_p": NaN
+      }
+    },
+    "n_rows_ok": 6,
+    "WARNING": "dummy LJ calculator: numbers are plumbing only"
+  },
+  "stage2_uma_volume_ratio": {
+    "as_assembled": {
+      "n": 3,
+      "volume_ratio_median": 1.0381937216682204,
+      "abs_dV_median": 0.03819372166822044,
+      "abs_dV_ci95": [
+        0.03611082995163706,
+        0.06327652846188858
+      ],
+      "frac_within_2pct": 0.0,
+      "frac_within_5pct": 0.6666666666666666
+    },
+    "joint_C": {
+      "n": 3,
+      "volume_ratio_median": 1.035383355101083,
+      "abs_dV_median": 0.035383355101082925,
+      "abs_dV_ci95": [
+        0.03511624386040091,
+        0.061442413000487806
+      ],
+      "frac_within_2pct": 0.0,
+      "frac_within_5pct": 0.6666666666666666
+    }
+  },
+  "stage3_oof_property": {
+    "status": "unavailable",
+    "reason": "surrogate joblib not found (None); set --surrogate / ABL30_SURROGATE (PRAGYA)"
+  },
+  "go_no_go": {
+    "joint_C": {
+      "gates": {
+        "C1_chemical_integrity": {
+          "pass": true,
+          "clash_free": [
+            0.6666666666666666,
+            0.6666666666666666
+          ],
+          "valence_viol": [
+            0.0,
+            0.0015290519877675841
+          ],
+          "metal_cn_viol": [
+            0.0,
+            0.0
+          ]
+        },
+        "C2_mutation_legality": {
+          "pass": true,
+          "illegal_total": 0,
+          "backbone_or_hetero_mutations": 0,
+          "substituent_geom_ok_rate": null,
+          "frac_atoms_mutated": 0.0
+        },
+        "U1_beats_pormake": {
+          "pass": null,
+          "reason": "UMA stage not run / unavailable"
+        },
+        "U2_vs_shcf": {
+          "pass": null,
+          "reason": "UMA stage not run / unavailable"
+        },
+        "U3_bonds_and_convergence": {
+          "pass": null,
+          "reason": "UMA stage not run / unavailable"
+        },
+        "P1_oof_property": {
+          "pass": null,
+          "reason": "surrogate joblib not found (None); set --surrogate / ABL30_SURROGATE (PRAGYA)"
+        },
+        "C3_density_void_preserved": {
+          "pass": true,
+          "density_ratio_median": 0.9999752362496617,
+          "void_delta_median": -0.0034999999999999476,
+          "frac_density_within_tol": 1.0,
+          "frac_void_within_tol": 1.0,
+          "tol": {
+            "density": 0.1,
+            "void": 0.05
+          }
+        },
+        "L1_uma_volume_closeness": {
+          "pass": null,
+          "reason": "UMA volume_ratio unavailable"
+        }
+      },
+      "verdict": "INCONCLUSIVE (UMA / property stages unavailable or incomplete)"
+    }
+  },
+  "protected_files_check": {
+    "n_protected": 8,
+    "n_present": 8,
+    "changed": [],
+    "ok": true
+  }
+}

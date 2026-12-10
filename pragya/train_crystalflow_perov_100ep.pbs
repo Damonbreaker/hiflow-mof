@@ -1,0 +1,46 @@
+#!/bin/bash
+#PBS -N cflow_perov_dng
+#PBS -P ai4sus.spons
+#PBS -q standard
+#PBS -l walltime=48:00:00
+#PBS -l select=1:ncpus=24:ngpus=1
+#PBS -j oe
+#PBS -o pragya/logs/crystalflow_perov_100ep_dng.log
+
+# CrystalFlow DNG baseline: flow_polar_w_type denoise lattice + coords + atom types
+# Uses dedicated conda env `crystalflow` and data under baselines/crystalflow/data/
+# (upstream GitHub layout: ${PROJECT_ROOT}/data/perov_5).
+
+cd "${PBS_O_WORKDIR:-$PWD}"
+source pragya/common_env.sh
+
+CRYSTALFLOW_ROOT="$PIPELINE_ROOT/baselines/crystalflow"
+test -f "$CRYSTALFLOW_ROOT/diffcsp/run.py"
+if [ ! -x "$CRYSTALFLOW_PYTHON" ]; then
+    echo "CRYSTALFLOW_PYTHON is not executable: $CRYSTALFLOW_PYTHON"
+    echo "Create/activate conda env crystalflow, or set CRYSTALFLOW_PYTHON in .env"
+    exit 1
+fi
+if [ ! -f "$CRYSTALFLOW_ROOT/data/perov_5/train.csv" ]; then
+    echo "Missing $CRYSTALFLOW_ROOT/data/perov_5/train.csv"
+    echo "On login node: bash pragya/sync_crystalflow_baseline_data.sh"
+    exit 1
+fi
+
+cd "$CRYSTALFLOW_ROOT"
+write_baseline_env "$CRYSTALFLOW_ROOT" --self-contained
+export PROJECT_ROOT="$CRYSTALFLOW_ROOT"
+export PYTHONPATH="$CRYSTALFLOW_ROOT"
+
+pbs_banner "crystalflow DNG training (types + coords + lattice) env=$CRYSTALFLOW_PYTHON"
+"$CRYSTALFLOW_PYTHON" -c "import torch, lightning, torch_geometric, diffcsp; print('torch', torch.__version__, 'cuda', torch.cuda.is_available())"
+"$CRYSTALFLOW_PYTHON" -u diffcsp/run.py \
+  data=perov_5 \
+  model=flow_polar_w_type \
+  +model.type_encoding=table \
+  data.preprocess_workers=24 \
+  expname=crystalflow-perov5-100ep-dng \
+  train.pl_trainer.max_epochs=100 \
+  logging.wandb.mode="$WANDB_MODE" \
+  logging.wandb.group=comparison-perov5 \
+  logging.wandb.name=crystalflow-perov5-100ep-dng

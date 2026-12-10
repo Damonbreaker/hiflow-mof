@@ -1,0 +1,39 @@
+#!/bin/bash
+#PBS -N ab30_arc_sur
+#PBS -P ai4sus.spons
+#PBS -q standard_ext
+#PBS -l walltime=06:00:00
+#PBS -l select=1:ncpus=8:mem=64gb
+#PBS -j oe
+#PBS -o after_break/ablation_30_dual_enc_jepa/logs/arc_surrogate.log
+# CPU only. Trains the ARC co2_wc 5-fold OOF RDF/pore MLP ensemble used by eval_e2e_cifs.py --eval-prop.
+# Default: full train pool (40k) so every template CIF has a held-out fold (~35 min featurize + ~15 min fit).
+cd "${PBS_O_WORKDIR:-$PWD}"
+# joblib bundles reference module arc_cif_features (clip8); it must be importable for load checks
+export PYTHONPATH="$PWD/after_break/ablation_30_dual_enc_jepa${PYTHONPATH:+:$PYTHONPATH}"
+source pragya/common_env.sh
+source after_break/ablation_30_dual_enc_jepa/pragya/env_staged.sh
+PY="${ABL30_PYTHON:-$JOINT_PYTHON}"
+
+ARC_ZIP="${ABL30_ARC_ZIP:-$HOME/~scratch/Jatin/phd/obj1/ARCMOF_20230516.zip}"
+OUT="${ABL30_SURROGATE:-$ABL30_CKPT_DIR/arc_co2_wc_surrogate.joblib}"
+L="$ABL30_ROOT/../ablation_29_arc_moformer_jepa/labels"
+
+test -f "$ARC_ZIP" || { echo "FATAL: ARC zip missing: $ARC_ZIP"; exit 1; }
+"$PY" -c "import sklearn, joblib, ase, scipy" || { echo "FATAL: need scikit-learn + joblib + ase + scipy in $PY"; exit 1; }
+
+pbs_banner "ARC co2_wc surrogate -> $OUT"
+"$PY" -u after_break/ablation_30_dual_enc_jepa/train_arc_surrogate.py \
+  --arc-zip "$ARC_ZIP" \
+  --train-csv "$L/mofid_arc_co2_wc_train.csv" \
+  --val-csv "$L/mofid_arc_co2_wc_val.csv" \
+  --out "$OUT" \
+  --max-train "${ABL30_SUR_MAX_TRAIN:-0}" \
+  --folds "${ABL30_SUR_FOLDS:-5}" \
+  --workers "${NCPUS:-8}"
+RC=$?
+[ "$RC" -eq 0 ] && [ -s "$OUT" ] || { echo "FATAL: surrogate training failed rc=$RC"; exit 1; }
+"$PY" -c "import joblib,sys; b=joblib.load(sys.argv[1]); assert b.get('kind')=='rdf_mlp_oof_ensemble' and len(b['models'])>1, b.get('kind'); print('bundle ok', b['kind'], 'oof', b['oof'])" "$OUT" \
+  || { echo "FATAL: $OUT is not an OOF ensemble bundle"; exit 1; }
+pbs_banner "surrogate done -> $OUT"
+cat "${OUT%.joblib}.json"

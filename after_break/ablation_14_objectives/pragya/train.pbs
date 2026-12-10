@@ -1,0 +1,89 @@
+#!/bin/bash
+#PBS -N ab14
+#PBS -P ai4sus.spons
+#PBS -q standard_ext
+#PBS -l walltime=48:00:00
+#PBS -l select=1:ncpus=16:ngpus=1
+#PBS -j oe
+#PBS -o after_break/ablation_14_objectives/logs/train.log
+#
+# One objective per job. ABL14_VARIANT selects the model and the checkpoint metric.
+# Resubmit the same variant to resume from last.ckpt. Do not resume after the done banner.
+
+cd "${PBS_O_WORKDIR:-$PWD}"
+source pragya/common_env.sh
+source after_break/ablation_14_objectives/pragya/env.sh
+
+VARIANT="${ABL14_VARIANT:?Set ABL14_VARIANT}"
+case "$VARIANT" in
+    ascent) MODEL=ab14_ascent; MONITOR=val_cosine_distance ;;
+    dn_sum_cat) MODEL=ab14_dn_sum_categorical; MONITOR=val_delta_mae ;;
+    dn_sum_bit) MODEL=ab14_dn_sum_bitwise; MONITOR=val_delta_mae ;;
+    dn_attn_cat) MODEL=ab14_dn_attn_categorical; MONITOR=val_delta_mae ;;
+    dn_attn_bit) MODEL=ab14_dn_attn_bitwise; MONITOR=val_delta_mae ;;
+    lattice) MODEL=ab14_lattice; MONITOR=val_lattice_mae_lengths ;;
+    comp_cos) MODEL=ab14_comp_cosine; MONITOR=val_composition_loss ;;
+    comp_jac) MODEL=ab14_comp_jaccard; MONITOR=val_composition_loss ;;
+    *)
+        echo "Unknown ABL14_VARIANT=$VARIANT"
+        exit 1
+        ;;
+esac
+
+test -f "$ABL14_TABLE" || { echo "Missing $ABL14_TABLE"; exit 1; }
+test -f "$ABL14_EMBEDDINGS" || { echo "Missing $ABL14_EMBEDDINGS"; exit 1; }
+test -f "$ABL14_CRYSTALS" || { echo "Missing $ABL14_CRYSTALS"; exit 1; }
+
+RUN_DIR="$(abl14_run_dir "$VARIANT")"
+mkdir -p "$RUN_DIR" "$ABL14_ROOT/logs"
+unset JOINT_FORCE_NEW_RUN FORCE_NEW_RUN ABL1_LOAD_INIT
+if [ -f "$RUN_DIR/last.ckpt" ]; then
+    echo "Resuming $VARIANT from $RUN_DIR/last.ckpt"
+else
+    export JOINT_FORCE_NEW_RUN=1
+    echo "Fresh $VARIANT"
+fi
+
+pbs_banner "Ablation-14 $VARIANT monitor $MONITOR"
+"$JOINT_PYTHON" -u diffcsp/run.py \
+  --config-dir "$SEQ_CONF_DIR" \
+  data=odac_nle150_joint \
+  model="$MODEL" \
+  "$(hydra_path_override model.neighbor_table_path "$ABL14_TABLE")" \
+  "$(hydra_path_override model.train_embeddings_path "$ABL14_EMBEDDINGS")" \
+  "$(hydra_path_override model.train_crystal_path "$ABL14_CRYSTALS")" \
+  data.datamodule.datasets.train._target_=after_break.property_cloud.TaggedCrystDataset \
+  data.datamodule.datasets.val.0._target_=after_break.property_cloud.TaggedCrystDataset \
+  data.datamodule.datasets.test.0._target_=after_break.property_cloud.TaggedCrystDataset \
+  expname="${ABL14_TAG}-${VARIANT}" \
+  "$(hydra_path_override hydra.run.dir "$RUN_DIR")" \
+  data.datamodule.batch_size.train=64 \
+  data.datamodule.batch_size.val=64 \
+  data.datamodule.batch_size.test=64 \
+  data.datamodule.num_workers.train=8 \
+  data.datamodule.num_workers.val=4 \
+  data.datamodule.num_workers.test=4 \
+  data.train_max_epochs="$ABL14_MAX_EPOCHS" \
+  data.early_stopping_patience="$ABL14_ES_PATIENCE" \
+  train.early_stopping.verbose=true \
+  train.monitor_metric="$MONITOR" \
+  train.monitor_metric_mode=min \
+  train.model_checkpoints.save_last=true \
+  train.pl_trainer.devices=1 \
+  train.pl_trainer.max_epochs="$ABL14_MAX_EPOCHS" \
+  train.pl_trainer.gradient_clip_val=1.0 \
+  train.pl_trainer.gradient_clip_algorithm=norm \
+  data.preprocess_workers=16 \
+  'logging.epoch_summary.metrics=[loss,latent_loss,cosine_distance,cosine_before,n_loss,delta_mae,delta_accuracy,copy_mae,lattice_loss,lattice_mae_lengths,lattice_mae_angles,composition_loss,composition_top1]' \
+  logging.wandb.mode="$WANDB_MODE" \
+  logging.wandb.group="${ABL14_TAG}" \
+  logging.wandb.name="ab14-${VARIANT}"
+status=$?
+if [ $status -ne 0 ]; then
+    echo "$VARIANT exited $status — resubmit the same variant to resume from last.ckpt"
+    exit $status
+fi
+
+pbs_banner "Ablation-14 $VARIANT done"
+ls -lt "$RUN_DIR" | head
+date

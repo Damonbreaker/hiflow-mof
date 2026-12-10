@@ -1,0 +1,79 @@
+#!/bin/bash
+#PBS -N abl_ram_s1
+#PBS -P ai4sus.spons
+#PBS -q standard
+#PBS -l walltime=01:00:00
+#PBS -l select=1:ncpus=4:ngpus=1:mem=24gb
+#PBS -j oe
+#PBS -m n
+#PBS -o after_break/paper_artifacts/logs/ablation_ram_stage1.log
+# Read-only RAM post-training of Stage-1 CFM. NEVER overwrites Flagship
+# goal1*.pt / goal2.pt — writes only icml_baselines/ram_stage1/goal1_ram.pt.
+cd "${PBS_O_WORKDIR:-$PWD}"
+case "$(hostname -s)" in login*) echo "FATAL: login node"; exit 2;; esac
+source pragya/common_env.sh
+source after_break/ablation_30_dual_enc_jepa/pragya/env_staged.sh
+A30=after_break/ablation_30_dual_enc_jepa
+PA=after_break/paper_artifacts
+export PYTHONPATH="$PWD/$A30:$PWD/$PA${PYTHONPATH:+:$PYTHONPATH}"
+PY="${PAPER_PYTHON:-${ABL30_PYTHON:-$JOINT_PYTHON}}"
+BRIDGE="${PAPER_BRIDGE_MS3ALL:-$PWD/$A30/results/assemble_bridge_co2_wc_ms3all_n64}"
+LRF="${ABL30_GOAL1_CFM:-$ABL30_CKPT_DIR/goal1_cfm_noise.pt}"
+HEAD="${ABL30_RECIPE_HEAD:-$ABL30_CKPT_DIR/recipe_prop_head.pt}"
+ARC_ZIP="${PAPER_ARC_ZIP:-${ABL30_ARC_ZIP:-}}"
+CACHE="$PWD/$PA/icml_baselines/shared_cache"
+RAM_DIR="$PWD/$PA/icml_baselines/ram_stage1"
+OUT_CKPT="$RAM_DIR/goal1_ram.pt"
+OUT_JSON="$PWD/$PA/icml_baselines/ablation_ram_stage1.json"
+mkdir -p "$PA/logs" "$RAM_DIR" "$PWD/$PA/icml_baselines"
+
+test -x "$PY" || { echo "FATAL: bad python $PY"; exit 1; }
+test -s "$LRF" || { echo "FATAL: Flagship CFM ckpt $LRF"; exit 1; }
+
+# hard refuse Flagship overwrite paths
+case "$OUT_CKPT" in
+  *goal1_cfm_noise.pt|*goal1.pt|*goal2.pt|*lrf.pt|*ard.pt)
+    echo "FATAL: refusing Flagship out path $OUT_CKPT"; exit 2;;
+esac
+case "$OUT_CKPT" in
+  */icml_baselines/ram_stage1/*) ;;
+  *) echo "FATAL: OUT_CKPT must be under icml_baselines/ram_stage1/: $OUT_CKPT"; exit 2;;
+esac
+
+EXTRA=()
+[ -d "$BRIDGE" ] && EXTRA+=(--bridge-dir "$BRIDGE")
+[ -f "$ARC_ZIP" ] && EXTRA+=(--arc-zip "$ARC_ZIP")
+[ -f "$HEAD" ] && EXTRA+=(--recipe-head "$HEAD")
+
+DEV=cuda
+"$PY" - <<'PY' || DEV=cpu
+import torch, sys
+sys.exit(0 if torch.cuda.is_available() else 1)
+PY
+
+export OMP_NUM_THREADS=1 MKL_NUM_THREADS=1
+pbs_banner "RAM Stage-1 ablation device=$DEV lrf=$LRF out=$OUT_CKPT"
+"$PY" -u "$PA/ablation_ram_stage1.py" \
+  --seed 0 \
+  --max-queries 1000 \
+  --lrf-ckpt "$LRF" \
+  --cache-dir "$CACHE" \
+  --out-ckpt "$OUT_CKPT" \
+  --out-json "$OUT_JSON" \
+  --device "$DEV" \
+  --cfg-scale 2.5 \
+  --n-ode 25 \
+  --outer-steps 300 \
+  --batch-b 32 \
+  --group-g 8 \
+  --k-noise 4 \
+  --lr 2e-5 \
+  --betas 0.1 0.25 \
+  "${EXTRA[@]}" || exit $?
+
+test -s "$OUT_JSON" || { echo "FATAL: missing $OUT_JSON"; exit 1; }
+test -s "$OUT_CKPT" || { echo "FATAL: missing RAM ckpt $OUT_CKPT"; exit 1; }
+# confirm Flagship unchanged (size/mtime still present)
+test -s "$LRF" || { echo "FATAL: Flagship LRF vanished"; exit 1; }
+pbs_banner "done -> $OUT_JSON / $OUT_CKPT"
+ls -lh "$OUT_JSON" "$OUT_CKPT"

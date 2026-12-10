@@ -1,0 +1,43 @@
+#!/bin/bash
+#PBS -N sh_ctrl_cpu
+#PBS -P ai4sus.spons
+#PBS -q standard_ext
+#PBS -l walltime=03:00:00
+#PBS -l select=1:ncpus=8:mem=48gb
+#PBS -j oe
+#PBS -o after_break/ablation_30_dual_enc_jepa/logs/sh_ctrl_cpu.log
+# CPU only. Shuffled-y* control: re-run Ab31 (co2_wc, read-only) on the existing de novo PORMake structures of a
+# finished bridge with (a) true y*, (b) shuffled y*, (c) true y* with a second seed (noise floor), then score
+# every refined CIF with the OOF surrogate. Writes <out>/shuffle_y_control.{json,md}, per_row.csv.
+cd "${PBS_O_WORKDIR:-$PWD}"
+export PYTHONPATH="$PWD/after_break/ablation_30_dual_enc_jepa${PYTHONPATH:+:$PYTHONPATH}"
+source pragya/common_env.sh
+source after_break/ablation_30_dual_enc_jepa/pragya/env_staged.sh
+PY="${ABL30_PYTHON:-$JOINT_PYTHON}"
+A30=after_break/ablation_30_dual_enc_jepa
+A31=after_break/ablation_31_chunk_cfm
+
+BRIDGE="${ABL30_ASSEMBLE_OUT:?ABL30_ASSEMBLE_OUT (bridge with the de novo structures) unset}"
+AB31_CKPT="${ABL30_AB31_CKPT:?ABL30_AB31_CKPT unset}"
+SUR="${ABL30_EVAL_PROP:-${ABL30_SURROGATE:-$ABL30_CKPT_DIR/arc_co2_wc_surrogate.joblib}}"
+OUT="${ABL30_CTRL_OUT:-$BRIDGE/shuffle_y_control}"
+
+case "$AB31_CKPT" in *co2_up*|*odac*|*ODAC*) echo "FATAL: forbidden Ab31 ckpt: $AB31_CKPT"; exit 1;; esac
+test -s "$BRIDGE/ab31_queries_denovo.csv" -o -s "$BRIDGE/ab31_queries.csv" || { echo "FATAL: no ab31_queries*.csv in $BRIDGE"; exit 1; }
+test -s "$SUR" || { echo "FATAL: surrogate missing: $SUR"; exit 1; }
+"$PY" $A31/check_ckpt_prop.py --ckpt "$AB31_CKPT" \
+  --cache-json "$PIPELINE_ROOT/$A31/clouds/chunks_train_co2_wc_mean_fd.json" \
+  --want-prop co2_wc_mean || { echo "FATAL: Ab31 ckpt failed co2_wc validation"; exit 1; }
+
+pbs_banner "shuffled-y* control bridge=$BRIDGE shuffles=${ABL30_CTRL_SHUFFLES:-2} out=$OUT"
+export OMP_NUM_THREADS="${NCPUS:-8}"
+"$PY" -u $A30/shuffle_y_control.py \
+  --bridge-dir "$BRIDGE" --ab31-ckpt "$AB31_CKPT" --eval-prop "$SUR" \
+  --eval-models "${ABL30_CTRL_EVAL_MODELS:-3,4}" \
+  --n-shuffles "${ABL30_CTRL_SHUFFLES:-2}" --seed "${ABL30_CTRL_SEED:-0}" \
+  --n-steps "${ABL30_AB31_STEPS:-50}" --device cpu \
+  --ncpus "${NCPUS:-8}" --workers "${NCPUS:-8}" --out-dir "$OUT"
+RC=$?
+[ "$RC" -eq 0 ] && [ -s "$OUT/shuffle_y_control.json" ] || { echo "FATAL: shuffle_y_control rc=$RC"; exit 1; }
+pbs_banner "control done -> $OUT/shuffle_y_control.md"
+cat "$OUT/shuffle_y_control.md"

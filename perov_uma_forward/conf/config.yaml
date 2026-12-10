@@ -1,0 +1,10 @@
+# Minimal Hydra entry for Perov UMA forward pass only.
+# No training / optim / model configs are loaded.
+
+hydra:
+  job:
+    chdir: false
+
+defaults:
+  - data: perov_5
+  - _self_

@@ -1,0 +1,112 @@
+{
+  "property": "co2_up_20k",
+  "retrieve_by": "property",
+  "transform": "log1p",
+  "units_note": "|dy| in log1p(mmol/g) for uptake/wc; eV for eads_*; native for *_log_ratio",
+  "k": 5,
+  "n_tol": 10,
+  "eps": 0.1,
+  "family_disjoint_train": true,
+  "n_train_mofs": 531,
+  "comp_ridge_train_r2": 0.423814520716156,
+  "splits": {
+    "val": {
+      "all": {
+        "n": 232,
+        "median_best_abs_dy": 0.006065782025097999,
+        "mean_best_abs_dy": 0.024216881158538445,
+        "median_mean_abs_dy_over_k": 0.01937450186568327,
+        "frac_best_within_eps": 0.9568965517241379,
+        "median_abs_dN": 5.0,
+        "mean_abs_dN": 4.969827586206897,
+        "frac_abs_dN_le_2": 0.28879310344827586,
+        "frac_formula_match": 0.034482758620689655,
+        "median_comp_l1": 45.0,
+        "frac_near_copy_proxy": 0.034482758620689655
+      },
+      "unseen_parent": {
+        "n": 232,
+        "median_best_abs_dy": 0.006065782025097999,
+        "mean_best_abs_dy": 0.024216881158538445,
+        "median_mean_abs_dy_over_k": 0.01937450186568327,
+        "frac_best_within_eps": 0.9568965517241379,
+        "median_abs_dN": 5.0,
+        "mean_abs_dN": 4.969827586206897,
+        "frac_abs_dN_le_2": 0.28879310344827586,
+        "frac_formula_match": 0.034482758620689655,
+        "median_comp_l1": 45.0,
+        "frac_near_copy_proxy": 0.034482758620689655
+      },
+      "seen_parent": {
+        "n": 0
+      },
+      "control_N_nearest": {
+        "n": 232,
+        "median_best_abs_dy": 0.08178432649215772,
+        "frac_best_within_eps": 0.5991379310344828
+      },
+      "recommendation": {
+        "headroom_for_flow_on_y": 0.0431034482758621,
+        "neighbour_not_near_copy": 0.9655172413793104,
+        "property_vs_N_retrieval_median_dy": [
+          0.006065782025097999,
+          0.08178432649215772
+        ],
+        "suggest_train_flow": false,
+        "note": "property-nearest already hits y for most queries; training flow to beat neighbour on y has little headroom. Prefer retrieve_by=energy + condition on y, or score flow on validity/diversity at matched y."
+      }
+    },
+    "test": {
+      "all": {
+        "n": 249,
+        "median_best_abs_dy": 0.004899339886170306,
+        "mean_best_abs_dy": 0.026553548584274143,
+        "median_mean_abs_dy_over_k": 0.017628795122109842,
+        "frac_best_within_eps": 0.9357429718875502,
+        "median_abs_dN": 5.0,
+        "mean_abs_dN": 4.807228915662651,
+        "frac_abs_dN_le_2": 0.3092369477911647,
+        "frac_formula_match": 0.05622489959839357,
+        "median_comp_l1": 50.0,
+        "frac_near_copy_proxy": 0.060240963855421686
+      },
+      "unseen_parent": {
+        "n": 249,
+        "median_best_abs_dy": 0.004899339886170306,
+        "mean_best_abs_dy": 0.026553548584274143,
+        "median_mean_abs_dy_over_k": 0.017628795122109842,
+        "frac_best_within_eps": 0.9357429718875502,
+        "median_abs_dN": 5.0,
+        "mean_abs_dN": 4.807228915662651,
+        "frac_abs_dN_le_2": 0.3092369477911647,
+        "frac_formula_match": 0.05622489959839357,
+        "median_comp_l1": 50.0,
+        "frac_near_copy_proxy": 0.060240963855421686
+      },
+      "seen_parent": {
+        "n": 0
+      },
+      "control_N_nearest": {
+        "n": 249,
+        "median_best_abs_dy": 0.06729551913558146,
+        "frac_best_within_eps": 0.6224899598393574
+      },
+      "recommendation": {
+        "headroom_for_flow_on_y": 0.06425702811244982,
+        "neighbour_not_near_copy": 0.9397590361445783,
+        "property_vs_N_retrieval_median_dy": [
+          0.004899339886170306,
+          0.06729551913558146
+        ],
+        "suggest_train_flow": false,
+        "note": "property-nearest already hits y for most queries; training flow to beat neighbour on y has little headroom. Prefer retrieve_by=energy + condition on y, or score flow on validity/diversity at matched y."
+      }
+    }
+  },
+  "verdict_keys": {
+    "headroom": "1 - frac_best_within_eps on unseen_parent (room for flow to beat neighbour on y)",
+    "not_just_copy": "1 - frac_near_copy_proxy (neighbour differs in N/composition)",
+    "property_retrieval_helps": "property-nearest median|dy| << N-nearest control",
+    "flow_setting": "retrieve_by=energy + condition flow on y: neighbour is energy-matched but usually far in y \u2192 flow can beat neighbour on the uptake property"
+  }
+}

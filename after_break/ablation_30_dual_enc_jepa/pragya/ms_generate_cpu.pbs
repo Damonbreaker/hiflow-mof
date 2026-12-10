@@ -1,0 +1,66 @@
+#!/bin/bash
+#PBS -N ms_gen_cpu
+#PBS -P ai4sus.spons
+#PBS -q standard_ext
+#PBS -l walltime=12:00:00
+#PBS -l select=1:ncpus=8:mem=48gb
+#PBS -j oe
+#PBS -o after_break/ablation_30_dual_enc_jepa/logs/ms_gen_cpu.log
+# CPU only. Multi-sample generation, BATCHED (query_batch x N rows per sample_z / Goal2AR decode), SHARDED and
+# RESUMABLE: this job runs MS_PROCS worker processes (default 4, ncpus/procs threads each) that handle shards
+# MS_SHARD0 .. MS_SHARD0+MS_PROCS-1 of MS_NSHARDS. Several of these jobs (launcher --gen-jobs J) cover disjoint
+# shards. Every worker fsyncs a per-query journal (<shard csv stem>.journal.jsonl) after each batch, so a killed /
+# walltime-limited job loses at most one batch: just resubmit the same launcher command (same --tag) to continue.
+# goal1_cfm_noise.pt is read-only. Shard outputs: <pred stem>.shard{i}of{S}.csv (+ _candidates.csv, _gen_stats.json);
+# ms_mrg_cpu merges them into <pred>.csv. With MS_NSHARDS=1 the single worker writes <pred>.csv directly.
+cd "${PBS_O_WORKDIR:-$PWD}"
+source pragya/common_env.sh
+source after_break/ablation_30_dual_enc_jepa/pragya/env_staged.sh
+PY="${ABL30_PYTHON:-$JOINT_PYTHON}"
+
+CKPT="${ABL30_GOAL1_CFM:-$ABL30_CKPT_DIR/goal1_cfm_noise.pt}"
+PRED_OUT="${MS_PRED:?MS_PRED unset}"
+NQ="${MS_N_QUERIES:-0}"
+S="${MS_NSHARDS:-1}"
+P="${MS_PROCS:-4}"
+S0="${MS_SHARD0:-0}"
+NC="${NCPUS:-8}"
+test -f "$CKPT" || { echo "FATAL: missing $CKPT"; exit 1; }
+test -s "$ABL30_TEST" -a -s "$ABL30_TRAIN" || { echo "FATAL: missing queries/pool csv"; exit 1; }
+
+HEAD_ARGS=()
+if [ -n "${MS_HEAD:-}" ]; then
+  test -s "$MS_HEAD" || { echo "FATAL: recipe head missing: $MS_HEAD (train it: run_recipe_head.sh)"; exit 1; }
+  HEAD_ARGS+=(--recipe-prop-head "$MS_HEAD")
+fi
+[ "${MS_MAX_NOVEL:-0}" -gt 0 ] && HEAD_ARGS+=(--max-novel-cands "$MS_MAX_NOVEL")
+QB_ARGS=()
+[ "${MS_QUERY_BATCH:-0}" -gt 0 ] && QB_ARGS+=(--query-batch "$MS_QUERY_BATCH")
+
+# threads per worker so that procs x threads == allocated CPUs (never the node's full core count)
+THR=$(( NC / P )); [ "$THR" -ge 1 ] || THR=1
+export OMP_NUM_THREADS="$THR" MKL_NUM_THREADS="$THR" OPENBLAS_NUM_THREADS="$THR"
+pbs_banner "multi-sample generate (CPU, batched+sharded) ckpt=$CKPT N=${MS_N_SAMPLES:-32} cfg=${MS_CFG_SCALE:-1.5} T=${MS_TEMPERATURE:-0.0} head=${MS_HEAD:-none} max_novel=${MS_MAX_NOVEL:-0} limit=$NQ shards=$S this_job=${S0}..$((S0+P-1)) procs=$P threads/proc=$THR -> $PRED_OUT"
+
+LOGDIR="after_break/ablation_30_dual_enc_jepa/logs"
+PIDS=(); IDX=()
+for ((k=0; k<P; k++)); do
+  i=$((S0+k)); [ "$i" -lt "$S" ] || break
+  if [ "$S" -gt 1 ]; then OUTI="${PRED_OUT%.csv}.shard${i}of${S}.csv"; SH_ARGS=(--num-shards "$S" --shard-index "$i"); else OUTI="$PRED_OUT"; SH_ARGS=(); fi
+  "$PY" -u after_break/ablation_30_dual_enc_jepa/generate_combined_ar.py \
+    --ckpt "$CKPT" --queries "$ABL30_TEST" --pool-mofid "$ABL30_TRAIN" \
+    --k 1 --mode ar \
+    --n-steps "${ABL30_CFM_STEPS:-25}" --cfg-scale "${MS_CFG_SCALE:-${ABL30_CFG_SCALE:-1.5}}" --start-mode noise \
+    --n-samples "${MS_N_SAMPLES:-32}" --temperature "${MS_TEMPERATURE:-0.0}" --prefer-novel \
+    ${HEAD_ARGS[@]+"${HEAD_ARGS[@]}"} ${QB_ARGS[@]+"${QB_ARGS[@]}"} ${SH_ARGS[@]+"${SH_ARGS[@]}"} \
+    --seed "${MS_SEED:-0}" --limit "$NQ" --threads "$THR" \
+    --out "$OUTI" --device cpu > "$LOGDIR/ms_gen_s${i}of${S}.log" 2>&1 &
+  PIDS+=($!); IDX+=("$i")
+done
+RC=0
+for n in "${!PIDS[@]}"; do
+  if wait "${PIDS[$n]}"; then echo "shard ${IDX[$n]} done"; else echo "FATAL: shard ${IDX[$n]} failed (see $LOGDIR/ms_gen_s${IDX[$n]}of${S}.log)"; RC=1; fi
+done
+for i in "${IDX[@]}"; do tail -n 2 "$LOGDIR/ms_gen_s${i}of${S}.log" | cut -c1-200; done
+[ "$RC" -eq 0 ] || { echo "FATAL: generation incomplete - resubmit the same launcher command to resume from the journals"; exit 1; }
+pbs_banner "generate done (shards ${IDX[*]})"

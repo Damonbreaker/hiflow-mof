@@ -1,0 +1,41 @@
+#!/bin/bash
+#PBS -N cf_csp_mp20
+#PBS -P ai4sus.spons
+#PBS -q standard
+#PBS -l walltime=48:00:00
+#PBS -l select=1:ncpus=24:ngpus=1
+#PBS -j oe
+#PBS -o pragya/logs/paper_csp_mp20.log
+
+# Redirect wrapper from uma_aligned_pipeline → standalone CrystalFlow clone.
+# Prefer submitting from baselines/crystalflow directly.
+
+cd "${PBS_O_WORKDIR:-$PWD}"
+if [ -f .env ]; then set -a; source .env; set +a; fi
+CF="${PIPELINE_ROOT:-${PROJECT_ROOT:-$PWD}}/baselines/crystalflow"
+if [ ! -f "$CF/diffcsp/run.py" ]; then
+    echo "CrystalFlow clone not found at $CF"
+    exit 1
+fi
+cd "$CF"
+export PBS_O_WORKDIR="$CF"
+source pragya/common_env.sh
+test -x "$CRYSTALFLOW_PYTHON" || { echo "bad CRYSTALFLOW_PYTHON=$CRYSTALFLOW_PYTHON"; exit 1; }
+test -f data/mp_20/train.csv || { echo "missing data/mp_20/train.csv"; exit 1; }
+
+pbs_banner "PAPER Table1 CSP MP-20 (via pipeline redirect)"
+"$CRYSTALFLOW_PYTHON" -u diffcsp/run.py \
+  data=mp_20 data.train_max_epochs=3000 \
+  model=flow_polar \
+  optim.optimizer.lr=1e-3 \
+  optim.optimizer.weight_decay=0 \
+  optim.lr_scheduler.factor=0.6 \
+  +model.lattice_polar_sigma=0.1 \
+  model.cost_coord=10 model.cost_lattice=1 \
+  model.decoder.num_freqs=256 \
+  model.decoder.rec_emb=sin model.decoder.num_millers=8 \
+  +model.decoder.na_emb=0 \
+  model.decoder.hidden_dim=512 model.decoder.num_layers=6 \
+  logging.wandb.mode="$WANDB_MODE" \
+  logging.wandb.project=crystalflow-gridtest \
+  expname=CSP-mp20

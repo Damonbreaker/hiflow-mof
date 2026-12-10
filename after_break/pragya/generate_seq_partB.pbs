@@ -1,0 +1,53 @@
+#!/bin/bash
+#PBS -N odac_seqB_gen
+#PBS -P ai4sus.spons
+#PBS -q standard_ext
+#PBS -l walltime=06:00:00
+#PBS -l select=1:ncpus=8:ngpus=1
+#PBS -j oe
+#PBS -o after_break/logs/odac_nle150_seq_partB_gen.log
+#
+# De-novo generation from sequential Part B (qsub from the pipeline root).
+# Loads the highest epoch=*.ckpt in $SEQ_PARTB_RUN_DIR (best val for the
+# uma-ft-l1 run is epoch=94) and writes under
+# $SEQ_PARTB_RUN_DIR/generated_<prior>/ :
+#   samples.pt, eval_gen.pt, sample_XXXXX.cif
+#
+# Env overrides (optional):
+#   GEN_NUM=1000 GEN_BATCH=8 GEN_PRIOR=aggregate GEN_ODE=100
+#   GEN_EXTRA="--no-cif --label smoke"   (appended to the python argv)
+#
+# Examples:
+#   qsub after_break/pragya/generate_seq_partB.pbs
+#   qsub -v GEN_NUM=100,GEN_BATCH=4,GEN_EXTRA="--label smoke" \
+#     after_break/pragya/generate_seq_partB.pbs
+
+cd "${PBS_O_WORKDIR:-$PWD}"
+source pragya/common_env.sh
+source after_break/pragya/seq_env.sh
+
+GEN_NUM="${GEN_NUM:-1000}"
+GEN_BATCH="${GEN_BATCH:-8}"
+GEN_PRIOR="${GEN_PRIOR:-aggregate}"
+GEN_ODE="${GEN_ODE:-100}"
+
+test -d "$SEQ_PARTB_RUN_DIR" || {
+    echo "Part B run dir missing: $SEQ_PARTB_RUN_DIR"
+    exit 1
+}
+compgen -G "$SEQ_PARTB_RUN_DIR"'/epoch=*.ckpt' >/dev/null || {
+    echo "No epoch=*.ckpt in $SEQ_PARTB_RUN_DIR"
+    exit 1
+}
+echo "Part B checkpoints:"
+ls -lt "$SEQ_PARTB_RUN_DIR"/*.ckpt | head
+
+pbs_banner "Seq Part B generate ($GEN_NUM samples, batch $GEN_BATCH, prior=$GEN_PRIOR, ode=$GEN_ODE)"
+"$JOINT_PYTHON" -u after_break/scripts/generate.py \
+    --run-dir "$SEQ_PARTB_RUN_DIR" \
+    --num-samples "$GEN_NUM" \
+    --batch-size "$GEN_BATCH" \
+    --ode-steps "$GEN_ODE" \
+    --prior "$GEN_PRIOR" \
+    ${GEN_EXTRA:-}
+pbs_banner "Seq Part B generate done"

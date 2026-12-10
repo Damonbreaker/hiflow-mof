@@ -1,0 +1,70 @@
+#!/bin/bash
+#PBS -N ab17_neq
+#PBS -P ai4sus.spons
+#PBS -q standard_ext
+#PBS -l walltime=48:00:00
+#PBS -l select=1:ncpus=8:ngpus=1:mem=128gb
+#PBS -j oe
+#PBS -o after_break/ablation_17_nequip/logs/stage2.log
+#
+# NequIP-style / builtin radial MPNN Stage 2. qsub from pipeline root.
+
+cd "${PBS_O_WORKDIR:-$PWD}"
+source pragya/common_env.sh
+source after_break/ablation_17_nequip/pragya/env.sh
+
+mkdir -p "$ABL17_RUN_DIR" "$ABL17_ROOT/logs"
+unset JOINT_FORCE_NEW_RUN FORCE_NEW_RUN ABL1_LOAD_INIT
+if [ -f "$ABL17_RUN_DIR/last.ckpt" ]; then
+    echo "Resuming from $ABL17_RUN_DIR/last.ckpt"
+else
+    export JOINT_FORCE_NEW_RUN=1
+fi
+
+BATCH="${ABL17_BATCH:-2}"
+CKPT_ARGS=()
+if [ -n "${ABL17_NEQUIP_CKPT}" ] && [ -f "${ABL17_NEQUIP_CKPT}" ]; then
+    CKPT_ARGS+=("$(hydra_path_override model.encoder_checkpoint "$ABL17_NEQUIP_CKPT")")
+fi
+
+pbs_banner "Ablation-17 NequIP/radial Stage2 batch=$BATCH"
+"$JOINT_PYTHON" -u diffcsp/run.py \
+  --config-dir "$SEQ_CONF_DIR" \
+  data=odac_nle150_joint \
+  model=ab17_nequip_stage2 \
+  "${CKPT_ARGS[@]}" \
+  model.encoder_kind=nequip \
+  model.encoder_lr=1.0e-4 \
+  model.pool=attn \
+  data.datamodule.datasets.train._target_=after_break.property_cloud.TaggedCrystDataset \
+  data.datamodule.datasets.val.0._target_=after_break.property_cloud.TaggedCrystDataset \
+  data.datamodule.datasets.test.0._target_=after_break.property_cloud.TaggedCrystDataset \
+  expname="${ABL17_TAG}-stage2" \
+  "$(hydra_path_override hydra.run.dir "$ABL17_RUN_DIR")" \
+  data.datamodule.batch_size.train="$BATCH" \
+  data.datamodule.batch_size.val="$BATCH" \
+  data.datamodule.batch_size.test="$BATCH" \
+  data.datamodule.num_workers.train=4 \
+  data.datamodule.num_workers.val=2 \
+  data.datamodule.num_workers.test=2 \
+  data.train_max_epochs="$ABL17_MAX_EPOCHS" \
+  data.early_stopping_patience="$ABL17_ES_PATIENCE" \
+  train.early_stopping.verbose=true \
+  train.monitor_metric=val_loss \
+  train.monitor_metric_mode=min \
+  train.model_checkpoints.save_last=true \
+  train.pl_trainer.devices=1 \
+  train.pl_trainer.max_epochs="$ABL17_MAX_EPOCHS" \
+  train.pl_trainer.gradient_clip_val=1.0 \
+  train.pl_trainer.gradient_clip_algorithm=norm \
+  data.preprocess_workers=8 \
+  'logging.epoch_summary.metrics=[loss,n_loss,n_accuracy,lattice_loss,composition_loss,kld_loss,composition_top1,lattice_mae_lengths,lattice_mae_angles]' \
+  logging.wandb.mode="$WANDB_MODE" \
+  logging.wandb.group="${ABL17_TAG}" \
+  logging.wandb.name=ab17-nequip-stage2
+status=$?
+if [ $status -ne 0 ]; then
+    echo "exited $status — resubmit to resume"
+    exit $status
+fi
+pbs_banner "Ablation-17 NequIP Stage2 done"

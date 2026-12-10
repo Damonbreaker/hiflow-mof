@@ -1,0 +1,32 @@
+# A3-soft-UMA-dec: same as A3-soft type bridge / costs, but CrystalFlow CSPNet
+# decoder is replaced by frozen live UMA-S-1p2 (odac, l0+l1+l2) on corrupted
+# structures + fusion of (UMA nodes ‖ z ‖ time) → three CFM velocity heads.
+defaults:
+  - joint_uma_global_flow_mean_soft_dng
+  - _self_
+
+flow:
+  decoder:
+    _target_: aligned_pipeline.uma_flow_decoder.UMAVelocityDecoder
+    node_dim: 384
+    # CSPFlow passes latent_dim = flow.latent_dim + time_dim (= 256) into the
+    # decoder ctor; that value is used as the time-embedding width here.
+    time_dim: 256
+    cemb_dim: ${model.latent_dim}
+    lattice_dim: 6
+    type_out_dim: 28
+    fusion_hidden_dim: 512
+    fusion_layers: 2
+    pred_type: true
+    smooth: true
+    uma_model_name: uma-s-1p2
+    uma_task_name: odac
+    uma_node_dim: 128
+    uma_representation: l0_l1_l2
+    uma_device: cuda
+    freeze_uma: true
+    # Unused CSPNet keys kept so shared Hydra merges stay quiet if present.
+    hidden_dim: 512
+    num_layers: 1
+    ln: true
+    ip: false

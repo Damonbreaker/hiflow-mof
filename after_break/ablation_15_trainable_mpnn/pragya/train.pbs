@@ -1,0 +1,163 @@
+#!/bin/bash
+#PBS -N ab15
+#PBS -P ai4sus.spons
+#PBS -q standard_ext
+#PBS -l walltime=48:00:00
+#PBS -l select=1:ncpus=8:ngpus=1:mem=128gb
+#PBS -j oe
+#PBS -o after_break/ablation_15_trainable_mpnn/logs/train.log
+#
+# One backbone and one task per job.
+# ABL15_BACKBONE: mace | uma | escn | equiformer_v2
+# ABL15_TASK: stage2 | ascent | delta_n | lattice | composition
+# Resubmit the same pair to resume from last.ckpt. Do not resume after the done banner.
+# This does not start Stage 3.
+
+cd "${PBS_O_WORKDIR:-$PWD}"
+source pragya/common_env.sh
+source after_break/ablation_15_trainable_mpnn/pragya/env.sh
+
+BACKBONE="${ABL15_BACKBONE:?Set ABL15_BACKBONE}"
+TASK="${ABL15_TASK:?Set ABL15_TASK}"
+
+case "$BACKBONE" in
+    mace)
+        CKPT="${MACE_CHECKPOINT:-}"
+        ENCODER_LR="${ABL15_ENCODER_LR:-1e-4}"
+        BATCH="${ABL15_BATCH:-4}"
+        ;;
+    uma)
+        CKPT="${UMA_CHECKPOINT:?Set UMA_CHECKPOINT}"
+        ENCODER_LR="${ABL15_ENCODER_LR:-1e-5}"
+        BATCH="${ABL15_BATCH:-1}"
+        ;;
+    escn)
+        CKPT="${ESCN_CHECKPOINT:?Set ESCN_CHECKPOINT to an eSCN checkpoint file}"
+        ENCODER_LR="${ABL15_ENCODER_LR:-1e-5}"
+        BATCH="${ABL15_BATCH:-1}"
+        ;;
+    equiformer_v2)
+        CKPT="${EQUIFORMER_V2_CHECKPOINT:?Set EQUIFORMER_V2_CHECKPOINT to an EquiformerV2 checkpoint file}"
+        ENCODER_LR="${ABL15_ENCODER_LR:-1e-5}"
+        BATCH="${ABL15_BATCH:-1}"
+        ;;
+    *)
+        echo "Unknown ABL15_BACKBONE=$BACKBONE"
+        exit 1
+        ;;
+esac
+
+case "$TASK" in
+    stage2) MODEL=ab15_stage2; MONITOR=val_loss ;;
+    ascent) MODEL=ab15_ascent; MONITOR=val_cosine_distance ;;
+    delta_n) MODEL=ab15_dn_sum_bitwise; MONITOR=val_delta_mae ;;
+    lattice) MODEL=ab15_lattice; MONITOR=val_lattice_mae_lengths ;;
+    composition) MODEL=ab15_comp_jaccard; MONITOR=val_composition_loss ;;
+    *)
+        echo "Unknown ABL15_TASK=$TASK"
+        exit 1
+        ;;
+esac
+
+if [ -n "$CKPT" ] && [ ! -f "$CKPT" ]; then
+    echo "Checkpoint missing: $CKPT"
+    exit 1
+fi
+if [ "$BACKBONE" = "mace" ] && [ -z "$CKPT" ]; then
+    echo "Set MACE_CHECKPOINT to a local MACE-MP medium file. This node does not download it."
+    exit 1
+fi
+if [ "$TASK" != "stage2" ]; then
+    test -f "$ABL15_TABLE" || { echo "Missing $ABL15_TABLE"; exit 1; }
+    test -f "$ABL15_CRYSTALS" || { echo "Missing $ABL15_CRYSTALS"; exit 1; }
+fi
+
+if [ "$BACKBONE" = "escn" ] || [ "$BACKBONE" = "equiformer_v2" ]; then
+    TRAIN_PYTHON="${FAIRCHEM1_PYTHON:-$HOME/~scratch/Jatin/Proj1/cdvae_reproduction/miniconda_fairchem1/bin/python}"
+else
+    TRAIN_PYTHON="$JOINT_PYTHON"
+fi
+if [ ! -x "$TRAIN_PYTHON" ]; then
+    echo "Training python is not executable: $TRAIN_PYTHON"
+    exit 1
+fi
+if [ "$BACKBONE" = "mace" ]; then
+    # Optional. e3nn 0.4.4 lives here when install_mace_e3nn.sh has been run.
+    # The trainer also rewrites e3nn 0.5 codegen state, so a missing side
+    # directory must not abort the job.
+    MACE_PY="$PIPELINE_ROOT/checkpoints/odac_mpnn/mace_py"
+    if [ -d "$MACE_PY/e3nn" ]; then
+        export PYTHONPATH="$MACE_PY${PYTHONPATH:+:$PYTHONPATH}"
+        echo "MACE e3nn path: $MACE_PY"
+    else
+        echo "MACE e3nn path: shared env (codegen rewrite in trainable_mpnn.py)"
+    fi
+fi
+echo "Python: $TRAIN_PYTHON"
+
+RUN_DIR="$(abl15_run_dir "$BACKBONE" "$TASK")"
+mkdir -p "$RUN_DIR" "$ABL15_ROOT/logs"
+unset JOINT_FORCE_NEW_RUN FORCE_NEW_RUN ABL1_LOAD_INIT
+if [ -f "$RUN_DIR/last.ckpt" ]; then
+    echo "Resuming ${BACKBONE} ${TASK} from $RUN_DIR/last.ckpt"
+else
+    export JOINT_FORCE_NEW_RUN=1
+    echo "Fresh ${BACKBONE} ${TASK}"
+fi
+
+ARGS=(
+    --config-dir "$SEQ_CONF_DIR"
+    data=odac_nle150_joint
+    model="$MODEL"
+    model.encoder_kind="$BACKBONE"
+    model.encoder_lr="$ENCODER_LR"
+    model.uma_task="${ABL15_UMA_TASK:-odac}"
+)
+if [ -n "$CKPT" ]; then
+    ARGS+=("$(hydra_path_override model.encoder_checkpoint "$CKPT")")
+fi
+if [ "$TASK" != "stage2" ]; then
+    ARGS+=(
+        "$(hydra_path_override model.neighbor_table_path "$ABL15_TABLE")"
+        "$(hydra_path_override model.train_crystal_path "$ABL15_CRYSTALS")"
+    )
+fi
+
+pbs_banner "Ablation-15 ${BACKBONE} ${TASK} monitor ${MONITOR} batch ${BATCH}"
+"$TRAIN_PYTHON" -u diffcsp/run.py \
+  "${ARGS[@]}" \
+  data.datamodule.datasets.train._target_=after_break.property_cloud.TaggedCrystDataset \
+  data.datamodule.datasets.val.0._target_=after_break.property_cloud.TaggedCrystDataset \
+  data.datamodule.datasets.test.0._target_=after_break.property_cloud.TaggedCrystDataset \
+  expname="${ABL15_TAG}-${BACKBONE}-${TASK}" \
+  "$(hydra_path_override hydra.run.dir "$RUN_DIR")" \
+  data.datamodule.batch_size.train="$BATCH" \
+  data.datamodule.batch_size.val="$BATCH" \
+  data.datamodule.batch_size.test="$BATCH" \
+  data.datamodule.num_workers.train=4 \
+  data.datamodule.num_workers.val=2 \
+  data.datamodule.num_workers.test=2 \
+  data.train_max_epochs="$ABL15_MAX_EPOCHS" \
+  data.early_stopping_patience="$ABL15_ES_PATIENCE" \
+  train.early_stopping.verbose=true \
+  train.monitor_metric="$MONITOR" \
+  train.monitor_metric_mode=min \
+  train.model_checkpoints.save_last=true \
+  train.pl_trainer.devices=1 \
+  train.pl_trainer.max_epochs="$ABL15_MAX_EPOCHS" \
+  train.pl_trainer.gradient_clip_val=1.0 \
+  train.pl_trainer.gradient_clip_algorithm=norm \
+  data.preprocess_workers=8 \
+  'logging.epoch_summary.metrics=[loss,n_loss,n_accuracy,lattice_loss,composition_loss,kld_loss,composition_top1,lattice_mae_lengths,lattice_mae_angles,latent_loss,cosine_distance,cosine_before,delta_mae,delta_accuracy,copy_mae,composition_loss]' \
+  logging.wandb.mode="$WANDB_MODE" \
+  logging.wandb.group="${ABL15_TAG}" \
+  logging.wandb.name="ab15-${BACKBONE}-${TASK}"
+status=$?
+if [ $status -ne 0 ]; then
+    echo "${BACKBONE} ${TASK} exited $status — resubmit the same pair to resume from last.ckpt"
+    exit $status
+fi
+
+pbs_banner "Ablation-15 ${BACKBONE} ${TASK} done"
+ls -lt "$RUN_DIR" | head
+date

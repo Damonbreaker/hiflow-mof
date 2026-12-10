@@ -1,0 +1,80 @@
+{
+  "total_queries": 5000,
+  "unique_pred_recipes": 2298,
+  "unique_pred_rate": 0.4596,
+  "exact_recipe_rate": 0.0008,
+  "metal_ok_rate": 0.42,
+  "linker_ok_rate": 0.0014,
+  "topo_ok_rate": 0.4096,
+  "copy_neighbour_rate": 0.0012,
+  "pormake_assembly_success_rate": 1.0,
+  "unique_recipe_assembly_success_rate": 1.0,
+  "n_assembled_ok": 5000,
+  "n_unique_assembled_ok": 2298,
+  "assemble_mode": "auto",
+  "exact_recipe": 0.0008,
+  "assembly_success_rate": 1.0,
+  "n": 5000,
+  "unique_preds": 2298,
+  "dedup_recipes": true,
+  "pred_csv": "/home/chemical/phd/chz258281/~scratch/Jatin/Proj1/uma_aligned_pipeline/after_break/ablation_30_dual_enc_jepa/results/pred_cfm_noise_co2_wc.csv",
+  "out_dir": "/home/chemical/phd/chz258281/~scratch/Jatin/Proj1/uma_aligned_pipeline/after_break/ablation_30_dual_enc_jepa/results/assemble_bridge_co2_wc_final",
+  "ab31_refine_out": "/home/chemical/phd/chz258281/~scratch/Jatin/Proj1/uma_aligned_pipeline/after_break/ablation_30_dual_enc_jepa/results/assemble_bridge_co2_wc_final/ab31_refine",
+  "e2e_eval": {
+    "n_queries": 5000,
+    "min_dist_floor": 0.6,
+    "pre": {
+      "n_cif": 5000,
+      "valid_cif_rate": 1.0,
+      "valid_given_assembled": 1.0,
+      "property": {
+        "n": 5000,
+        "mae": 0.31715570276035265,
+        "rmse": 0.48950197691050684,
+        "pearson_r": 0.8290663695407542
+      }
+    },
+    "ref": {
+      "n_cif": 5000,
+      "valid_cif_rate": 0.8802,
+      "valid_given_refined": 0.8802,
+      "property": {
+        "n": 4401,
+        "mae": 0.3273217114878002,
+        "rmse": 0.49853001537131547,
+        "pearson_r": 0.8247578562165063
+      }
+    },
+    "novelty": {
+      "novel_recipe_rate": 0.0734,
+      "template_copy_rate": 1.0,
+      "note": "template mode returns a verbatim ARC train CIF: recipe novelty is what the generator adds; refined CIFs are perturbed copies, not de-novo structures (pormake build unavailable)"
+    },
+    "template_label_error": {
+      "note": "exact ARC label of the template CIF vs y* (pre-refinement structure only)",
+      "n": 5000,
+      "mae": 0.33462919879999997,
+      "rmse": 0.5311884546471386,
+      "pearson_r": 0.8073601135228597
+    },
+    "baseline_predict_train_mean_mae": 0.6391334052297,
+    "surrogate": {
+      "ckpt": "/home/chemical/phd/chz258281/~scratch/Jatin/Proj1/uma_aligned_pipeline/hydra/singlerun/ablation_30_co2_wc_staged/arc_co2_wc_surrogate.joblib",
+      "kind": "descriptor_hgb_surrogate",
+      "target": "co2_wc (ARC, mmol/g working capacity)",
+      "val": {
+        "n": 3000,
+        "mae": 0.17262714458573714,
+        "rmse": 0.2857019088013201,
+        "pearson": 0.9354004894962018,
+        "baseline_mean_mae": 0.6125608457104444
+      },
+      "caveat": "coarse global-descriptor surrogate; errors include surrogate noise (see val.mae)"
+    },
+    "refine_effect": {
+      "n_paired": 4401,
+      "mean_abs_err_delta_ref_minus_pre": -8.492784364834223e-06,
+      "frac_refine_improves": 0.0013633265167007499
+    }
+  }
+}

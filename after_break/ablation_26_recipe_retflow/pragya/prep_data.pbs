@@ -1,0 +1,48 @@
+#!/bin/bash
+#PBS -N ab26_prep
+#PBS -P ai4sus.spons
+#PBS -q standard_ext
+#PBS -l walltime=06:00:00
+#PBS -l select=1:ncpus=16:mem=64gb
+#PBS -j oe
+#PBS -o after_break/ablation_26_recipe_retflow/logs/prep_data.log
+#
+# 1) Ablation-20 property CSVs (carrier y)
+# 2) Recipe tables from CIF (SBU topo/metal/linker)
+# 3) Attach recipes to query CSVs
+
+cd "${PBS_O_WORKDIR:-$PWD}"
+source pragya/common_env.sh
+source after_break/ablation_26_recipe_retflow/pragya/env.sh
+
+test -f "$ABL20_LABELS" || { echo "Missing $ABL20_LABELS"; exit 1; }
+FLAGS=()
+[ "$ABL20_FD" = "1" ] && FLAGS+=(--family-disjoint)
+
+pbs_banner "Ab26: property dataset ($ABL20_NAME)"
+"$JOINT_PYTHON" -u after_break/ablation_20_property_flow/make_property_dataset.py \
+    --src-root "$ABL20_SRC_ROOT" --labels "$ABL20_LABELS" \
+    --property "$ABL20_PROP" --out-root "$ABL20_DATA_ROOT" \
+    --missing "$ABL20_MISSING" "${FLAGS[@]}"
+test -f "$ABL20_DATA_ROOT/property_stats.json" || exit 1
+
+WORKERS="${ABL26_RECIPE_WORKERS:-16}"
+for SPLIT in train val test; do
+    OUT="$ABL26_ROOT/labels/recipe_${SPLIT}_${ABL20_NAME}.csv"
+    pbs_banner "Ab26: recipe table $SPLIT"
+    "$JOINT_PYTHON" -u after_break/ablation_26_recipe_retflow/build_recipe_table.py \
+        --csv "$ABL20_DATA_ROOT/${SPLIT}.csv" \
+        --out "$OUT" \
+        --workers "$WORKERS"
+    test -f "$OUT" || exit 1
+done
+
+for SPLIT in val test; do
+    pbs_banner "Ab26: attach recipes to queries_$SPLIT"
+    "$JOINT_PYTHON" -u after_break/ablation_26_recipe_retflow/attach_query_recipes.py \
+        --queries "$ABL20_DATA_ROOT/queries_${SPLIT}.csv" \
+        --recipe-csv "$ABL26_ROOT/labels/recipe_${SPLIT}_${ABL20_NAME}.csv" \
+        --out "$ABL20_DATA_ROOT/queries_${SPLIT}_recipe.csv"
+done
+
+pbs_banner "Ablation-26 prep done (cloud built after Stage-2 creates train.pt)"

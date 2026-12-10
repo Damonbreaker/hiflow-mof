@@ -1,0 +1,60 @@
+#!/bin/bash
+#PBS -N ab24_geom
+#PBS -P ai4sus.spons
+#PBS -q standard_ext
+#PBS -l walltime=48:00:00
+#PBS -l select=1:ncpus=8:ngpus=1:mem=64gb
+#PBS -j oe
+#PBS -o after_break/ablation_24_representations/logs_jepa_geom/train_geom.log
+#
+# Run one trainable 3D periodic JEPA config (PaiNN or GemNet-OC) via jepa_geom.py.
+# Env vars (passed by submit.sh via -v):
+#   ENCODER     painn | gemnet_oc
+#   TAG         output stem (<out_dir>/<TAG>.json)
+#   EXTRA_ARGS  space-separated flags (use __ as space if needed; decoded below)
+
+cd "${PBS_O_WORKDIR:-$PWD}"
+source pragya/common_env.sh
+source after_break/ablation_24_representations/pragya/env.sh
+
+ENCODER="${ENCODER:?set ENCODER=painn|gemnet_oc}"
+TAG="${TAG:?set TAG}"
+EXTRA_ARGS="${EXTRA_ARGS:-}"
+EXTRA_ARGS="${EXTRA_ARGS//__/ }"
+EXTRA_ARGS="${EXTRA_ARGS//::/,}"
+
+for s in train val test; do
+    test -s "$ABL24_CACHE/rep_$s.pt"  || { echo "Missing $ABL24_CACHE/rep_$s.pt; run submit.sh cache"; exit 1; }
+    test -s "$ABL24_CACHE/geom_$s.pt" || { echo "Missing $ABL24_CACHE/geom_$s.pt; run submit.sh cache"; exit 1; }
+done
+
+if [ -f "$ABL24_OUT/$TAG.json" ] && [ "${FORCE:-0}" != "1" ]; then
+    echo "Already finished: $ABL24_OUT/$TAG.json (set FORCE=1 to rerun)"
+    exit 0
+fi
+
+case "$ENCODER" in
+    painn)     PY="$ABL24_PAINN_PYTHON" ;;
+    gemnet_oc) PY="$ABL24_GEMNET_PYTHON" ;;
+    *) echo "Unknown ENCODER=$ENCODER"; exit 1 ;;
+esac
+test -x "$PY" || { echo "Missing python: $PY"; exit 1; }
+
+if [ "$ENCODER" = "gemnet_oc" ]; then
+    "$PY" -c "from fairchem.core.models.gemnet_oc.gemnet_oc import GemNetOCBackbone; import torch_scatter, torch_sparse, torch_cluster" 2>/dev/null || {
+        echo "ERROR: $PY lacks GemNetOCBackbone (fairchem-core==1.10.0) or torch_scatter/sparse/cluster."
+        echo "Build it first with: bash after_break/ablation_15_trainable_mpnn/pragya/install_fairchem1.sh"
+        exit 1
+    }
+fi
+
+pbs_banner "Ablation-24 jepa_geom [$TAG] encoder=$ENCODER python=$PY"
+# shellcheck disable=SC2086
+"$PY" -u "$ABL24_ROOT/jepa_geom.py" \
+    --cache-dir "$ABL24_CACHE" \
+    --encoder "$ENCODER" \
+    --tag "$TAG" \
+    --out-dir "$ABL24_OUT" \
+    $EXTRA_ARGS
+test -s "$ABL24_OUT/$TAG.json" || { echo "Expected $ABL24_OUT/$TAG.json missing"; exit 1; }
+pbs_banner "Ablation-24 [$TAG] done"

@@ -1,0 +1,17 @@
+#!/bin/bash
+#PBS -N ab28_train
+#PBS -P ai4sus.spons
+#PBS -q standard_ext
+#PBS -l walltime=08:00:00
+#PBS -l select=1:ncpus=8:ngpus=1:mem=48gb
+#PBS -j oe
+#PBS -o after_break/ablation_28_mofid_jepa/logs/train.log
+cd "${PBS_O_WORKDIR:-$PWD}"
+source pragya/common_env.sh
+source after_break/ablation_28_mofid_jepa/pragya/env.sh
+PY="${ABL28_PYTHON:-$JOINT_PYTHON}"
+test -s "$ABL28_PAIRS" || { echo "missing pairs"; exit 1; }
+VAL_ARGS=(); [ -s "$ABL28_PAIRS_VAL" ] && VAL_ARGS=(--val-pairs "$ABL28_PAIRS_VAL")
+"$PY" -u after_break/ablation_28_mofid_jepa/train_jepa.py \
+  --pairs "$ABL28_PAIRS" "${VAL_ARGS[@]}" --out "$ABL28_CKPT" \
+  --epochs "$ABL28_EPOCHS" --device cuda

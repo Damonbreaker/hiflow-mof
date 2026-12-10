@@ -1,0 +1,95 @@
+#!/bin/bash
+#PBS -N ab20_estart
+#PBS -P ai4sus.spons
+#PBS -q standard_ext
+#PBS -l walltime=24:00:00
+#PBS -l select=1:ncpus=8:ngpus=1:mem=64gb
+#PBS -j oe
+#PBS -o after_break/ablation_20_property_flow/logs/energy_start.log
+#
+# Beats-neighbour protocol: retrieve by DFT total energy, condition flow on uptake y.
+# Requires Stage-3 epoch ckpt + critic + property dataset queries with retrieval_energy.
+# Builds ABL20_DFT_CLOUD from the *source* ODAC train.pt (not the property-remapped cache).
+
+cd "${PBS_O_WORKDIR:-$PWD}"
+source pragya/common_env.sh
+source after_break/ablation_20_property_flow/pragya/env.sh
+
+export GEN_SUFFIX="${GEN_SUFFIX:-_energy_start}"
+DFT_CLOUD="${ABL20_DFT_CLOUD:-$ABL20_ROOT/clouds/dft_energy_cloud_${ABL20_NAME}.pt}"
+export ABL20_RETRIEVAL_CLOUD="$DFT_CLOUD"
+
+# Locate a CrystalFlow train.pt whose energy is still DFT (source ODAC), not uptake y.
+DFT_CACHE="${ABL20_DFT_TRAIN_CACHE:-}"
+if [ -z "$DFT_CACHE" ]; then
+    for cand in \
+        "$ABL20_SRC_ROOT/train.pt" \
+        "$PIPELINE_ROOT/data/odac_nle150/train.pt" \
+        "$PIPELINE_ROOT/baselines/crystalflow/data/odac_nle150/train.pt" \
+        "$HYDRA_JOBS/singlerun/ablation_7_energy_cond/stage3_flow/../.." \
+        ; do
+        [ -f "$cand" ] && DFT_CACHE="$cand" && break
+    done
+fi
+# Last resort: ab7 / seq odac cache under common hydra locations
+if [ -z "$DFT_CACHE" ] || [ ! -f "$DFT_CACHE" ]; then
+    hit="$(find "$PIPELINE_ROOT/data" "$PIPELINE_ROOT/baselines/crystalflow/data" \
+        -name train.pt 2>/dev/null | head -20)"
+    for cand in $hit; do
+        # Prefer paths that are not under odac_nle150_prop_*
+        case "$cand" in
+            *odac_nle150_prop*) continue ;;
+            *odac_nle150/train.pt) DFT_CACHE="$cand"; break ;;
+        esac
+    done
+    [ -z "$DFT_CACHE" ] && DFT_CACHE="$(echo "$hit" | head -1)"
+fi
+test -f "$DFT_CACHE" || {
+    echo "No DFT train.pt found. Set ABL20_DFT_TRAIN_CACHE=/path/to/odac_nle150/train.pt"
+    exit 1
+}
+echo "DFT train cache: $DFT_CACHE"
+echo "DFT retrieval cloud: $DFT_CLOUD"
+
+if [ ! -f "$DFT_CLOUD" ] || [ "${FORCE:-0}" = "1" ]; then
+    pbs_banner "Build DFT-energy retrieval cloud"
+    "$JOINT_PYTHON" -u after_break/scripts/build_property_cloud.py \
+        --train-cache "$DFT_CACHE" \
+        --labeled-csv "$ABL20_DATA_ROOT/train.csv" \
+        --output "$DFT_CLOUD" || exit 1
+fi
+test -f "$DFT_CLOUD" || exit 1
+
+# Queries must carry retrieval_energy (make_property_dataset writes it).
+QUERY_SPLIT="${QUERY_SPLIT:-test}"
+QUERY_CSV="$ABL20_DATA_ROOT/queries_${QUERY_SPLIT}.csv"
+test -f "$QUERY_CSV" || { echo "Missing $QUERY_CSV"; exit 1; }
+head -1 "$QUERY_CSV" | grep -q retrieval_energy || {
+    echo "queries lack retrieval_energy — re-run prep_data.pbs with updated make_property_dataset.py"
+    exit 1
+}
+
+compgen -G "$ABL20_STAGE3_DIR"'/epoch=*.ckpt' >/dev/null || {
+    echo "No Stage-3 epoch=*.ckpt in $ABL20_STAGE3_DIR"; exit 1
+}
+
+# Reuse generate.pbs / score.pbs with ABL20_RETRIEVAL_CLOUD + GEN_SUFFIX set.
+pbs_banner "Energy-start generate (GEN_SUFFIX=$GEN_SUFFIX)"
+bash after_break/ablation_20_property_flow/pragya/generate.pbs || exit 1
+
+pbs_banner "Energy-start score (beats neighbour)"
+bash after_break/ablation_20_property_flow/pragya/score.pbs || exit 1
+
+EPS=0.1
+case "${ABL20_PROP}" in
+    eads_*) EPS=0.05 ;;
+esac
+"$JOINT_PYTHON" -u after_break/ablation_20_property_flow/summarize_beats.py \
+    --stage3-dir "$ABL20_STAGE3_DIR" \
+    --gen-glob "gen_g*${GEN_SUFFIX}" \
+    --eps "$EPS" \
+    --protocol energy_nearest_start \
+    --property "$ABL20_PROP" \
+    --out "$ABL20_ROOT/BEATS_NEIGHBOUR_${ABL20_NAME}.json" || exit 1
+
+pbs_banner "Ablation-20 energy-start (beats neighbour) done"

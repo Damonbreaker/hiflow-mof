@@ -1,0 +1,37 @@
+#!/bin/bash
+#PBS -N ab31_lattice
+#PBS -P ai4sus.spons
+#PBS -q standard_ext
+#PBS -l walltime=04:00:00
+#PBS -l select=1:ncpus=4:ngpus=1:mem=32gb
+#PBS -j oe
+#PBS -o after_break/ablation_31_chunk_cfm/logs/train_lattice.log
+cd "${PBS_O_WORKDIR:-$PWD}"
+source pragya/common_env.sh
+source after_break/ablation_31_chunk_cfm/pragya/env.sh
+PY="${ABL31_PYTHON:-${ABL27_PYTHON:-${CRYSTALFLOW_PYTHON:-$JOINT_PYTHON}}}"
+
+test -s "$ABL31_LATTICE_PAIRS" || {
+  echo "missing $ABL31_LATTICE_PAIRS — run build_lattice first"
+  exit 1
+}
+
+VAL_ARGS=()
+[ -s "$ABL31_LATTICE_PAIRS_VAL" ] && VAL_ARGS=(--val "$ABL31_LATTICE_PAIRS_VAL")
+AMP_ARGS=()
+[ "${ABL31_AMP:-1}" = "1" ] && AMP_ARGS=(--amp)
+
+pbs_banner "Ab31 CellLatticeHead (separate from chunk CFM)"
+"$PY" -u after_break/ablation_31_chunk_cfm/train_lattice.py \
+  --train "$ABL31_LATTICE_PAIRS" \
+  "${VAL_ARGS[@]}" \
+  --out "$ABL31_LATTICE_CKPT" \
+  --epochs "$ABL31_LATTICE_EPOCHS" \
+  --batch-size "$ABL31_LATTICE_BATCH" \
+  --num-workers 2 \
+  --residual \
+  --device cuda \
+  "${AMP_ARGS[@]}"
+
+cp -f "$ABL31_LATTICE_CKPT" "$ABL31_ROOT/clouds/lattice_head_${ABL31_NAME}.pt"
+pbs_banner "Ab31 lattice head done → $ABL31_LATTICE_CKPT"

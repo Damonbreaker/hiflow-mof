@@ -1,0 +1,30 @@
+# DNG atom-type bridge with a mixed t=0 source.
+# Epoch 0: canonical CrystalFlow DNG Gaussian type features for every atom.
+# Later epochs / sampling: each atom independently has a 50% chance of using
+# a type allocated from the global composition head; otherwise it retains the
+# canonical Gaussian DNG feature. The flow endpoint is always the GT type.
+#
+# total =
+#   0.5·n + 1·lattice_global + 1·composition + 0.1·KL
+#   + 1·(0.5·flow_lattice + 10·flow_coord + 1·flow_type)
+defaults:
+  - joint_uma_global_flow
+  - _self_
+
+type_bridge: mix
+type_source_composition_prob: 0.5
+
+cost_natom: 0.5
+cost_lattice: 1.0
+cost_composition: 1.0
+beta: 0.1
+lambda_flow: 1.0
+
+flow:
+  cost_type: 1.0
+  cost_coord: 10.0
+  cost_lattice: 0.5
+  type_encoding: table
+  decoder:
+    pred_type: true
+    smooth: true

@@ -1,0 +1,42 @@
+{
+  "out": "/media/user/New/Jatin/phd/uma_aligned_pipeline/uma_aligned_pipeline/after_break/ablation_30_dual_enc_jepa/clouds/smoke/dual_smoke.pt",
+  "best_exact_inv": 0.005,
+  "n_pairs": 1000,
+  "batch_size": 16,
+  "w_ce": 3.0,
+  "w_inv": 2.0,
+  "lr_jepa": 0.0001,
+  "lr_cls": 0.0003,
+  "lr_bridge": 0.0002,
+  "vocab": {
+    "metal": 9,
+    "linker": 316,
+    "topo": 16
+  },
+  "history_tail": [
+    {
+      "epoch": 1,
+      "train_loss": 41.40460971069336,
+      "train_jepa": 0.6866683020591736,
+      "train_ce": 7.178708702087403,
+      "train_inv": 9.268478858947754,
+      "sec": 32.77058148384094,
+      "val_jepa": 0.678129858970642,
+      "val_ce": 7.5727983093261715,
+      "exact_cls": 0.0,
+      "exact_inv": 0.0
+    },
+    {
+      "epoch": 2,
+      "train_loss": 31.31852520751953,
+      "train_jepa": 0.6665660262107849,
+      "train_ce": 4.876906684875488,
+      "train_inv": 7.780677284240722,
+      "sec": 32.49825191497803,
+      "val_jepa": 0.658035192489624,
+      "val_ce": 8.105003242492677,
+      "exact_cls": 0.0125,
+      "exact_inv": 0.005
+    }
+  ]
+}

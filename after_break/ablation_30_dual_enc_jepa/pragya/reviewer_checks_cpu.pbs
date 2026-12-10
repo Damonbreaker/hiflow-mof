@@ -1,0 +1,42 @@
+#!/bin/bash
+#PBS -N rev_chk_cpu
+#PBS -P ai4sus.spons
+#PBS -q standard_ext
+#PBS -l walltime=01:00:00
+#PBS -l select=1:ncpus=8:mem=32gb
+#PBS -j oe
+#PBS -o after_break/ablation_30_dual_enc_jepa/logs/rev_chk_cpu.log
+# CPU only, read-only on the bridge's inputs. Reviewer-proofing checks on a finished bridge:
+#   1) check_full_arc_novelty.py   -> <bridge>/full_arc_novelty.{json,md}, full_arc_novelty_recipes.csv
+#   2) recipe_stage_control.py     -> <bridge>/recipe_stage_control.{json,md}, recipe_stage_control_queries.csv
+#   3) summarize_denovo_run.py     -> <bridge>/denovo_run_summary.{md,json} (headline table + the two checks)
+# Launcher: pragya/run_reviewer_checks.sh. Does not touch checkpoints, ab31_refine/, uma_relax/ or shuffle_y_control/.
+cd "${PBS_O_WORKDIR:-$PWD}"
+export PYTHONPATH="$PWD/after_break/ablation_30_dual_enc_jepa${PYTHONPATH:+:$PYTHONPATH}"
+source pragya/common_env.sh
+source after_break/ablation_30_dual_enc_jepa/pragya/env_staged.sh
+PY="${ABL30_PYTHON:-$JOINT_PYTHON}"
+A30=after_break/ablation_30_dual_enc_jepa
+BR="${RC_BRIDGE:?RC_BRIDGE unset}"
+CANDS="${RC_CANDS:?RC_CANDS unset}"
+SUR="${RC_SUR:?RC_SUR unset}"
+ZIP="${RC_ZIP:-}"
+for f in "$BR/e2e_eval.csv" "$BR/assembly_log.csv" "$BR/pormake_denovo/denovo_results_all.jsonl" "$CANDS" "$SUR"; do
+  test -s "$f" || { echo "FATAL: missing $f"; exit 1; }
+done
+ZARGS=()
+if [ -n "$ZIP" ] && [ -f "$ZIP" ]; then ZARGS=(--arc-zip "$ZIP"); else echo "WARN: ARC zip not found ('$ZIP'): full-ARC novelty uses the labelled splits only"; fi
+export OMP_NUM_THREADS=1
+RC=0
+pbs_banner "1/3 full-ARC novelty bridge=$BR"
+"$PY" -u $A30/check_full_arc_novelty.py --bridge-dir "$BR" ${ZARGS[@]+"${ZARGS[@]}"} || { echo "novelty check FAILED"; RC=1; }
+pbs_banner "2/3 recipe-stage control (eval folds ${RC_EVAL_MODELS:-3,4}, rerank folds ${RC_RERANK_MODELS:-0,1,2})"
+"$PY" -u $A30/recipe_stage_control.py --bridge-dir "$BR" --candidates "$CANDS" --eval-prop "$SUR" \
+  --eval-models "${RC_EVAL_MODELS:-3,4}" --rerank-models "${RC_RERANK_MODELS:-0,1,2}" \
+  --seeds "${RC_SEEDS:-5}" --boot "${RC_BOOT:-2000}" --workers "${NCPUS:-8}" || { echo "recipe-stage control FAILED"; RC=1; }
+pbs_banner "3/3 refresh denovo_run_summary"
+SUMARGS=(--bridge-dir "$BR")
+[ -n "${RC_GEN_STATS:-}" ] && [ -s "$RC_GEN_STATS" ] && SUMARGS+=(--gen-stats "$RC_GEN_STATS")
+"$PY" $A30/summarize_denovo_run.py "${SUMARGS[@]}" > /dev/null || { echo "summary FAILED"; RC=1; }
+pbs_banner "done rc=$RC -> $BR/{full_arc_novelty,recipe_stage_control,denovo_run_summary}.md"
+exit "$RC"

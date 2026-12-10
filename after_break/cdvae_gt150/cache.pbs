@@ -1,0 +1,42 @@
+#!/bin/bash
+#PBS -N cdvae_g150_c
+#PBS -P ai4sus.spons
+#PBS -q standard
+#PBS -l walltime=48:00:00
+#PBS -l select=1:ncpus=16:mem=64gb
+#PBS -j oe
+#PBS -o logs/cdvae_gt150_cache.log
+#
+# CrystalNN cache for ODAC N>150. One split per job (SPLIT=train|val|test).
+# Writes one file per crystal and skips files that already exist.
+# Resubmit the same script after a walltime kill. It does not train.
+
+cd "$HOME/~scratch/Jatin/Proj1/odac25_uma/cdvae_mp20_paper"
+mkdir -p logs
+
+SPLIT="${SPLIT:?Set SPLIT=train, val, or test}"
+PY="${CDVAE_PYTHON:-$HOME/.conda/envs/cdvae/bin/python}"
+PIPELINE="$HOME/~scratch/Jatin/Proj1/cdvae_official/uma_aligned_pipeline"
+UPSTREAM="$PWD/cdvae_upstream"
+DATA_DIR="$UPSTREAM/data/odac_gt150"
+CACHE_DIR="$DATA_DIR/crystalnn_cache"
+
+export PYTHONPATH="$UPSTREAM${PYTHONPATH:+:$PYTHONPATH}"
+export OMP_NUM_THREADS=1
+export SETUPTOOLS_USE_DISTUTILS=local
+
+test -x "$PY" || { echo "Missing $PY"; exit 1; }
+test -f "$DATA_DIR/${SPLIT}.csv" || { echo "Missing $DATA_DIR/${SPLIT}.csv"; exit 1; }
+
+echo "=== CDVAE gt150 CrystalNN cache split=$SPLIT ==="
+echo "start: $(date)  host: $(hostname)"
+echo "python: $PY"
+echo "cache: $CACHE_DIR/$SPLIT"
+"$PY" -u "$PIPELINE/after_break/cdvae_gt150/cache_crystalnn.py" \
+  --data-dir "$DATA_DIR" \
+  --cache-dir "$CACHE_DIR" \
+  --split "$SPLIT" \
+  --workers "${CACHE_WORKERS:-16}"
+status=$?
+echo "exit $status at $(date)"
+exit $status

@@ -1,0 +1,9 @@
+defaults:
+  - ab9_jepa_delta
+  - _self_
+
+# CDVAE coefficients. ΔN uses the bitwise head on the shifted index 0…60.
+n_loss: bitwise
+cost_natom: 1.0
+cost_composition: 1.0
+cost_lattice: 10.0

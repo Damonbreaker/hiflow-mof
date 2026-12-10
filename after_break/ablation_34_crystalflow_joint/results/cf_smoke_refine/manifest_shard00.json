@@ -1,0 +1,17 @@
+{
+  "r_m2__o2_o19__sxc__denovo": {
+    "as_assembled": "../paper_artifacts/icml_baselines/shared_cache/_shared_builds/cifs/r_m2__o2_o19__sxc__denovo.cif",
+    "joint": "/media/user/New/Jatin/phd/uma_aligned_pipeline/uma_aligned_pipeline/after_break/ablation_34_crystalflow_joint/results/cf_smoke_refine/r_m2__o2_o19__sxc__denovo__joint.cif",
+    "y": 1.2
+  },
+  "r_m1__o7_o59__fsc__denovo": {
+    "as_assembled": "../paper_artifacts/icml_baselines/shared_cache/_shared_builds/cifs/r_m1__o7_o59__fsc__denovo.cif",
+    "joint": "/media/user/New/Jatin/phd/uma_aligned_pipeline/uma_aligned_pipeline/after_break/ablation_34_crystalflow_joint/results/cf_smoke_refine/r_m1__o7_o59__fsc__denovo__joint.cif",
+    "y": 1.2
+  },
+  "r_m2__o12_o21__fsc__denovo": {
+    "as_assembled": "../paper_artifacts/icml_baselines/shared_cache/_shared_builds/cifs/r_m2__o12_o21__fsc__denovo.cif",
+    "joint": "/media/user/New/Jatin/phd/uma_aligned_pipeline/uma_aligned_pipeline/after_break/ablation_34_crystalflow_joint/results/cf_smoke_refine/r_m2__o12_o21__fsc__denovo__joint.cif",
+    "y": 1.2
+  }
+}

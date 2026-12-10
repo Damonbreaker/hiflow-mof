@@ -1,0 +1,15 @@
+{
+  "n": 5000,
+  "exact_recipe": 0.0008,
+  "metal_ok": 0.42,
+  "linker_ok_raw": 0.0014,
+  "linker_ok_canonical_order": 0.0014,
+  "linker_order_mismatch_only": 0.0,
+  "topo_ok": 0.4096,
+  "copy_neighbour_rate": 0.0012,
+  "pred_metal_eq_neigh": 0.4334,
+  "pred_linker_eq_neigh": 0.002,
+  "pred_topo_eq_neigh": 0.4208,
+  "unique_pred_rate": 0.4596,
+  "unique_preds": 2298
+}

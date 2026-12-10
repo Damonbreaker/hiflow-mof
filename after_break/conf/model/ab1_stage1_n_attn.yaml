@@ -1,0 +1,34 @@
+# Ablation-2 Stage 1 flat: same N-only objective as ab1_stage1_n, but the
+# mean pool is replaced by a trainable attention pool (output still [B, 384]).
+# Stage 2/3 of this branch set pool=mean and do not load this module.
+_target_: after_break.seq_prior.UMAGlobalPrior
+
+latent_dim: 384
+node_feature_dim: 384
+hidden_dim: 384
+fc_num_layers: 1
+normalize_uma_input: false
+
+n_loss: bitwise
+n_min: ${data.n_min}
+n_max: ${data.max_atoms}
+
+pool: attn
+cost_natom: 10.0
+cost_lattice: 0.0
+cost_composition: 0.0
+beta: 0.01
+kl_warmup_epochs: 10
+normalize_bit_weights: true
+
+encode_num_atoms: false
+n_decode: sample
+init_ckpt: null
+freeze_n_head: false
+
+composition_metal_mode: sample
+composition_metal_topk: 3
+posterior_metal_mode: top1
+posterior_metal_topk: 1
+composition_min_quota: 1.5
+max_sane_loss: 1000.0

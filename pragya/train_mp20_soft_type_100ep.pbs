@@ -1,0 +1,95 @@
+#!/bin/bash
+#PBS -N mp20_soft_100
+#PBS -P ai4sus.spons
+#PBS -q standard
+#PBS -l walltime=48:00:00
+#PBS -l select=1:ncpus=8:ngpus=1
+#PBS -j oe
+#PBS -o mp20_soft_type_100ep.log
+
+set -euo pipefail
+
+echo "================ MP-20 SOFT-TYPE ABLATION STARTED ================"
+date
+hostname
+
+PROJECT_DIR="${PROJECT_DIR:-$PBS_O_WORKDIR}"
+cd "$PROJECT_DIR"
+
+if [ -f .env ]; then
+    set -a
+    source .env
+    set +a
+fi
+
+export PROJECT_ROOT="$PROJECT_DIR"
+export PYTHONPATH="$PROJECT_ROOT:${PYTHONPATH:-}"
+export PYTHONUNBUFFERED=1
+export HYDRA_JOBS="${HYDRA_JOBS:-$PROJECT_ROOT/hydra}"
+export WANDB_DIR="${WANDB_DIR:-$PROJECT_ROOT/wandb}"
+export FAIRCHEM_CACHE_DIR="${FAIRCHEM_CACHE_DIR:-$HOME/~scratch/huggingface/fairchem_cache}"
+export HF_HUB_OFFLINE="${HF_HUB_OFFLINE:-1}"
+
+mkdir -p "$HYDRA_JOBS" "$WANDB_DIR"
+
+DEFAULT_PY="$HOME/~scratch/Jatin/Proj1/cdvae_reproduction/miniconda_cdvae_uma/bin/python"
+if [ -x "$PROJECT_ROOT/miniconda_cdvae_uma/bin/python" ]; then
+    DEFAULT_PY="$PROJECT_ROOT/miniconda_cdvae_uma/bin/python"
+fi
+PYTHON_BIN="${PYTHON_BIN:-$DEFAULT_PY}"
+
+if [ ! -x "$PYTHON_BIN" ]; then
+    echo "ERROR: Python environment not found at $PYTHON_BIN"
+    echo "Submit with: qsub -v PYTHON_BIN=/absolute/path/to/python pragya/train_mp20_soft_type_100ep.pbs"
+    exit 1
+fi
+if [ -z "${UMA_CHECKPOINT:-}" ] || [ ! -f "$UMA_CHECKPOINT" ]; then
+    echo "ERROR: UMA_CHECKPOINT must point to the real uma-s-1p2 checkpoint."
+    exit 1
+fi
+if [ ! -f "$PROJECT_ROOT/data/mp_20/train.csv" ]; then
+    echo "ERROR: missing data/mp_20/train.csv under $PROJECT_ROOT"
+    echo "Rsync CDVAE mp_20 CSVs into data/mp_20/ then resubmit."
+    exit 1
+fi
+# Joint configs use *_gemmi.pt (graph_method=none), same as Perov-5.
+
+echo "PROJECT_ROOT=$PROJECT_ROOT"
+echo "PYTHON_BIN=$PYTHON_BIN"
+echo "UMA_CHECKPOINT=$UMA_CHECKPOINT"
+echo "FAIRCHEM_CACHE_DIR=$FAIRCHEM_CACHE_DIR"
+"$PYTHON_BIN" --version
+nvidia-smi
+
+if [ ! -f "$PROJECT_ROOT/conf/crystalflow/hydra/job_logging/custom.yaml" ]; then
+    echo "ERROR: missing conf/crystalflow/hydra/job_logging/custom.yaml"
+    echo "Rsync excluded it if you used --exclude 'hydra/'. Re-sync that path, then resubmit."
+    exit 1
+fi
+
+"$PYTHON_BIN" - <<'PY'
+import torch
+print("torch:", torch.__version__)
+print("cuda available:", torch.cuda.is_available())
+if not torch.cuda.is_available():
+    raise SystemExit("CUDA is required for this PBS job")
+print("gpu:", torch.cuda.get_device_name(0))
+import diffcsp.run  # noqa: F401
+print("diffcsp.run import OK")
+from diffcsp.pl_modules.cspnet import CSPNet
+print("CSPNet import OK", CSPNet)
+PY
+
+# Same soft-type Ablation 1 as Perov-5, on CDVAE paper MP-20:
+#   epochs 0-19  -> attention-VAE/global-head warmup
+#   epochs 20-99 -> differentiable soft 28-D source + joint CrystalFlow
+"$PYTHON_BIN" diffcsp/run.py \
+  data=mp_20_joint \
+  model=joint_uma_global_flow_soft_type \
+  expname=mp20-soft-type-100ep \
+  train.pl_trainer.max_epochs=100 \
+  train.deterministic=false \
+  logging.wandb.mode=offline
+
+echo "================ MP-20 SOFT-TYPE ABLATION FINISHED ================"
+date

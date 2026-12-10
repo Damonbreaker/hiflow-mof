@@ -1,0 +1,84 @@
+{
+  "baseline_pred": "/home/chemical/phd/chz258281/~scratch/Jatin/Proj1/uma_aligned_pipeline/after_break/ablation_30_dual_enc_jepa/results/pred_translator_co2_wc.csv",
+  "final_pred": "/home/chemical/phd/chz258281/~scratch/Jatin/Proj1/uma_aligned_pipeline/after_break/ablation_30_dual_enc_jepa/results/pred_cfm_noise_co2_wc.csv",
+  "baseline": {
+    "recipe": {
+      "n_queries": 5000,
+      "unique_preds": 2401,
+      "unique_pred_rate": 0.4802,
+      "exact_recipe_rate": 0.0002,
+      "metal_ok_rate": 0.422,
+      "linker_ok_rate": 0.0008,
+      "topo_ok_rate": 0.3966,
+      "copy_neighbour_rate": 0.7134
+    },
+    "assembly": {
+      "n_queries": 5000,
+      "n_assembled_ok": 5000,
+      "n_unique_assembled_ok": 2401,
+      "assembly_success_rate": 1.0
+    },
+    "refine": {
+      "results_json_present": true,
+      "n_ok": 5000,
+      "n_fail": 0,
+      "ckpt": "/home/chemical/phd/chz258281/~scratch/Jatin/Proj1/uma_aligned_pipeline/hydra/singlerun/ablation_31_co2_up_mean_fd/chunk_cfm.pt"
+    },
+    "geometry": {
+      "n_refined_scored": 5000,
+      "frac_ok": 0.8638,
+      "mean_ref_min_dist": 0.8457409383362752,
+      "mean_chunk_rms": 0.39576292899011806
+    },
+    "query_y_distribution": {
+      "query_y_mean": 0.8750201574,
+      "query_y_std": 0.8364249485034935,
+      "query_y_p50": 0.548061
+    },
+    "eval_summary_present": true
+  },
+  "final": {
+    "recipe": {
+      "n_queries": 5000,
+      "unique_preds": 2298,
+      "unique_pred_rate": 0.4596,
+      "exact_recipe_rate": 0.0008,
+      "metal_ok_rate": 0.42,
+      "linker_ok_rate": 0.0014,
+      "topo_ok_rate": 0.4096,
+      "copy_neighbour_rate": 0.0012
+    },
+    "assembly": {
+      "n_queries": 5000,
+      "n_assembled_ok": 5000,
+      "n_unique_assembled_ok": 2298,
+      "assembly_success_rate": 1.0
+    },
+    "refine": {
+      "results_json_present": true,
+      "n_ok": 5000,
+      "n_fail": 0,
+      "ckpt": "/home/chemical/phd/chz258281/~scratch/Jatin/Proj1/uma_aligned_pipeline/hydra/singlerun/ablation_31_co2_wc_mean_fd/chunk_cfm.pt"
+    },
+    "geometry": {
+      "n_refined_scored": 5000,
+      "frac_ok": 0.8802,
+      "mean_ref_min_dist": 0.8555228344384741,
+      "mean_chunk_rms": 0.34917273359014755
+    },
+    "query_y_distribution": {
+      "query_y_mean": 0.8750201574,
+      "query_y_std": 0.8364249485034935,
+      "query_y_p50": 0.548061
+    },
+    "eval_summary_present": true
+  },
+  "verdict": {
+    "delta_copy_neighbour_rate": -0.7122,
+    "delta_linker_ok_rate": 0.0006,
+    "delta_unique_pred_rate": -0.020600000000000007,
+    "copy_reduced": true,
+    "linker_improved": true,
+    "note": "Property (y) scores are not computed here: eval_assemble_bridge.py only reports the y* distribution."
+  }
+}

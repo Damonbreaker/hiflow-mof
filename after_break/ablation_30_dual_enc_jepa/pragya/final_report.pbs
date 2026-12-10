@@ -1,0 +1,20 @@
+#!/bin/bash
+#PBS -N ab30_final_rpt
+#PBS -P ai4sus.spons
+#PBS -q standard_ext
+#PBS -l walltime=01:00:00
+#PBS -l select=1:ncpus=2:mem=16gb
+#PBS -j oe
+#PBS -o after_break/ablation_30_dual_enc_jepa/logs/final_report.log
+# CPU-only: consolidate baseline vs final into FINAL_REPORT.json/.md
+cd "${PBS_O_WORKDIR:-$PWD}"
+source pragya/common_env.sh
+source after_break/ablation_30_dual_enc_jepa/pragya/env_staged.sh
+PY="${ABL30_PYTHON:-$JOINT_PYTHON}"
+
+test -n "${RPT_BASE_BRIDGE:-}" -a -n "${RPT_FINAL_BRIDGE:-}" || { echo "FATAL: RPT_* env missing"; exit 1; }
+"$PY" -u after_break/ablation_30_dual_enc_jepa/make_final_report.py \
+  --baseline-bridge "$RPT_BASE_BRIDGE" --final-bridge "$RPT_FINAL_BRIDGE" \
+  --baseline-pred "$RPT_BASE_PRED" --final-pred "$RPT_FINAL_PRED" \
+  --out-dir "$RPT_OUT" || { echo "FATAL: make_final_report failed"; exit 1; }
+pbs_banner "FINAL_REPORT → $RPT_OUT"

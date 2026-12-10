@@ -1,0 +1,7 @@
+defaults:
+  - ab14_objective
+  - _self_
+
+objective: delta_composition
+pool_kind: attn
+distance: jaccard

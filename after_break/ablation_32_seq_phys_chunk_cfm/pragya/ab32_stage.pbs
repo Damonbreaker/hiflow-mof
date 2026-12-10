@@ -1,0 +1,85 @@
+#!/bin/bash
+#PBS -N ab32_stage
+#PBS -P ai4sus.spons
+#PBS -q standard_ext
+#PBS -l walltime=12:00:00
+#PBS -l select=1:ncpus=16:mem=96gb
+#PBS -j oe
+#PBS -m n
+#PBS -o after_break/ablation_32_seq_phys_chunk_cfm/logs/ab32_stage.log
+# One job script, three stages selected by AB32_STAGE (the launcher overrides -N / -l / -o per stage):
+#   cache   : halo-chunk caches from the ARC co2_wc CIF CSVs (same CSVs as the Ab31 caches)
+#   train   : train_seq_phys_cfm.py -> seq_phys_cfm.pt (never touches Ab30/Ab31 checkpoints)
+#   compare : refine_sequential.py on the 20 bridge MOFs + UMA pre / ab31 / ab32 comparison
+# Launcher: pragya/run_ab32_seq_phys.sh. Exit 0 = done; 2 = time budget reached (resubmit stage to continue).
+cd "${PBS_O_WORKDIR:-$PWD}"
+STAGE="${AB32_STAGE:?AB32_STAGE unset}"
+DEV="${AB32_DEVICE:-cpu}"
+if [ "$DEV" = "cuda" ]; then
+  case "$(hostname -s)" in login*) echo "FATAL: GPU job on login node $(hostname -s) - use qsub"; exit 2;; esac
+  nvidia-smi -L >/dev/null 2>&1 || { echo "FATAL: no CUDA GPU on $(hostname -s)"; exit 2; }
+fi
+source pragya/common_env.sh
+A32=after_break/ablation_32_seq_phys_chunk_cfm
+mkdir -p "$A32/logs" "$A32/clouds"
+
+NEED="import torch, ase, pandas"
+[ "$STAGE" = "compare" ] && [ "${AB32_DRY_UMA:-0}" != "1" ] && NEED="import torch, ase, pandas, fairchem"
+PY=""
+for cand in "${AB32_PYTHON:-}" "${JOINT_PYTHON:-}" "$HOME/~scratch/Jatin/Proj1/cdvae_reproduction/miniconda_cdvae_uma/bin/python"; do
+  [ -n "$cand" ] && [ -x "$cand" ] || continue
+  if "$cand" -c "$NEED" 2>/dev/null; then PY="$cand"; break; fi
+done
+[ -n "$PY" ] || { echo "FATAL: no python with: $NEED"; exit 1; }
+if [ "$DEV" = "cuda" ]; then
+  "$PY" -c "import torch,sys; sys.exit(0 if torch.cuda.is_available() else 3)" \
+    || { echo "FATAL: torch.cuda.is_available() is False on $(hostname -s)"; exit 3; }
+fi
+export PYTHONPATH="${PIPELINE_ROOT:-$PWD}${PYTHONPATH:+:$PYTHONPATH}"
+export OMP_NUM_THREADS="${NCPUS:-8}"
+MIN="${AB32_MINUTES:-0}"
+echo "stage=$STAGE device=$DEV python=$PY host=$(hostname -s) minutes_budget=$MIN"
+
+case "$STAGE" in
+cache)
+  DATA="${AB32_DATA_ROOT:?}"; test -s "$DATA/train.csv" || { echo "FATAL: missing $DATA/train.csv"; exit 1; }
+  YS=(); [ -n "${AB32_YSTATS:-}" ] && [ -s "$AB32_YSTATS" ] && YS=(--y-stats-from "$AB32_YSTATS")
+  pbs_banner "Ab32 halo cache train cells=${AB32_CELLS:-0} chunks/cell=${AB32_CPC:-8}"
+  "$PY" -u "$A32/build_halo_cache.py" --csv "$DATA/train.csv" --out "$AB32_TRAIN_CACHE" \
+    --limit "${AB32_CELLS:-0}" --max-chunks-per-cell "${AB32_CPC:-8}" --max-minutes "$MIN" ${YS[@]+"${YS[@]}"} || exit $?
+  if [ -s "$DATA/val.csv" ]; then
+    pbs_banner "Ab32 halo cache val cells=${AB32_VAL_CELLS:-600}"
+    "$PY" -u "$A32/build_halo_cache.py" --csv "$DATA/val.csv" --out "$AB32_VAL_CACHE" \
+      --limit "${AB32_VAL_CELLS:-600}" --max-chunks-per-cell "${AB32_CPC:-8}" ${YS[@]+"${YS[@]}"} || exit $?
+  fi
+  ;;
+train)
+  test -s "$AB32_TRAIN_CACHE" || { echo "FATAL: missing $AB32_TRAIN_CACHE (run the cache stage)"; exit 1; }
+  mkdir -p "$(dirname "$AB32_CKPT")"
+  VAL=(); [ -s "$AB32_VAL_CACHE" ] && VAL=(--val "$AB32_VAL_CACHE")
+  pbs_banner "Ab32 train -> $AB32_CKPT (epochs=${AB32_EPOCHS:-20} batch=${AB32_BATCH:-128} dev=$DEV shift=${AB32_SHIFT_SIGMA:-0.15} halo_noise=${AB32_HALO_NOISE:-0.04} sigma_local<=${AB32_SIGMA_LOCAL_MAX:-0.08} p_clean=${AB32_P_CLEAN:-0.25} t^${AB32_PHYS_T_POWER:-2.0})"
+  "$PY" -u "$A32/train_seq_phys_cfm.py" --train "$AB32_TRAIN_CACHE" ${VAL[@]+"${VAL[@]}"} --out "$AB32_CKPT" \
+    --epochs "${AB32_EPOCHS:-20}" --batch-size "${AB32_BATCH:-128}" --device "$DEV" --max-minutes "$MIN" \
+    --shift-sigma "${AB32_SHIFT_SIGMA:-0.15}" --halo-noise "${AB32_HALO_NOISE:-0.04}" \
+    --sigma-local-max "${AB32_SIGMA_LOCAL_MAX:-0.08}" --p-clean-internal "${AB32_P_CLEAN:-0.25}" \
+    --phys-t-power "${AB32_PHYS_T_POWER:-2.0}" \
+    --num-workers 2 --prop co2_wc_mean || exit $?
+  cp -f "$AB32_CKPT" "$A32/clouds/seq_phys_cfm_co2_wc.pt"
+  ;;
+compare)
+  BR="${AB32_BRIDGE:?}"
+  test -s "$AB32_CKPT" || { echo "FATAL: missing $AB32_CKPT (run the train stage)"; exit 1; }
+  test -f "$BR/assembly_log.csv" -a -f "$BR/ab31_refine/results.json" -a -f "$BR/ab31_queries.csv" || { echo "FATAL: $BR is not a finished bridge"; exit 1; }
+  pbs_banner "Ab32 refine_sequential on ${AB32_N:-20} bridge MOFs (passes=${AB32_PASSES:-1}, noise_scale=0, no clash relief)"
+  "$PY" -u "$A32/refine_sequential.py" --ckpt "$AB32_CKPT" --bridge-dir "$BR" --n-structures "${AB32_N:-20}" \
+    --out "$BR/ab32_seq_phys" --n-passes "${AB32_PASSES:-1}" --noise-scale 0 --device cpu || exit $?
+  pbs_banner "UMA comparison pre vs ab31 vs ab32 (same ${AB32_N:-20} MOFs)"
+  EXTRA=(); [ "${AB32_DRY_UMA:-0}" = "1" ] && EXTRA+=(--dummy-lj-calc)
+  "$PY" -u "$A32/uma_compare_stages.py" --bridge-dir "$BR" --n-structures "${AB32_N:-20}" \
+    --checkpoint "${UMA_CKPT:-${UMA_CHECKPOINT:-}}" --device "$DEV" --max-minutes "$MIN" ${EXTRA[@]+"${EXTRA[@]}"}
+  ;;
+*) echo "unknown AB32_STAGE=$STAGE"; exit 2 ;;
+esac
+RC=$?
+echo "ab32 stage=$STAGE rc=$RC (0=done, 2=time budget reached -> resubmit the same stage)"
+exit "$RC"

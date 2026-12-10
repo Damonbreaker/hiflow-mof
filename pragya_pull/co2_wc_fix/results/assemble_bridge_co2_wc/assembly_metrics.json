@@ -1,0 +1,22 @@
+{
+  "total_queries": 5000,
+  "unique_pred_recipes": 2401,
+  "unique_pred_rate": 0.4802,
+  "exact_recipe_rate": 0.0002,
+  "metal_ok_rate": 0.422,
+  "linker_ok_rate": 0.0008,
+  "topo_ok_rate": 0.3966,
+  "copy_neighbour_rate": 0.7134,
+  "pormake_assembly_success_rate": 1.0,
+  "unique_recipe_assembly_success_rate": 1.0,
+  "n_assembled_ok": 5000,
+  "n_unique_assembled_ok": 2401,
+  "assemble_mode": "auto",
+  "exact_recipe": 0.0002,
+  "assembly_success_rate": 1.0,
+  "n": 5000,
+  "unique_preds": 2401,
+  "dedup_recipes": true,
+  "pred_csv": "/home/chemical/phd/chz258281/~scratch/Jatin/Proj1/uma_aligned_pipeline/after_break/ablation_30_dual_enc_jepa/results/pred_translator_co2_wc.csv",
+  "out_dir": "/home/chemical/phd/chz258281/~scratch/Jatin/Proj1/uma_aligned_pipeline/after_break/ablation_30_dual_enc_jepa/results/assemble_bridge_co2_wc"
+}

@@ -1,0 +1,38 @@
+# Python >= 3.10 required (validated on 3.11)
+#
+# Install order (see README.md):
+#   1. PyTorch matching your CUDA
+#   2. torch-geometric + torch-scatter (matching torch/CUDA builds)
+#   3. pip install -r requirements.txt
+#   4. FairChem / UMA (cluster-specific — see README)
+
+# Config & utilities
+hydra-core>=1.3,<1.4
+omegaconf>=2.3
+python-dotenv>=1.0
+
+# Data & numerics
+numpy>=1.24
+pandas>=2.0
+scipy>=1.10
+networkx>=3.0
+
+# Materials science
+pymatgen>=2024.1
+ase>=3.22
+
+# Progress bars / parallel preprocess
+tqdm>=4.65
+p-tqdm>=1.6
+
+# PyTorch ecosystem — install CUDA-matched wheels BEFORE this file if needed:
+#   pip install torch torchvision
+#   pip install torch-geometric
+#   pip install torch-scatter -f https://data.pyg.org/whl/torch-{TORCH}+${CUDA}.html
+torch>=2.0
+torch-geometric>=2.4
+
+# FairChem/UMA — not pinned here (depends on cluster CUDA / validated wheels).
+# After torch is installed, use your site's FairChem install, e.g.:
+#   pip install fairchem-core
+# or an existing conda env that already provides `import fairchem`.

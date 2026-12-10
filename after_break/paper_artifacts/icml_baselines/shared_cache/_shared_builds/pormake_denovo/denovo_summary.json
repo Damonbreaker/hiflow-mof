@@ -1,0 +1,21 @@
+{
+  "pormake": {
+    "importable": true,
+    "version": "?",
+    "topo_pcu": true,
+    "arc_code_is_bb": false,
+    "decomposer": true
+  },
+  "n_jobs": 7931,
+  "n_ok": 4626,
+  "ok_rate": 0.5832807968730299,
+  "fail_reasons": {
+    "clash": 3096,
+    "too_large": 173,
+    "write_cif_failed": 32,
+    "rmsd": 4
+  },
+  "mean_min_dist_ok": 0.9640390535517704,
+  "sec": 2127.8,
+  "precheck": false
+}

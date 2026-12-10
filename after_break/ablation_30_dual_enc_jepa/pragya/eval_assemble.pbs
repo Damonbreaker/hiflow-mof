@@ -1,0 +1,37 @@
+#!/bin/bash
+#PBS -N ab30_eval_asm
+#PBS -P ai4sus.spons
+#PBS -q standard_ext
+#PBS -l walltime=06:00:00
+#PBS -l select=1:ncpus=8:mem=64gb
+#PBS -j oe
+#PBS -o after_break/ablation_30_dual_enc_jepa/logs/eval_assemble.log
+cd "${PBS_O_WORKDIR:-$PWD}"
+source pragya/common_env.sh
+source after_break/ablation_30_dual_enc_jepa/pragya/env_staged.sh
+PY="${ABL30_PYTHON:-$JOINT_PYTHON}"
+
+BRIDGE="${ABL30_ASSEMBLE_OUT:-$ABL30_ROOT/results/assemble_bridge_${ABL30_PROP}}"
+PRED="${ABL30_PRED_CSV:-$ABL30_PRED}"
+ARC_ZIP="${ABL30_ARC_ZIP:-$HOME/~scratch/Jatin/phd/obj1/ARCMOF_20230516.zip}"
+OUT="${BRIDGE}/eval_summary.json"
+
+# Wait until refine finished (results.json present)
+if [ ! -f "$BRIDGE/ab31_refine/results.json" ]; then
+  echo "WARN: $BRIDGE/ab31_refine/results.json missing — scoring partial refined CIFs only"
+fi
+
+pbs_banner "Ab30 eval assemble bridge=$BRIDGE"
+"$PY" -u after_break/ablation_30_dual_enc_jepa/eval_assemble_bridge.py \
+  --bridge-dir "$BRIDGE" \
+  --pred-csv "$PRED" \
+  --arc-zip "$ARC_ZIP" \
+  --out "$OUT" \
+  ${ABL30_EVAL_LIMIT:+--limit "$ABL30_EVAL_LIMIT"}
+
+"$PY" -u after_break/ablation_30_dual_enc_jepa/diagnose_pred_csv.py \
+  --pred-csv "$PRED" \
+  --out-json "$BRIDGE/pred_diagnose.json" || true
+
+pbs_banner "eval done → $OUT"
+cat "$OUT"

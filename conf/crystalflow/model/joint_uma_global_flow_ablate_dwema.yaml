@@ -1,0 +1,19 @@
+# Ablation: DWEMA loss weighting (arXiv:2211.12999).
+# λ_k = DWA(r)_k / tilde{L}_k (DWA softmax over loss ratios + EMA inverse).
+# Warm-starts from original joint_perov costs for ewma_warmup_steps.
+defaults:
+  - joint_uma_global_flow
+  - _self_
+
+loss_weighting: ewma
+ewma_variant: dwema
+ewma_beta: 0.1
+ewma_temperature: 2.0
+ewma_warmup_steps: 200
+ewma_normalize: false
+
+cost_natom: 1.0
+cost_lattice: 10.0
+cost_composition: 1.0
+beta: 0.01
+lambda_flow: 1.0

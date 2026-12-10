@@ -1,0 +1,32 @@
+#!/bin/bash
+#PBS -N rp_head_cpu
+#PBS -P ai4sus.spons
+#PBS -q standard_ext
+#PBS -l walltime=01:00:00
+#PBS -l select=1:ncpus=4:mem=16gb
+#PBS -j oe
+#PBS -o after_break/ablation_30_dual_enc_jepa/logs/rp_head_cpu.log
+# CPU only, ~1 minute. Trains the tiny recipe -> co2_wc head (512->256->1) on the FROZEN goal2.enc taken from
+# goal1_cfm_noise.pt (read-only). ARC train labels only; ARC val is reported, the test file is never read.
+cd "${PBS_O_WORKDIR:-$PWD}"
+export PYTHONPATH="$PWD/after_break/ablation_30_dual_enc_jepa${PYTHONPATH:+:$PYTHONPATH}"
+source pragya/common_env.sh
+source after_break/ablation_30_dual_enc_jepa/pragya/env_staged.sh
+PY="${ABL30_PYTHON:-$JOINT_PYTHON}"
+A30=after_break/ablation_30_dual_enc_jepa
+
+G1="${ABL30_GOAL1_CFM:-$ABL30_CKPT_DIR/goal1_cfm_noise.pt}"
+OUT="${RP_HEAD_OUT:-$ABL30_CKPT_DIR/recipe_prop_head.pt}"
+VAL="${ABL30_VAL:-$ABL29_ROOT/labels/mofid_arc_${ABL30_PROP}_val.csv}"
+test -f "$G1" || { echo "FATAL: missing $G1"; exit 1; }
+test -s "$ABL30_TRAIN" || { echo "FATAL: missing $ABL30_TRAIN"; exit 1; }
+VALARGS=()
+[ -s "$VAL" ] && VALARGS+=(--val-csv "$VAL") || echo "WARN: no val csv at $VAL (metrics on internal holdout only)"
+
+pbs_banner "train recipe-prop head goal=$G1 -> $OUT"
+export OMP_NUM_THREADS="${NCPUS:-4}"
+"$PY" -u $A30/train_recipe_prop_head.py --goal-ckpt "$G1" --train-csv "$ABL30_TRAIN" \
+  ${VALARGS[@]+"${VALARGS[@]}"} --out "$OUT" --device cpu
+RC=$?
+[ "$RC" -eq 0 ] && [ -s "$OUT" ] || { echo "FATAL: head training rc=$RC"; exit 1; }
+pbs_banner "head done -> $OUT (metrics: ${OUT%.pt}.json)"

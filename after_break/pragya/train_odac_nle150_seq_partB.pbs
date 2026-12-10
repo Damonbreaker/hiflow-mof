@@ -1,0 +1,103 @@
+#!/bin/bash
+#PBS -N odac_seqB
+#PBS -P ai4sus.spons
+#PBS -q standard
+#PBS -l walltime=48:00:00
+#PBS -l select=1:ncpus=24:ngpus=4
+#PBS -j oe
+#PBS -o after_break/logs/odac_nle150_seq_partB.log
+#
+# Sequential Part B on FairChem ODAC N<=150 (qsub from the pipeline root):
+#   frozen Part A → sampled z, lattice + hard composition (true N, slot-
+#   aligned), min-distance random coords → CrystalFlow DNG CFM with the live
+#   UMA velocity decoder. Flow costs type/coord/lattice = 1/10/1.
+#   max 100 epochs, early stop on val_loss (flow loss only) with patience 25.
+#
+# PARTB_UMA selects the decoder (separate run dirs):
+#   finetune (default)  last 2 UMA blocks + norm trainable at lr 1e-5 after a
+#                       2-epoch warm-up, + CrystalREPA (EA-NCE, tau 0.1,
+#                       weight 1) to the cached clean UMA embeddings
+#   frozen              original frozen-UMA decoder
+#   qsub -v PARTB_UMA=frozen after_break/pragya/train_odac_nle150_seq_partB.pbs
+#
+# Multi-GPU: DDP over NGPUS (default 4, must match ngpus above). Per-GPU
+# batch PARTB_BATCH (default 4) → effective batch 16. If fine-tuning OOMs:
+#   qsub -v PARTB_BATCH=2 ...   (or PARTB_UMA_BLOCKS=1)
+# Single-GPU fallback:
+#   qsub -l select=1:ncpus=24:ngpus=1 -v NGPUS=1 after_break/pragya/train_odac_nle150_seq_partB.pbs
+#
+# PARTB_EXTRA: extra Hydra overrides appended last (space-separated, no commas).
+#
+# Resumable: resubmit after a walltime kill; resumes from last.ckpt.
+
+cd "${PBS_O_WORKDIR:-$PWD}"
+source pragya/common_env.sh
+source after_break/pragya/seq_env.sh
+
+PARTA_RUN_DIR="$SEQ_PARTA_RUN_DIR"
+test -f "$PARTA_RUN_DIR/hparams.yaml" && test -f "$PARTA_RUN_DIR/lattice_scaler.pt" || {
+    echo "Part A run incomplete: $PARTA_RUN_DIR (need hparams.yaml + lattice_scaler.pt)"
+    exit 1
+}
+compgen -G "$PARTA_RUN_DIR"'/epoch=*.ckpt' >/dev/null || {
+    echo "No Part A epoch=*.ckpt in $PARTA_RUN_DIR"
+    exit 1
+}
+echo "Part A (frozen, best ckpt):"
+ls -lt "$PARTA_RUN_DIR"/epoch=*.ckpt
+
+RUN_DIR="$SEQ_PARTB_RUN_DIR"
+mkdir -p "$RUN_DIR"
+ls -lt "$RUN_DIR"/*.ckpt 2>/dev/null | head || echo "(no ckpt yet — fresh run)"
+
+BATCH="${PARTB_BATCH:-4}"
+METRICS="loss,flow_lattice_loss,flow_coord_loss,flow_type_loss,source_type_mismatch,nonfinite_skipped"
+if [ "$PARTB_UMA" = finetune ]; then
+    MODEL_ARGS=(model=seq_uma_flow_dng_ft
+                model.flow.decoder.uma_trainable_blocks="${PARTB_UMA_BLOCKS:-2}")
+    METRICS="$METRICS,repa_loss"
+else
+    MODEL_ARGS=(model=seq_uma_flow_dng)
+fi
+
+NGPUS="${NGPUS:-4}"
+DDP_ARGS=(train.pl_trainer.devices="$NGPUS")
+if [ "$NGPUS" -gt 1 ]; then
+    DDP_ARGS+=(+train.pl_trainer.strategy=ddp_find_unused_parameters_true)
+    # NCCL all-reduce hangs forever on some PCIe nodes with P2P on; gradients
+    # are only the heads (+ the fine-tuned UMA tail), so host routing is cheap.
+    export NCCL_P2P_DISABLE="${NCCL_P2P_DISABLE:-1}"
+fi
+export CUDA_LAUNCH_BLOCKING="${CUDA_LAUNCH_BLOCKING:-0}"
+
+pbs_banner "Seq Part B ODAC N<=150 ($PARTB_UMA UMA, ${NGPUS} GPU x batch ${BATCH}, max 100 ep, ES 25)"
+"$JOINT_PYTHON" -u diffcsp/run.py \
+  --config-dir "$SEQ_CONF_DIR" \
+  data=odac_nle150_joint \
+  "${MODEL_ARGS[@]}" \
+  "$(hydra_path_override model.prior_run_dir "$PARTA_RUN_DIR")" \
+  expname=odac_nle150-seq-partB-$SEQ_PARTB_TAG \
+  "$(hydra_path_override hydra.run.dir "$RUN_DIR")" \
+  data.datamodule.batch_size.train="$BATCH" \
+  data.datamodule.batch_size.val="$BATCH" \
+  data.datamodule.batch_size.test="$BATCH" \
+  data.train_max_epochs=100 \
+  data.early_stopping_patience=25 \
+  train.early_stopping.verbose=true \
+  train.model_checkpoints.save_last=true \
+  "${DDP_ARGS[@]}" \
+  train.pl_trainer.max_epochs=100 \
+  train.pl_trainer.gradient_clip_val=1.0 \
+  train.pl_trainer.gradient_clip_algorithm=norm \
+  data.preprocess_workers=24 \
+  "logging.epoch_summary.metrics=[$METRICS]" \
+  logging.wandb.mode="$WANDB_MODE" \
+  logging.wandb.group=odac_nle150-seq \
+  logging.wandb.name=seq-partB-$SEQ_PARTB_TAG-${NGPUS}gpu-es25 \
+  ${PARTB_EXTRA:-}
+status=$?
+if [ $status -ne 0 ]; then
+    echo "Part B exited with $status (walltime/crash): resubmit to resume from last.ckpt"
+    exit $status
+fi
+pbs_banner "Seq Part B ODAC done"

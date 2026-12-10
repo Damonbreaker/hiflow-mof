@@ -1,0 +1,8 @@
+# Ablation 7 joint + random energy-pool starts (same N, may include self).
+defaults:
+  - ab7_joint_energy
+  - _self_
+
+property_sample: pool_random
+property_pool_size: 50
+property_pool_include_self: true

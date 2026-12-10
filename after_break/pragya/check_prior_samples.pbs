@@ -1,0 +1,20 @@
+#!/bin/bash
+#PBS -N odac_seqA_chk
+#PBS -P ai4sus.spons
+#PBS -q standard
+#PBS -l walltime=01:00:00
+#PBS -l select=1:ncpus=8:ngpus=1
+#PBS -j oe
+#PBS -o after_break/logs/odac_nle150_seq_partA_check.log
+#
+# Re-run the Part A prior sample check (no training), e.g. after changing the
+# decoders in after_break/seq_prior.py (qsub from the pipeline root).
+# CHECK_EXTRA is appended to the script arguments (e.g. "--quotas 0.5,1,2").
+
+cd "${PBS_O_WORKDIR:-$PWD}"
+source pragya/common_env.sh
+source after_break/pragya/seq_env.sh
+
+pbs_banner "Seq Part A: prior sample check"
+"$JOINT_PYTHON" -u after_break/scripts/check_prior_samples.py \
+    --run-dir "$SEQ_PARTA_RUN_DIR" ${CHECK_EXTRA:-}

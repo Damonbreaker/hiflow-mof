@@ -1,0 +1,6 @@
+defaults:
+  - ab10_jepa_count
+  - _self_
+
+# 61-way softmax on ΔN. Absolute count on the true code is the same cross-entropy.
+n_loss: categorical

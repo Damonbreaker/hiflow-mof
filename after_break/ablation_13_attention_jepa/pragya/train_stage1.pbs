@@ -1,0 +1,76 @@
+#!/bin/bash
+#PBS -N ab13_s1
+#PBS -P ai4sus.spons
+#PBS -q standard_ext
+#PBS -l walltime=48:00:00
+#PBS -l select=1:ncpus=16:ngpus=1
+#PBS -j oe
+#PBS -o after_break/ablation_13_attention_jepa/logs/stage1.log
+#
+# Ablation 13 Stage 1. Attention JEPA, ΔN only.
+# The checkpoint is the best val_delta_mae epoch. Do not resume last.ckpt
+# after the done banner.
+
+cd "${PBS_O_WORKDIR:-$PWD}"
+source pragya/common_env.sh
+source after_break/ablation_13_attention_jepa/pragya/env.sh
+
+test -f "$ABL13_TABLE" || {
+    echo "Missing $ABL13_TABLE"
+    echo "Ablation 12 prepare has to have finished. This job does not rebuild it."
+    exit 1
+}
+test -f "$ABL13_EMBEDDINGS" || { echo "Missing $ABL13_EMBEDDINGS"; exit 1; }
+
+RUN_DIR="$(abl13_run_dir)"
+mkdir -p "$RUN_DIR" "$ABL13_ROOT/logs"
+unset JOINT_FORCE_NEW_RUN FORCE_NEW_RUN ABL1_LOAD_INIT
+if [ -f "$RUN_DIR/last.ckpt" ]; then
+    echo "Resuming from $RUN_DIR/last.ckpt"
+else
+    export JOINT_FORCE_NEW_RUN=1
+    echo "Fresh Stage 1"
+fi
+
+pbs_banner "Ablation-13 Stage 1 attention JEPA (patience $ABL13_ES_PATIENCE)"
+"$JOINT_PYTHON" -u diffcsp/run.py \
+  --config-dir "$SEQ_CONF_DIR" \
+  data=odac_nle150_joint \
+  model=ab13_attention_jepa \
+  "$(hydra_path_override model.neighbor_table_path "$ABL13_TABLE")" \
+  "$(hydra_path_override model.train_embeddings_path "$ABL13_EMBEDDINGS")" \
+  data.datamodule.datasets.train._target_=after_break.property_cloud.TaggedCrystDataset \
+  data.datamodule.datasets.val.0._target_=after_break.property_cloud.TaggedCrystDataset \
+  data.datamodule.datasets.test.0._target_=after_break.property_cloud.TaggedCrystDataset \
+  expname="${ABL13_TAG}-stage1_delta" \
+  "$(hydra_path_override hydra.run.dir "$RUN_DIR")" \
+  data.datamodule.batch_size.train=64 \
+  data.datamodule.batch_size.val=64 \
+  data.datamodule.batch_size.test=64 \
+  data.datamodule.num_workers.train=8 \
+  data.datamodule.num_workers.val=4 \
+  data.datamodule.num_workers.test=4 \
+  data.train_max_epochs="$ABL13_MAX_EPOCHS" \
+  data.early_stopping_patience="$ABL13_ES_PATIENCE" \
+  train.early_stopping.verbose=true \
+  train.monitor_metric=val_delta_mae \
+  train.monitor_metric_mode=min \
+  train.model_checkpoints.save_last=true \
+  train.pl_trainer.devices=1 \
+  train.pl_trainer.max_epochs="$ABL13_MAX_EPOCHS" \
+  train.pl_trainer.gradient_clip_val=1.0 \
+  train.pl_trainer.gradient_clip_algorithm=norm \
+  data.preprocess_workers=16 \
+  'logging.epoch_summary.metrics=[loss,n_loss,latent_loss,delta_mae,delta_accuracy,copy_mae]' \
+  logging.wandb.mode="$WANDB_MODE" \
+  logging.wandb.group="${ABL13_TAG}" \
+  logging.wandb.name="ab13-stage1-es${ABL13_ES_PATIENCE}"
+status=$?
+if [ $status -ne 0 ]; then
+    echo "Stage 1 exited $status — resubmit the same script to resume from last.ckpt"
+    exit $status
+fi
+
+pbs_banner "Ablation-13 Stage 1 done"
+ls -lt "$RUN_DIR" | head
+date

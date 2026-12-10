@@ -1,0 +1,5 @@
+{
+  "out": "/media/user/New/Jatin/phd/uma_aligned_pipeline/uma_aligned_pipeline/after_break/ablation_30_dual_enc_jepa/clouds/smoke_staged/combined.pt",
+  "best_exact_inv": 0.0,
+  "freeze_goal1": true
+}

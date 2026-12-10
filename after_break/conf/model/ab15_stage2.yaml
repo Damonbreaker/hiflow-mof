@@ -1,0 +1,12 @@
+# Ablation 15 Stage 2. Ablation 7's energy-conditioned composition and lattice
+# losses, with a trainable MPNN in place of the frozen UMA pool.
+defaults:
+  - ab7_stage2_energy
+  - _self_
+
+_target_: after_break.mpnn_prior.TrainableMPNNPrior
+
+encoder_kind: mace
+encoder_checkpoint: ""
+encoder_lr: 1.0e-4
+uma_task: odac

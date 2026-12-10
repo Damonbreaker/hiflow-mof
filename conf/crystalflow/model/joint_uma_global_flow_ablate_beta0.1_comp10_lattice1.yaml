@@ -1,0 +1,9 @@
+# Ablation: beta=0.1, composition weight 10, global lattice weight 1.
+# total = (0.1*KL + 1*N + 1*lattice + 10*composition) + (10*flow_coord + 1*flow_lattice)
+defaults:
+  - joint_uma_global_flow
+  - _self_
+
+beta: 0.1
+cost_lattice: 1.0
+cost_composition: 10.0

@@ -1,0 +1,35 @@
+{
+  "n_mofs": 2020,
+  "n_parents": 1443,
+  "train": {
+    "n_mofs": 1212,
+    "n_parents": 978
+  },
+  "val": {
+    "n_mofs": 404,
+    "n_parents": 352,
+    "mofs_with_parent_in_train": 149,
+    "frac_with_parent_in_train": 0.3688118811881188
+  },
+  "test": {
+    "n_mofs": 404,
+    "n_parents": 366,
+    "mofs_with_parent_in_train": 133,
+    "frac_with_parent_in_train": 0.3292079207920792
+  },
+  "family_size_hist": {
+    "1": 1083,
+    "2": 261,
+    "3": 62,
+    "4": 13,
+    "5": 10,
+    "6": 7,
+    "7": 1,
+    "8": 1,
+    "9": 2,
+    "12": 1,
+    "18": 1,
+    "22": 1
+  },
+  "parents_split_across_splits": 230
+}

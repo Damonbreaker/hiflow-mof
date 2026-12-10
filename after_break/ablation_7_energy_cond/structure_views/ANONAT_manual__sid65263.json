@@ -1,0 +1,16 @@
+{
+  "query_id": "ANONAT_manual__sid65263",
+  "kept_index": 127,
+  "selection_status": "matched",
+  "rms_A": 0.05555802072270193,
+  "before_n": 112,
+  "after_n": 112,
+  "true_n": 112,
+  "cdvae_index": 0,
+  "cdvae_n": 64,
+  "cdvae_formula": "ZnH8C16O7",
+  "true_formula": "CuH5C15NO6",
+  "before_formula": "CuH5C15NO6",
+  "png": "/home/chemical/phd/chz258281/~scratch/Jatin/Proj1/cdvae_official/uma_aligned_pipeline/after_break/ablation_7_energy_cond/structure_views/ANONAT_manual__sid65263.png",
+  "cif_dir": "/home/chemical/phd/chz258281/~scratch/Jatin/Proj1/cdvae_official/uma_aligned_pipeline/after_break/ablation_7_energy_cond/structure_views/cif/ANONAT_manual__sid65263"
+}

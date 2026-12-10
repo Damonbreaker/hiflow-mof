@@ -1,0 +1,32 @@
+{
+  "r_m12__o11_o11__bcu__denovo": {
+    "as_assembled": "../paper_artifacts/icml_baselines/shared_cache/_shared_builds/cifs/r_m12__o11_o11__bcu__denovo.cif",
+    "joint": "/media/user/New/Jatin/phd/uma_aligned_pipeline/uma_aligned_pipeline/after_break/ablation_34_crystalflow_joint/results/dryrun/un/r_m12__o11_o11__bcu__denovo__joint.cif",
+    "y": 1.2
+  },
+  "r_m15__o1_o17__nbo__denovo": {
+    "as_assembled": "../paper_artifacts/icml_baselines/shared_cache/_shared_builds/cifs/r_m15__o1_o17__nbo__denovo.cif",
+    "joint": "/media/user/New/Jatin/phd/uma_aligned_pipeline/uma_aligned_pipeline/after_break/ablation_34_crystalflow_joint/results/dryrun/un/r_m15__o1_o17__nbo__denovo__joint.cif",
+    "y": 1.2
+  },
+  "r_m15__o6_o23__cdn__denovo": {
+    "as_assembled": "../paper_artifacts/icml_baselines/shared_cache/_shared_builds/cifs/r_m15__o6_o23__cdn__denovo.cif",
+    "joint": "/media/user/New/Jatin/phd/uma_aligned_pipeline/uma_aligned_pipeline/after_break/ablation_34_crystalflow_joint/results/dryrun/un/r_m15__o6_o23__cdn__denovo__joint.cif",
+    "y": 1.2
+  },
+  "r_m18__o1_o23__pcu__denovo": {
+    "as_assembled": "../paper_artifacts/icml_baselines/shared_cache/_shared_builds/cifs/r_m18__o1_o23__pcu__denovo.cif",
+    "joint": "/media/user/New/Jatin/phd/uma_aligned_pipeline/uma_aligned_pipeline/after_break/ablation_34_crystalflow_joint/results/dryrun/un/r_m18__o1_o23__pcu__denovo__joint.cif",
+    "y": 1.2
+  },
+  "r_m1__o10_o101__fsc__denovo": {
+    "as_assembled": "../paper_artifacts/icml_baselines/shared_cache/_shared_builds/cifs/r_m1__o10_o101__fsc__denovo.cif",
+    "joint": "/media/user/New/Jatin/phd/uma_aligned_pipeline/uma_aligned_pipeline/after_break/ablation_34_crystalflow_joint/results/dryrun/un/r_m1__o10_o101__fsc__denovo__joint.cif",
+    "y": 1.2
+  },
+  "r_m1__o3_o9__pcu__denovo": {
+    "as_assembled": "../paper_artifacts/icml_baselines/shared_cache/_shared_builds/cifs/r_m1__o3_o9__pcu__denovo.cif",
+    "joint": "/media/user/New/Jatin/phd/uma_aligned_pipeline/uma_aligned_pipeline/after_break/ablation_34_crystalflow_joint/results/dryrun/un/r_m1__o3_o9__pcu__denovo__joint.cif",
+    "y": 1.2
+  }
+}

@@ -1,0 +1,62 @@
+{
+  "ckpt": "/home/chemical/phd/chz258281/~scratch/Jatin/Proj1/uma_aligned_pipeline/hydra/singlerun/ablation_32_abl_no_strain_prior/seq_phys_cfm.pt",
+  "bridge": "/home/chemical/phd/chz258281/~scratch/Jatin/Proj1/uma_aligned_pipeline/after_break/ablation_30_dual_enc_jepa/results/assemble_bridge_co2_wc_ms3all_n64",
+  "n_structures": 500,
+  "n_steps": 50,
+  "n_passes": 1,
+  "d_min": 0.85,
+  "seed": 0,
+  "time_convention": "x_t=(1-t)*x0+t*x1, Euler t:0\u21921",
+  "arms": [
+    {
+      "arm": "nominal",
+      "n_ok": 500,
+      "valid_0.6A_pct": 95.6,
+      "valid_0.85A_pct": 86.2,
+      "min_dist_p05": 0.7363448599705505,
+      "min_dist_median": 1.0736522062045042,
+      "rms_vs_nominal_median": NaN,
+      "sec_per_structure": 0.44520709800720215
+    },
+    {
+      "arm": "projection_late",
+      "n_ok": 500,
+      "valid_0.6A_pct": 100.0,
+      "valid_0.85A_pct": 86.2,
+      "min_dist_p05": 0.8042855241820397,
+      "min_dist_median": 1.0736522062045042,
+      "rms_vs_nominal_median": 1.021193673473348e-07,
+      "sec_per_structure": 0.4538998889923096
+    },
+    {
+      "arm": "hardflow_tstart_0.50",
+      "n_ok": 500,
+      "valid_0.6A_pct": 100.0,
+      "valid_0.85A_pct": 93.2,
+      "min_dist_p05": 0.8493269980210323,
+      "min_dist_median": 1.0736522062045042,
+      "rms_vs_nominal_median": 4.033507120330419e-07,
+      "sec_per_structure": 0.8863809013366699
+    },
+    {
+      "arm": "hardflow_tstart_0.70",
+      "n_ok": 500,
+      "valid_0.6A_pct": 100.0,
+      "valid_0.85A_pct": 92.80000000000001,
+      "min_dist_p05": 0.8493269980210323,
+      "min_dist_median": 1.0736522062045042,
+      "rms_vs_nominal_median": 3.5755374652846524e-07,
+      "sec_per_structure": 0.7129895267486572
+    },
+    {
+      "arm": "hardflow_tstart_0.85",
+      "n_ok": 500,
+      "valid_0.6A_pct": 100.0,
+      "valid_0.85A_pct": 92.0,
+      "min_dist_p05": 0.8493269980210323,
+      "min_dist_median": 1.0736522062045042,
+      "rms_vs_nominal_median": 2.750486548576167e-07,
+      "sec_per_structure": 0.5783011713027955
+    }
+  ]
+}

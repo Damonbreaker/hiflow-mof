@@ -1,0 +1,30 @@
+#!/bin/bash
+#PBS -N ab27_mofid_prep
+#PBS -P ai4sus.spons
+#PBS -q standard_ext
+#PBS -l walltime=08:00:00
+#PBS -l select=1:ncpus=16:mem=64gb
+#PBS -j oe
+#PBS -o after_break/ablation_27_chunk_flow/logs/mofid_prep.log
+cd "${PBS_O_WORKDIR:-$PWD}"
+source pragya/common_env.sh
+source after_break/ablation_27_chunk_flow/pragya/env.sh
+
+PY="${ABL27_PYTHON:-$JOINT_PYTHON}"
+LAB_ARGS=()
+[ -f "$ABL27_LABELS" ] && LAB_ARGS=(--labels "$ABL27_LABELS" --label-prop "$ABL27_PROP")
+
+for split in train val test; do
+    CSV="$ABL27_DATA_ROOT/${split}.csv"
+    OUT="$ABL27_ROOT/labels/mofid_${split}_${ABL27_NAME}.csv"
+    if [ ! -f "$CSV" ]; then
+        echo "skip $split: missing $CSV"
+        continue
+    fi
+    pbs_banner "Ablation-27 MOFid table $split"
+    "$PY" -u after_break/ablation_27_chunk_flow/build_mofid_table.py \
+        --csv "$CSV" --out "$OUT" --prop-col prop_y \
+        --workers "${ABL27_MOFID_WORKERS:-8}" \
+        "${LAB_ARGS[@]}"
+done
+pbs_banner "Ablation-27 MOFid prep done"

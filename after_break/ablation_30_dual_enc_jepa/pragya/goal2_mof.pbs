@@ -1,0 +1,36 @@
+#!/bin/bash
+#PBS -N ab30_g2_mof
+#PBS -P ai4sus.spons
+#PBS -q standard_ext
+#PBS -l walltime=12:00:00
+#PBS -l select=1:ncpus=8:ngpus=1:mem=80gb
+#PBS -j oe
+#PBS -o after_break/ablation_30_dual_enc_jepa/logs/goal2_mof.log
+cd "${PBS_O_WORKDIR:-$PWD}"
+source pragya/common_env.sh
+source after_break/ablation_30_dual_enc_jepa/pragya/env_staged.sh
+PY="${ABL30_PYTHON:-$JOINT_PYTHON}"
+
+G1="${ABL30_GOAL1}"
+G2="${ABL30_GOAL2}"
+if [ ! -s "$G1" ]; then
+  G1="${HYDRA_JOBS:-$PIPELINE_ROOT/hydra}/singlerun/ablation_30_${ABL30_PROP}_goal1_ijepa/goal1.pt"
+fi
+if [ ! -s "$G2" ]; then
+  G2="${HYDRA_JOBS:-$PIPELINE_ROOT/hydra}/singlerun/ablation_30_${ABL30_PROP}_goal2_ar/goal2.pt"
+fi
+OUT="${ABL30_GOAL2_MOF:-$ABL30_CKPT_DIR/goal2_mof.pt}"
+test -s "$G1" || { echo "missing goal1: $G1"; exit 1; }
+test -s "$G2" || { echo "missing goal2 AR: $G2"; exit 1; }
+
+pbs_banner "Ab30 Goal2 MOF-cond (LN(Moformer) → AR decode)"
+"$PY" -u after_break/ablation_30_dual_enc_jepa/train_goal2_mof.py \
+  --goal1 "$G1" --goal2 "$G2" \
+  --pairs "$ABL30_PAIRS" --val-pairs "$ABL30_PAIRS_VAL" \
+  --out "$OUT" \
+  --epochs "${ABL30_G2_MOF_EPOCHS:-20}" --batch-size "${ABL30_G2_BATCH:-128}" \
+  --lr "${ABL30_G2_MOF_LR:-3e-4}" --patience "${ABL30_G2_PATIENCE:-5}" \
+  --num-workers "$ABL30_NUM_WORKERS" --amp --device cuda
+cp -f "$OUT" "$ABL30_ROOT/clouds/goal2_mof_${ABL30_PROP}.pt"
+cp -f "${OUT%.pt}.json" "$ABL30_ROOT/clouds/goal2_mof_${ABL30_PROP}.json" 2>/dev/null || true
+pbs_banner "Goal2-MOF done → $OUT"

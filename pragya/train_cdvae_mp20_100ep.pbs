@@ -1,0 +1,38 @@
+#!/bin/bash
+#PBS -N cdvae_mp20_100
+#PBS -P ai4sus.spons
+#PBS -q standard
+#PBS -l walltime=48:00:00
+#PBS -l select=1:ncpus=24:ngpus=1
+#PBS -j oe
+#PBS -o pragya/logs/cdvae_mp20_100ep.log
+
+cd "${PBS_O_WORKDIR:-$PWD}"
+source pragya/common_env.sh
+
+CDVAE_ROOT="$PIPELINE_ROOT/baselines/cdvae"
+if [ ! -x "$CDVAE_PYTHON" ]; then
+    echo "CDVAE_PYTHON is not executable: $CDVAE_PYTHON"
+    echo "Run: bash pragya/verify_baseline_envs.sh"
+    exit 1
+fi
+if [ "$CDVAE_PYTHON" = "$JOINT_PYTHON" ]; then
+    echo "NOTE: CDVAE baseline shares JOINT_PYTHON (no miniconda_cdvae on this host)."
+fi
+
+cd "$CDVAE_ROOT"
+write_baseline_env "$CDVAE_ROOT"
+export PROJECT_ROOT="$CDVAE_ROOT"
+export PYTHONPATH="$CDVAE_ROOT"
+
+pbs_banner "CDVAE MP-20 training"
+"$CDVAE_PYTHON" -u cdvae/run.py \
+  data=mp_20 \
+  "$(hydra_path_override data.root_path "$PIPELINE_ROOT/data/mp_20")" \
+  data.preprocess_workers=24 \
+  expname=cdvae-mp20-100ep \
+  train.pl_trainer.max_epochs=100 \
+  logging.val_check_interval=1 \
+  logging.wandb.mode="$WANDB_MODE" \
+  logging.wandb.group=comparison-mp20 \
+  logging.wandb.name=cdvae-mp20-100ep

@@ -1,0 +1,45 @@
+#!/bin/bash
+#PBS -N ab34_joint
+#PBS -P ai4sus.spons
+#PBS -q standard_ext
+#PBS -l walltime=24:00:00
+#PBS -l select=1:ncpus=16:ngpus=1:mem=96gb
+#PBS -j oe
+#PBS -m n
+#PBS -o after_break/ablation_34_crystalflow_joint/logs/ab34_train.log
+# *** DRAFT - DO NOT QSUB until Step 3 dry-run is reviewed (README "Go / no-go protocol"). ***
+# Ablation 34: CrystalFlow-style joint (A,X) refiner. Sandbox: writes only to ablation_34_crystalflow_joint/ and
+# hydra/singlerun/ablation_34_<tag>/ ; reads (never writes) the ARC zip, Ab32 caches/ckpts, bridges.
+#   AB34_MODE={valence_masked,unconstrained}  AB34_LATTICE={0,1}  AB34_INIT_SHCF=<seq_phys_cfm.pt>(optional, read-only)
+cd "${PBS_O_WORKDIR:-$PWD}"
+MODE="${AB34_MODE:?AB34_MODE unset (valence_masked|unconstrained)}"
+LAT="${AB34_LATTICE:-0}"
+DEV="${AB34_DEVICE:-cuda}"
+source pragya/common_env.sh
+A34=after_break/ablation_34_crystalflow_joint
+PY=""
+for cand in "${AB34_PYTHON:-}" "${AB32_PYTHON:-}" "${JOINT_PYTHON:-}" "$HOME/~scratch/Jatin/Proj1/cdvae_reproduction/miniconda_cdvae_uma/bin/python"; do
+  [ -n "$cand" ] && [ -x "$cand" ] || continue
+  if "$cand" -c "import torch, ase, pandas" 2>/dev/null; then PY="$cand"; break; fi
+done
+[ -n "$PY" ] || { echo "FATAL: no python"; exit 1; }
+export PYTHONPATH="${PIPELINE_ROOT:-$PWD}${PYTHONPATH:+:$PYTHONPATH}" MKL_THREADING_LAYER=GNU
+export OMP_NUM_THREADS="${NCPUS:-8}"
+TAG="ablation_34_${MODE}$([ "$LAT" = 1 ] && echo _lattice)"
+CKPT="${HYDRA_JOBS:-$PWD/hydra}/singlerun/${TAG}/joint_cfm.pt"
+mkdir -p "$(dirname "$CKPT")" "$A34/logs" "$A34/clouds"
+
+TR="${AB34_TRAIN_CACHE:-$A34/clouds/joint_train.pt}"; VA="${AB34_VAL_CACHE:-$A34/clouds/joint_val.pt}"
+if [ ! -s "$TR" ]; then
+  pbs_banner "build joint caches (ARC zip + Ab29 labels)"
+  "$PY" "$A34/joint_data.py" build --split train --max-chunks-per-cell 8 --max-metal-chunks-per-cell 4 --arc-zip "${ARC_ZIP:?ARC_ZIP unset}" --out "$TR" || exit $?
+  "$PY" "$A34/joint_data.py" build --split val --limit 2000 --max-chunks-per-cell 8 --arc-zip "$ARC_ZIP" --out "$VA" || exit $?
+fi
+ARGS=(--train "$TR" --atom-type-mode "$MODE" --out "$CKPT" --device "$DEV" --epochs "${AB34_EPOCHS:-150}" --patience "${AB34_PATIENCE:-12}"
+      --batch-size "${AB34_BATCH:-128}" --ema-decay 0.999 --warmup-epochs 3 --num-workers 2)
+[ -s "$VA" ] && ARGS+=(--val "$VA")
+[ "$LAT" = 1 ] && ARGS+=(--flow-lattice)
+[ -n "${AB34_INIT_SHCF:-}" ] && ARGS+=(--init-from-shcf "$AB34_INIT_SHCF")
+[ -n "${AB34_MINUTES:-}" ] && ARGS+=(--max-minutes "$AB34_MINUTES")
+pbs_banner "Ab34 train $TAG -> $CKPT"
+"$PY" -u "$A34/train_joint.py" "${ARGS[@]}"

@@ -1,0 +1,35 @@
+#!/bin/bash
+#PBS -N ab19d_gi
+#PBS -P ai4sus.spons
+#PBS -q standard
+#PBS -l walltime=02:00:00
+#PBS -l select=1:ncpus=8:mem=64gb
+#PBS -j oe
+#PBS -o after_break/ablation_19d_atomflow/logs/graph_index.log
+#
+# Standalone CPU job: build MPNN Crystal-Graph Index + saturation/spread diagnostics.
+
+cd "${PBS_O_WORKDIR:-$PWD}"
+nvidia-smi() { command nvidia-smi "$@" || true; }
+source pragya/common_env.sh
+unset -f nvidia-smi
+source after_break/ablation_7_energy_cond/pragya/env.sh
+source after_break/ablation_19d_atomflow/pragya/env.sh
+
+PY="${JOINT_PYTHON:-python}"
+pbs_banner "Ablation-19 Crystal-Graph Index + Diagnostics"
+"$PY" -u after_break/scripts/build_crystal_graph_index.py \
+    --cloud "$ABL19D_CLOUD" \
+    --uma-train "${JOINT_UMA_EMBED_TRAIN:-}" \
+    --uma-val "${JOINT_UMA_EMBED_VAL:-}" \
+    --uma-test "${JOINT_UMA_EMBED_TEST:-}" \
+    --val-pt "$ODAC_DATA_ROOT/val.pt" \
+    --val-csv "$ABL19D_VAL_CSV" \
+    --test-pt "$ODAC_DATA_ROOT/test.pt" \
+    --test-csv "$ABL19D_QUERY_CSV" \
+    --old-bb-index "$ABL19D_RESULTS/bb_energy_index.pt" \
+    --out-dir "$ABL19D_RESULTS" \
+    --diag-queries "${ABL19D_MAX_QUERIES:-200}" \
+    --pool "${ABL19D_GRAPH_POOL:-48}" \
+    --k "${ABL19D_K:-5}"
+pbs_banner "Crystal-Graph Index OK"

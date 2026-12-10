@@ -1,0 +1,59 @@
+#!/bin/bash
+#PBS -N ab32_full_br
+#PBS -P ai4sus.spons
+#PBS -q standard_ext
+#PBS -l walltime=48:00:00
+#PBS -l select=1:ncpus=8:mem=96gb
+#PBS -j oe
+#PBS -m n
+#PBS -o after_break/ablation_32_seq_phys_chunk_cfm/logs/ab32_full_br.log
+# CPU only. Full-bridge Ab32 refine (all de novo PORMake CIFs) + valid-CIF / OOF-surrogate summary.
+# Does NOT retrain or modify Ab30/Ab31/Ab32 checkpoints. No clash relief.
+# Launcher: pragya/eval_ab32_full_bridge.sh
+cd "${PBS_O_WORKDIR:-$PWD}"
+case "$(hostname -s)" in login*) echo "FATAL: do not run this on a login node"; exit 2;; esac
+source pragya/common_env.sh
+source after_break/ablation_30_dual_enc_jepa/pragya/env_staged.sh
+A32=after_break/ablation_32_seq_phys_chunk_cfm
+A30=after_break/ablation_30_dual_enc_jepa
+export PYTHONPATH="$PWD/$A30${PYTHONPATH:+:$PYTHONPATH}"
+PY="${AB32_PYTHON:-${ABL30_PYTHON:-$JOINT_PYTHON}}"
+BRIDGE="${AB32_BRIDGE:?AB32_BRIDGE unset}"
+CKPT="${AB32_CKPT:?AB32_CKPT unset}"
+SUR="${AB32_EVAL_PROP:-${ABL30_EVAL_PROP:-${ABL30_SURROGATE:-$ABL30_CKPT_DIR/arc_co2_wc_surrogate.joblib}}}"
+WORKERS="${AB32_WORKERS:-${NCPUS:-8}}"
+PASSES="${AB32_PASSES:-1}"
+STEPS="${AB32_STEPS:-50}"
+
+test -x "$PY" || { echo "FATAL: python not executable: $PY"; exit 1; }
+test -s "$BRIDGE/assembly_log.csv" -a -s "$BRIDGE/ab31_refine/results.json" \
+  || { echo "FATAL: unfinished bridge $BRIDGE"; exit 1; }
+test -s "$CKPT" || { echo "FATAL: missing Ab32 ckpt $CKPT"; exit 1; }
+case "$CKPT" in *chunk_cfm.pt*|*/ablation_31/*) echo "FATAL: refusing Ab31 ckpt $CKPT"; exit 1;; esac
+test -s "$SUR" || { echo "FATAL: missing surrogate $SUR"; exit 1; }
+"$PY" -c "import torch, ase, pandas, joblib,sys; b=joblib.load(sys.argv[1]); assert b.get('kind')=='rdf_mlp_oof_ensemble'" "$SUR" \
+  || { echo "FATAL: need torch/ase/pandas + OOF surrogate at $SUR"; exit 1; }
+
+mkdir -p "$A32/logs"
+export OMP_NUM_THREADS=1 MKL_NUM_THREADS=1
+pbs_banner "Ab32 full-bridge refine+eval bridge=$BRIDGE workers=$WORKERS passes=$PASSES steps=$STEPS noise=0"
+"$PY" -u "$A32/eval_ab32_full_bridge.py" \
+  --bridge-dir "$BRIDGE" \
+  --ckpt "$CKPT" \
+  --eval-prop "$SUR" \
+  --stage all \
+  --workers "$WORKERS" \
+  --n-steps "$STEPS" \
+  --n-passes "$PASSES" \
+  --noise-scale 0.0 \
+  --device cpu \
+  --eval-models "${AB32_EVAL_MODELS:-3,4}" \
+  --expect-n "${AB32_EXPECT_N:-4331}" \
+  --expect-strict "${AB32_EXPECT_STRICT:-1682}" \
+  --python "$PY" \
+  --resume || exit $?
+
+test -s "$BRIDGE/ab32_refine/results.json" || { echo "FATAL: missing ab32_refine/results.json"; exit 1; }
+test -s "$BRIDGE/ab32_full_bridge_summary.md" || { echo "FATAL: missing ab32_full_bridge_summary.md"; exit 1; }
+pbs_banner "done -> $BRIDGE/ab32_full_bridge_summary.md"
+ls -lh "$BRIDGE/ab32_refine/results.json" "$BRIDGE/ab32_full_bridge_summary.md" "$BRIDGE/ab32_full_bridge_summary.json"

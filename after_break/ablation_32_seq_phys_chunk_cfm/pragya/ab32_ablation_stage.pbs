@@ -1,0 +1,67 @@
+#!/bin/bash
+#PBS -N ab32_abl
+#PBS -P ai4sus.spons
+#PBS -q standard_ext
+#PBS -l walltime=24:00:00
+#PBS -l select=1:ncpus=16:mem=96gb
+#PBS -j oe
+#PBS -m n
+#PBS -o after_break/ablation_32_seq_phys_chunk_cfm/logs/ab32_abl.log
+# One ablation via AB32_ABL={no_halo,parallel_stages,no_physics,no_strain_prior}
+# Trains until val convergence into its own tag dir; never touches base/v2/Ab31 ckpts.
+cd "${PBS_O_WORKDIR:-$PWD}"
+ABL="${AB32_ABL:?AB32_ABL unset}"
+DEV="${AB32_DEVICE:-cpu}"
+source pragya/common_env.sh
+A32=after_break/ablation_32_seq_phys_chunk_cfm
+NEED="import torch, ase, pandas"
+[ "${AB32_DRY_UMA:-0}" != "1" ] && NEED="import torch, ase, pandas, fairchem"
+PY=""
+for cand in "${AB32_PYTHON:-}" "${JOINT_PYTHON:-}" "$HOME/~scratch/Jatin/Proj1/cdvae_reproduction/miniconda_cdvae_uma/bin/python"; do
+  [ -n "$cand" ] && [ -x "$cand" ] || continue
+  if "$cand" -c "$NEED" 2>/dev/null; then PY="$cand"; break; fi
+done
+[ -n "$PY" ] || { echo "FATAL: no python"; exit 1; }
+export PYTHONPATH="${PIPELINE_ROOT:-$PWD}${PYTHONPATH:+:$PYTHONPATH}"
+export OMP_NUM_THREADS="${NCPUS:-8}"
+BR="${AB32_BRIDGE:?}"
+CACHE="${AB32_TRAIN_CACHE:?}"
+VAL="${AB32_VAL_CACHE:-}"
+TAG="ablation_32_abl_${ABL}"
+CKPT="${HYDRA_JOBS:-$PWD/hydra}/singlerun/${TAG}/seq_phys_cfm.pt"
+case "$CKPT" in *ablation_32_co2_wc_seq_phys/seq_phys_cfm.pt*|*ablation_31*) echo "FATAL: bad ckpt path"; exit 1;; esac
+mkdir -p "$(dirname "$CKPT")" "$A32/logs"
+
+COMMON=(--train "$CACHE" --out "$CKPT"
+        --epochs "${AB32_EPOCHS:-150}" --patience "${AB32_PATIENCE:-12}" --min-delta "${AB32_MIN_DELTA:-1e-5}"
+        --batch-size "${AB32_BATCH:-128}" --device "$DEV" --num-workers 2 --prop co2_wc_mean
+        --hidden 128 --layers 4
+        --ema-decay "${AB32_EMA:-0.999}" --lr-schedule cosine --warmup-epochs "${AB32_WARMUP:-3}" --min-lr "${AB32_MIN_LR:-1e-6}"
+        --shift-sigma 0.15 --halo-noise 0.04 --sigma-local-max 0.08 --p-clean-internal 0.25)
+[ -s "$VAL" ] && COMMON+=(--val "$VAL")
+[ -n "${AB32_MINUTES:-}" ] && [ "${AB32_MINUTES}" != "0" ] && COMMON+=(--max-minutes "${AB32_MINUTES}")
+
+EXTRA=()
+PAR_INFER=()
+case "$ABL" in
+  no_halo) EXTRA=(--r-halo 0 --halo-noise 0) ;;
+  parallel_stages) EXTRA=(); PAR_INFER=(--parallel-stages) ;;
+  no_physics) EXTRA=(--w-bond 0 --w-rep 0) ;;
+  no_strain_prior) EXTRA=(--shift-sigma 0 --max-rot-deg 0 --p-clean-internal 0 --sigma-local-max 0.12 --center-cfm) ;;
+  *) echo "unknown AB32_ABL=$ABL"; exit 2 ;;
+esac
+
+pbs_banner "Ab32 ablation train $ABL -> $CKPT"
+"$PY" -u "$A32/train_seq_phys_cfm.py" "${COMMON[@]}" "${EXTRA[@]}" || exit $?
+
+OUT_REF="$BR/ab32_abl_${ABL}"
+pbs_banner "refine $ABL"
+"$PY" -u "$A32/refine_sequential.py" --ckpt "$CKPT" --bridge-dir "$BR" --n-structures "${AB32_N:-20}" \
+  --out "$OUT_REF" --n-passes 1 --noise-scale 0 --device cpu "${PAR_INFER[@]}" || exit $?
+
+UEXTRA=(); [ "${AB32_DRY_UMA:-0}" = "1" ] && UEXTRA+=(--dummy-lj-calc)
+pbs_banner "UMA $ABL"
+"$PY" -u "$A32/uma_compare_stages.py" --bridge-dir "$BR" --ab32-dir "$OUT_REF" \
+  --out-dir "$BR/uma_relax_ab32_abl_${ABL}" --n-structures "${AB32_N:-20}" \
+  --stages "pre,ab32" --checkpoint "${UMA_CKPT:-${UMA_CHECKPOINT:-}}" --device "$DEV" ${UEXTRA[@]+"${UEXTRA[@]}"} || exit $?
+echo "ablation $ABL done"

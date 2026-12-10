@@ -1,0 +1,35 @@
+#!/bin/bash
+#PBS -N ab9_prepare
+#PBS -P ai4sus.spons
+#PBS -q standard_ext
+#PBS -l walltime=06:00:00
+#PBS -l select=1:ncpus=8:ngpus=1
+#PBS -j oe
+#PBS -o after_break/ablation_9_jepa_delta/logs/prepare.log
+#
+# Mean-pool the training UMA cache and pair every crystal with its
+# nearest training neighbor by total energy. Does not write ablation 6–8 dirs.
+
+cd "${PBS_O_WORKDIR:-$PWD}"
+source pragya/common_env.sh
+source after_break/ablation_9_jepa_delta/pragya/env.sh
+
+test -f "$ODAC_DATA_ROOT/train.pt" || { echo "Missing $ODAC_DATA_ROOT/train.pt"; exit 1; }
+test -f "$JOINT_UMA_EMBED_TRAIN" || { echo "Missing $JOINT_UMA_EMBED_TRAIN"; exit 1; }
+
+if [ -f "$ABL9_TABLE" ]; then
+    echo "Neighbor table already exists: $ABL9_TABLE"
+    echo "Delete it before resubmitting prepare if you want a rebuild."
+    pbs_banner "Ablation-9 prepare done"
+    exit 0
+fi
+
+pbs_banner "Ablation-9 neighbor table"
+"$JOINT_PYTHON" -u after_break/scripts/build_jepa_neighbor_table.py \
+    --data-root "$ODAC_DATA_ROOT" \
+    --train-embeddings "$JOINT_UMA_EMBED_TRAIN" \
+    --output "$ABL9_TABLE"
+
+pbs_banner "Ablation-9 prepare done"
+ls -lh "$ABL9_TABLE"
+date

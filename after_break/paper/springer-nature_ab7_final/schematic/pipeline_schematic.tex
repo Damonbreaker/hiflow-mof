@@ -1,0 +1,186 @@
+% Energy-conditioned, neighbour-anchored flow-matching generation of crystal structures.
+% Standalone TikZ figure. Icons: Phosphor Icons (MIT), duotone weight, vector PDF (see icons/).
+% Build:  tectonic pipeline_schematic.tex     (or: pdflatex pipeline_schematic.tex)
+\ifdefined\pdfminorversion\pdfminorversion=7 \fi  % icons are PDF 1.7 (pdfTeX only)
+\documentclass[border=3pt]{standalone}
+\usepackage[T1]{fontenc}
+\usepackage[scaled=0.95]{helvet}
+\renewcommand{\familydefault}{\sfdefault}
+\usepackage{sansmath}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,calc,shadings,positioning}
+
+% ---------------------------------------------------------------- palette
+\definecolor{navy}{HTML}{1F3B63}
+\definecolor{teal}{HTML}{137A7F}
+\definecolor{amber}{HTML}{C9731C}
+\definecolor{plum}{HTML}{7B3F8C}
+\definecolor{grn}{HTML}{3C8D40}
+\definecolor{slate}{HTML}{4A5568}
+\definecolor{cM}{HTML}{3F6FB5}   % metal site
+\definecolor{cO}{HTML}{D1495B}   % oxygen
+\definecolor{cC}{HTML}{6B7280}   % carbon
+\definecolor{cN}{HTML}{4C9F70}   % nitrogen
+
+% ---------------------------------------------------------------- terminology (edit here only)
+\newcommand{\MLIP}{equivariant MLIP}
+
+% ---------------------------------------------------------------- helpers
+\newcommand{\ico}[2][0.46cm]{\includegraphics[height=#1]{icons/pdf/#2.pdf}}
+\newcommand{\iconrow}[3][0.46cm]{%
+  \begin{tabular}{@{}c@{\hspace{4pt}}l@{}}\ico[#1]{#2}&\begin{tabular}{@{}l@{}}#3\end{tabular}\end{tabular}}
+\newcommand{\fs}{\fontsize{6.3}{7.5}\selectfont\sansmath}
+
+\tikzset{
+  >={Stealth[length=3.4pt,width=2.8pt]},
+  every node/.append style={font=\fs},
+  sbx/.style={rounded corners=2pt, draw=#1, line width=0.55pt, fill=white,
+              align=center, inner sep=2.5pt},
+  ev/.style={dashed},
+  arr/.style={->, line width=0.65pt, draw=slate},
+  mk/.style={circle, fill=#1, text=white, inner sep=0pt, minimum size=0.36cm,
+             draw=white, line width=0.6pt, font=\bfseries\fontsize{6.6}{6.6}\selectfont},
+  atom/.style={circle, inner sep=0pt, minimum size=0.17cm, ball color=#1},
+  edge/.style={line width=0.5pt, draw=slate!85},
+  hid/.style={line width=0.4pt, draw=slate!55, dash pattern=on 1.2pt off 1.2pt},
+}
+
+% box with explicit corners: [style], name, colour, x1, y1, x2, y2, content
+\newcommand{\stbox}[8][]{%
+  \pgfmathsetmacro{\bw}{#6-#4}\pgfmathsetmacro{\bh}{#7-#5}%
+  \node[sbx=#3, #1, minimum width=\bw cm, minimum height=\bh cm,
+        text width=\dimexpr\bw cm-6pt\relax] (#2) at ({(#4+#6)/2},{(#5+#7)/2}) {#8};}
+
+% panel frame: colour, x1, x2, letter, title
+\newcommand{\panel}[5]{%
+  \fill[#1!7, rounded corners=3pt] (#2,0) rectangle (#3,9.9);
+  \begin{scope}\clip[rounded corners=3pt] (#2,0) rectangle (#3,9.9);
+    \fill[#1] (#2,9.28) rectangle (#3,9.9);\end{scope}
+  \draw[#1, rounded corners=3pt, line width=0.7pt] (#2,0) rectangle (#3,9.9);
+  \node[anchor=west, text=white, font=\fontsize{7.0}{8}\selectfont\bfseries]
+    at (#2+0.12,9.59) {#4\hspace{4pt}#5};}
+
+% footer note inside a panel: x-centre, width, text
+\newcommand{\footer}[3]{\node[text width=#2 cm, align=center, text=slate,
+  font=\fontsize{5.8}{6.8}\selectfont\slshape\sansmath] at (#1,0.42) {#3};}
+
+% unit-cell drawing: origin, x-length, z-length, opacity, atom list macro, edge style
+\newcommand{\crystalcell}[6]{%
+  \begin{scope}[shift={(#1)}, x={(#2 cm,0cm)}, y={(0.42cm,0.30cm)}, z={(0cm,#3 cm)}]
+    \draw[hid] (0,1,0)--(1,1,0) (0,1,0)--(0,1,1) (0,1,0)--(0,0,0);
+    \draw[edge,#6] (0,0,0)--(1,0,0)--(1,0,1)--(0,0,1)--cycle;
+    \draw[edge,#6] (1,0,0)--(1,1,0)--(1,1,1)--(1,0,1);
+    \draw[edge,#6] (0,0,1)--(0,1,1)--(1,1,1);
+    \foreach \ax/\ay/\az/\ac in #5 {\node[atom=\ac, opacity=#4] at (\ax,\ay,\az) {};}
+  \end{scope}}
+
+% atom lists  x/y/z/colour, far to near
+\def\atomsNbr{.78/.82/.28/cM,.30/.76/.70/cO,.55/.62/.55/cC,.20/.52/.25/cO,.82/.46/.76/cO,.46/.30/.40/cM,.70/.20/.20/cC,.25/.14/.66/cO}
+\def\atomsSrc{.78/.82/.28/cM!65!cO,.30/.76/.70/cO!75!cC,.55/.62/.55/cC,.20/.52/.25/cO!80!cC,.82/.46/.76/cO,.46/.30/.40/cM!65!cN,.70/.20/.20/cC!70!cN,.25/.14/.66/cO}
+\def\atomsGen{.74/.80/.33/cM,.33/.72/.66/cO,.52/.58/.52/cN,.23/.53/.29/cO,.78/.49/.72/cO,.48/.33/.44/cM,.67/.23/.23/cC,.28/.18/.62/cO}
+
+\begin{document}
+\begin{tikzpicture}[x=1cm,y=1cm]
+
+% =============================================================== panels
+\panel{navy}{0.0}{3.1}{a}{Query \& retrieval}
+\panel{teal}{3.5}{7.7}{b}{Latent structural prior}
+\panel{amber}{8.1}{11.3}{c}{Source construction}
+\panel{plum}{11.7}{15.3}{d}{Conditional flow matching}
+\panel{grn}{15.7}{18.7}{e}{Output \& evaluation}
+
+% =============================================================== (a) query & retrieval  (top -> bottom)
+\stbox{A2}{navy}{0.1}{7.35}{1.5}{9.1}{\ico[0.52cm]{database}\\[2pt]\textbf{Training set}\\[1pt]$\{(M_j,E_j)\}$\\$E_j=\epsilon_j N_j$}
+\stbox{A1}{navy}{1.6}{7.35}{3.0}{9.1}{\ico[0.52cm]{lightning}\\[2pt]\textbf{Target property}\\[1pt]total energy\\$e^\star$ (eV)}
+\stbox{A3}{navy}{0.1}{4.75}{3.0}{6.55}{\iconrow[0.52cm]{magnifying-glass}{\textbf{Energy-nearest}\\\textbf{retrieval}\\[1pt]$k{=}5$ nearest by\\$|E_j-e^\star|$}}
+\stbox{Nb}{navy}{0.1}{1.0}{3.0}{4.15}{\textbf{Retrieved crystal}\\[1pt]$M_j=(N_j,A_j,F_j,L_j)$\\[16pt]\phantom{x}\\[24pt]\phantom{x}}
+\crystalcell{0.85,1.35}{1.0}{0.82}{1}{\atomsNbr}{}
+\draw[arr] (0.8,7.35) -- (0.8,6.55);
+\draw[arr] (2.3,7.35) -- (2.3,6.55);
+\draw[arr] (1.55,4.75) -- (1.55,4.15);
+\node[mk=amber] (MkA) at (3.0,1.35) {M};
+\footer{1.55}{2.8}{non-parametric index lookup}
+
+% energy query -> basis expansion (elbow through the gap)
+\draw[arr] (3.0,8.225) -- (3.3,8.225) -- (3.3,6.1) -- (3.65,6.1);
+
+% =============================================================== (b) latent structural prior  (bottom -> top)
+\stbox{B1}{teal}{3.65}{1.0}{7.55}{2.95}{\iconrow[0.52cm]{share-network}{\textbf{Pretrained \MLIP}~\ico[0.26cm]{snowflake}\\
+ per-atom features $h_i\in\mathbb R^{384}$\\ ($\ell=0,1,2$ invariants)}}
+\stbox{B2}{teal}{3.65}{3.35}{7.55}{4.95}{\iconrow[0.46cm]{sliders-horizontal}{\textbf{Mean pooling $+$ VAE head}\\
+ $(\mu,\log\sigma^2)\in\mathbb R^{384}$\\ $z\sim\mathcal N(\mu,\sigma^2)$; inference: $z=\mu$}}
+\stbox{Ph}{teal}{3.65}{5.4}{5.35}{6.8}{\ico[0.4cm]{waveform}\\[1pt]\textbf{Gaussian basis}\\$\phi(\tilde e^\star)\in\mathbb R^{50}$}
+\stbox{Cc}{teal}{5.85}{5.4}{7.55}{6.8}{\textbf{Condition}\\[1pt]$c=[\,z\,\|\,\phi\,]$\\$\in\mathbb R^{434}$}
+
+% heads container
+\draw[teal, line width=0.55pt, rounded corners=2pt, fill=white] (3.65,7.35) rectangle (7.55,9.1);
+\node[anchor=north west, inner sep=0] at (3.72,9.06) {\iconrow[0.34cm]{tree-structure}{\textbf{Decoder heads} (MLP)}};
+\stbox{Hc}{teal}{3.72}{7.45}{5.58}{8.5}{\iconrow[0.28cm]{flask}{\textbf{composition}}\\[1pt]$\hat A$ (element per site)}
+\stbox{Hl}{teal}{5.62}{7.45}{7.48}{8.5}{\iconrow[0.28cm]{cube}{\textbf{lattice}}\\[1pt]$\hat L=(a,b,c,\alpha,\beta,\gamma)$}
+
+\draw[arr] (3.0,2.0) -- (3.65,2.0);                      % retrieved crystal -> encoder
+\draw[arr] (5.6,2.95) -- (5.6,3.35);
+\draw[arr] (6.7,4.95) -- (6.7,5.4) node[midway,right,inner sep=1.5pt]{$z$};
+\draw[arr] (5.35,6.1) -- (5.85,6.1);
+\draw[arr] (6.7,6.8) -- (6.7,7.35);
+\node[mk=plum] at (7.55,6.1) {c};
+\footer{5.6}{3.9}{trained with $\mathcal L_{\mathrm{CE}}+\lambda\,\mathcal L_{\mathrm{lattice}}+\beta\,\mathcal L_{\mathrm{KL}}$}
+
+% =============================================================== (c) source construction  (top -> bottom)
+\stbox{C1}{amber}{8.2}{6.7}{11.2}{9.1}{\iconrow[0.46cm]{arrows-merge}{\textbf{Blend with prediction}\\ ($w=0.6$)}\\[3pt]
+ $a_0=w\,a_j+(1-w)\,\hat a$\\ $\ell_0=w\,\ell_j+(1-w)\,\hat\ell$\\[1pt]
+ {\slshape\fontsize{5.6}{6.4}\selectfont $a$: type features,\; $\ell$: lattice (polar)}}
+\stbox{C2}{amber}{8.2}{4.85}{11.2}{6.3}{\iconrow[0.46cm]{lock-simple}{\textbf{Keep from neighbour}\\ $N_j$ atoms,\; $F_0=F_j$}}
+\stbox{C3}{amber}{8.2}{1.0}{11.2}{4.4}{\textbf{Source state}\\[1pt]$x_0=(a_0,F_0,\ell_0)$\\[22pt]\phantom{x}\\[22pt]\phantom{x}}
+\crystalcell{9.0,1.45}{1.0}{0.80}{0.85}{\atomsSrc}{dashed}
+\draw[arr] (9.7,6.7) -- (9.7,6.3);
+\draw[arr] (9.7,4.85) -- (9.7,4.4);
+\node[mk=amber] at (11.2,6.5) {M};
+\draw[arr] (7.55,8.225) -- (8.2,8.225);                           % heads -> blend
+\footer{9.7}{3.0}{parameter-free; no noise prior}
+
+% =============================================================== (d) conditional flow matching  (bottom -> top)
+\stbox{D1}{plum}{11.8}{1.0}{15.2}{3.7}{\iconrow[0.46cm]{repeat}{\textbf{ODE sampling}\\ $t:0\!\to\!1$, 100 Euler steps}\\[3pt]
+ $\dfrac{\mathrm d x_t}{\mathrm d t}=v_\theta(x_t,t,c)$\\[2pt]
+ {\slshape\fontsize{5.6}{6.4}\selectfont $x_t=(a_t,F_t,\ell_t)$; $F_t$ on the torus $\mathbb T^3$}}
+\stbox{D2}{plum}{11.8}{4.5}{15.2}{7.05}{\iconrow[0.46cm]{cpu}{\textbf{Velocity network} $v_\theta$}\\[2pt]
+ \ico[0.3cm]{share-network}~\MLIP, last two\\ blocks fine-tuned~\ico[0.3cm]{fire}\\[1pt]
+ $+$ fusion MLP over $[\,\text{features},t,c\,]$\\[1pt]
+ outputs $\dot a,\ \dot F$ ($\ell{=}1$ vectors), $\dot\ell$}
+\stbox{D3}{plum}{11.8}{7.55}{15.2}{9.1}{\iconrow[0.4cm]{path}{\textbf{Training path}}\\[2pt]
+ $x_t=(1-t)\,x_0+t\,x_1$,\; $u_t=x_1-x_0$\\ $F_t$: shortest step $\delta F=\mathrm{wrap}(F_1-F_0)$}
+\draw[arr] (11.2,2.7) -- (11.8,2.7);                       % source -> sampler
+\draw[arr] (12.35,3.7) -- node[left,inner sep=1.5pt]{$x_t$} (12.35,4.5);
+\draw[arr] (14.55,4.5) -- node[right,inner sep=1.5pt]{$v_\theta$} (14.55,3.7);
+\draw[arr, dashed] (13.45,7.55) -- node[right,inner sep=1.5pt]{regress $u_t$} (13.45,7.05);
+\node[mk=plum] at (11.8,5.8) {c};
+\footer{13.45}{3.4}{trained with $\mathcal L_{\mathrm{CFM}}+\lambda\,\mathcal L_{\mathrm{REPA}}$}
+
+% =============================================================== (e) output & evaluation  (bottom -> top)
+\stbox{E1}{grn}{15.8}{1.0}{18.6}{4.1}{\textbf{Generated crystal}\\[1pt]$\hat M=(N_j,\hat A,\hat F,\hat L)$\\[22pt]\phantom{x}\\[22pt]\phantom{x}}
+\crystalcell{16.5,1.45}{1.1}{0.76}{1}{\atomsGen}{}
+\stbox[ev]{E2}{grn}{15.8}{4.45}{18.6}{6.25}{\iconrow[0.46cm]{arrows-clockwise}{\textbf{Relaxation} (optional)\\ MLIP forces \& stress\\ FIRE, cell free\\ $f_{\max}{\le}0.1$ eV/\AA}}
+\stbox[ev]{E3}{grn}{15.8}{6.55}{18.6}{9.1}{\iconrow[0.34cm]{target}{\textbf{Property fidelity}\\ $|E_{\mathrm{MLIP}}(\hat M)-e^\star|$}\\[3pt]
+ \iconrow[0.34cm]{seal-check}{\textbf{Validity}\\ charge, distances}\\[3pt]
+ \iconrow[0.34cm]{chart-line}{\textbf{Distribution}\\ density $W_1$, coverage}}
+\draw[arr] (15.2,2.55) -- (15.8,2.55) node[midway,above,inner sep=1pt]{$x_1$};
+\draw[arr] (17.2,4.1) -- (17.2,4.45);
+\draw[arr] (17.2,6.25) -- (17.2,6.55);
+\footer{17.2}{2.8}{evaluation only; no gradient}
+
+% =============================================================== legend
+\begin{scope}[shift={(0,-0.62)}]
+  \node[anchor=west] at (0.0,0) {\raisebox{-0.09cm}{\ico[0.34cm]{snowflake}}~frozen, pretrained};
+  \node[anchor=west] at (3.2,0) {\raisebox{-0.09cm}{\ico[0.34cm]{fire}}~fine-tuned};
+  \node[mk=amber, anchor=west] at (5.4,0) {M};
+  \node[mk=plum, anchor=west] at (5.82,0) {c};
+  \node[anchor=west] at (6.25,0) {same symbol $=$ same tensor};
+  \draw[grn, dashed, line width=0.55pt, rounded corners=1.5pt] (9.2,-0.14) rectangle (9.62,0.14);
+  \node[anchor=west] at (9.72,0) {evaluation only (dashed)};
+  \node[anchor=west] at (12.6,0) {$\epsilon_j$: formation energy per atom;\; $N_j$: atom count};
+\end{scope}
+
+\end{tikzpicture}
+\end{document}

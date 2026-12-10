@@ -1,0 +1,41 @@
+Perov-5 UMA forward — standalone file manifest
+==============================================
+
+Runnable:
+  bootstrap.py
+  setup_env.sh
+  run.sh
+  run_smoke_uma.pbs
+  run_forward.pbs
+  requirements.txt
+  README.md
+  scripts/check_env.py
+  scripts/01_test_cryst_dataset.py
+  scripts/02_uma_forward.py
+  scripts/03_save_uma_embeddings.py
+
+Config:
+  conf/config.yaml
+  conf/data/perov_5.yaml
+  .env.template
+
+Library:
+  diffcsp/common/utils.py
+  diffcsp/common/data_utils.py
+  diffcsp/pl_data/dataset.py
+  cdvae/pl_modules/encoder_uma.py
+
+Data:
+  data/perov_5/train.csv
+  data/perov_5/val.csv
+  data/perov_5/test.csv
+
+Docs:
+  README.md
+  requirements.txt
+
+Not included (install separately):
+  PyTorch, torch_geometric, torch_scatter (CUDA-specific)
+  fairchem / uma-s-1p2.pt checkpoint
+
+No parent repo files are referenced.

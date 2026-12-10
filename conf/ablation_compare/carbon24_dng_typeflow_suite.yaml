@@ -1,0 +1,27 @@
+# Carbon-24 joint DNG type-flow ablations (300 epochs, N in [6,24]).
+
+ablations:
+  - label: mix50_dng
+    log: joint_carbon24_300ep_ablate_comp_mix50_dng.log
+    config: joint_uma_global_flow_ablate_comp_mix50_dng.yaml
+    expname: joint-carbon24-300ep-ablate-comp-mix50-dng
+
+  - label: type_ce
+    log: joint_carbon24_300ep_ablate_comp_dng_type_ce.log
+    config: joint_uma_global_flow_ablate_comp_dng_type_ce.yaml
+    expname: joint-carbon24-300ep-ablate-comp-dng-type-ce
+
+  - label: kl0.5_lat0.5
+    log: joint_carbon24_300ep_ablate_kl0.5_lat0.5_dng.log
+    config: joint_uma_global_flow_ablate_kl0.5_lat0.5_dng.yaml
+    expname: joint-carbon24-300ep-ablate-kl0.5-lat0.5-dng
+
+  - label: comp_dng
+    log: joint_carbon24_300ep_ablate_comp_dng.log
+    config: joint_uma_global_flow_ablate_comp_dng.yaml
+    expname: joint-carbon24-300ep-ablate-comp-dng
+
+defaults:
+  indices: [0, 100, 500, 1000, 2000]
+  data_root: data/carbon_24
+  min_epoch: 5

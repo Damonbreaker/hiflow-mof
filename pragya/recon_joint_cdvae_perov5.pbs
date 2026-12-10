@@ -1,0 +1,100 @@
+#!/bin/bash
+#PBS -N recon_joint_cdvae
+#PBS -P ai4sus.spons
+#PBS -q standard
+#PBS -l walltime=06:00:00
+#PBS -l select=1:ncpus=8:ngpus=1
+#PBS -j oe
+#PBS -o pragya/logs/recon_joint_cdvae_perov5.log
+
+# Five matched Perov-5 test reconstructions from completed 100-epoch runs.
+# Required at submission:
+#   qsub -v JOINT_RUN=/abs/joint-run,CDVAE_RUN=/abs/cdvae-run \
+#     pragya/recon_joint_cdvae_perov5.pbs
+
+set -euo pipefail
+cd "${PBS_O_WORKDIR:-$PWD}"
+source pragya/common_env.sh
+
+: "${JOINT_RUN:?Pass an absolute completed Joint run directory via qsub -v JOINT_RUN=...}"
+: "${CDVAE_RUN:?Pass an absolute completed CDVAE run directory via qsub -v CDVAE_RUN=...}"
+
+# qsub -v may pass unexpanded '$PWD/...'; normalize before validation.
+JOINT_RUN="${JOINT_RUN//\$PWD/$PIPELINE_ROOT}"
+CDVAE_RUN="${CDVAE_RUN//\$PWD/$PIPELINE_ROOT}"
+[[ "$JOINT_RUN" = /* ]] || JOINT_RUN="$PIPELINE_ROOT/$JOINT_RUN"
+[[ "$CDVAE_RUN" = /* ]] || CDVAE_RUN="$PIPELINE_ROOT/$CDVAE_RUN"
+
+INDICES="${INDICES:-0,100,500,1000,2000}"
+OUT="${OUT:-$PIPELINE_ROOT/outputs/recon_compare/perov5_joint_cdvae}"
+DATA_ROOT="${DATA_ROOT:-$PIPELINE_ROOT/data/perov_5}"
+N_STEP_EACH="${N_STEP_EACH:-100}"
+
+validate_run_dir() {
+    local label="$1"
+    local run="$2"
+    if [[ ! -d "$run" ]]; then
+        echo "ERROR: $label run directory not found: $run" >&2
+        ls -la "$(dirname "$run")" >&2 || true
+        exit 1
+    fi
+    if [[ ! -f "$run/hparams.yaml" ]]; then
+        echo "ERROR: missing $run/hparams.yaml" >&2
+        exit 1
+    fi
+    if [[ ! -f "$run/lattice_scaler.pt" ]]; then
+        echo "ERROR: missing $run/lattice_scaler.pt" >&2
+        exit 1
+    fi
+    if ! compgen -G "$run/*.ckpt" >/dev/null; then
+        echo "ERROR: no .ckpt in $run" >&2
+        exit 1
+    fi
+}
+
+validate_run_dir "JOINT" "$JOINT_RUN"
+validate_run_dir "CDVAE" "$CDVAE_RUN"
+
+export PROJECT_ROOT="$PIPELINE_ROOT"
+export PYTHONPATH="$PIPELINE_ROOT:${PYTHONPATH:-}"
+export_joint_uma_embed_paths perov_5
+UMA_TEST="${JOINT_UMA_EMBED_TEST:?Missing Perov-5 UMA test embeddings}"
+test -f "$UMA_TEST"
+
+mkdir -p "$OUT"/{joint,cdvae} "$PIPELINE_ROOT/pragya/logs"
+pbs_banner "five-point Joint vs CDVAE Perov-5 reconstruction"
+printf 'JOINT_RUN=%s\nCDVAE_RUN=%s\nINDICES=%s\nOUT=%s\n' \
+  "$JOINT_RUN" "$CDVAE_RUN" "$INDICES" "$OUT"
+
+"$JOINT_PYTHON" -u scripts/validation/recon_spotcheck.py \
+  --backend joint \
+  --run-dir "$JOINT_RUN" \
+  --data-root "$DATA_ROOT" \
+  --indices "$INDICES" \
+  --ode-steps 100 \
+  --device cuda \
+  --uma-embeddings-path "$UMA_TEST" \
+  --output-dir "$OUT/joint"
+
+# GemNet resolves gemnet-dT.json relative to this canonical baseline clone.
+export PROJECT_ROOT="$PIPELINE_ROOT/baselines/cdvae"
+export PYTHONPATH="$PROJECT_ROOT:$PIPELINE_ROOT"
+"$CDVAE_PYTHON" -u scripts/validation/recon_spotcheck.py \
+  --backend cdvae \
+  --run-dir "$CDVAE_RUN" \
+  --data-root "$DATA_ROOT" \
+  --indices "$INDICES" \
+  --device cuda \
+  --n-step-each "$N_STEP_EACH" \
+  --output-dir "$OUT/cdvae"
+
+export PROJECT_ROOT="$PIPELINE_ROOT"
+export PYTHONPATH="$PIPELINE_ROOT:${PYTHONPATH:-}"
+"$JOINT_PYTHON" -u scripts/validation/summarize_recon_spotcheck.py \
+  "$OUT/joint/results.json" "$OUT/cdvae/results.json" \
+  | tee "$OUT/summary.txt"
+"$JOINT_PYTHON" -u scripts/validation/write_recon_comparison_table.py \
+  "$OUT/joint/results.json" "$OUT/cdvae/results.json" \
+  --output "$OUT/comparison_table.md"
+
+echo "Done. Detailed table: $OUT/comparison_table.md"

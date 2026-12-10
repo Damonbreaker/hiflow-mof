@@ -1,0 +1,10 @@
+{
+  "n": 8,
+  "exact_recipe": 1.0,
+  "unique_pred_rate": 1.0,
+  "unique_preds": 8,
+  "copy_neighbour_rate": 0.0,
+  "assembly_success_rate": 1.0,
+  "n_assembled_ok": 8,
+  "assemble_mode": "auto"
+}

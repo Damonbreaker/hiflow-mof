@@ -1,0 +1,6 @@
+defaults:
+  - ab10_jepa_count
+  - _self_
+
+# Unsigned bitwise code of ΔN+30. Absolute count on the true code is bitwise too.
+n_loss: bitwise

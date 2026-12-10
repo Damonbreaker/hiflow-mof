@@ -1,0 +1,24 @@
+== energy: residual r = E - eps.composition on unseen-parent test frames (eV; lower is better) ==
+composition only     RMSE 8.648  MAE 5.838
+block-type ridge     RMSE 6.792  MAE 3.460
+rep          params  nodes+edges epochs     val  test RMSE     MAE   RMSE - ridge [95% CI over parents]
+bag_atom      64897          101     17   8.075      8.653   5.089   +1.861 [+0.962,+2.899]
+bag_block     82177           11     16   4.843      6.727   3.436   -0.065 [-0.955,+0.678]
+net          314881           51      9   7.317      8.849   5.808   +2.057 [+1.191,+3.103]
+block        356225           51     12   5.202      7.076   3.627   +0.284 [-0.467,+0.993]
+atom         436353          353     30   4.980      6.205   2.321   -0.587 [-2.654,+0.887]
+hier         840834          404     23   5.189      5.860   2.643   -0.932 [-2.526,+0.256]
+
+== dN: predict N_query - N_neighbour from the neighbour structure + energies (test, unseen parents) ==
+pairs 5318  std(dN) 7.13
+model             MAE dN  RMSE dN  MAE dK  dK exact  |dN|<=2
+zero                4.52     7.14    5.52     0.311    0.531
+mean                4.59     7.13    5.57     0.311    0.486
+scalar_gbm          4.37     6.00    4.83     0.142    0.395
+mlp+bag_atom        4.65     6.17    4.94     0.091    0.308
+mlp+bag_block       4.61     6.05    4.85     0.099    0.321
+mlp+net             4.49     5.93    4.79     0.109    0.346
+mlp+block           4.69     6.28    4.76     0.109    0.332
+mlp+atom            4.65     6.21    4.99     0.106    0.358
+mlp+hier            4.53     6.10    5.04     0.110    0.364
+scalar mlp          4.38     5.77    4.92     0.043    0.369

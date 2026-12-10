@@ -1,0 +1,20 @@
+% Copied from paper_artifacts; compact headers for sn-nature width.
+\begin{table}[t]
+\centering
+\caption{End-to-end inverse-design Pareto across sampling budgets (ARC $\mathtt{co2\_wc}$).}
+\label{tab:e2e_pareto}
+\tiny
+\setlength{\tabcolsep}{1.2pt}
+\begin{tabular}{@{}lrrrrrrrrr@{}}
+\hline
+Setting & $N_q$ & Build. & De novo & Dist. & Strict & ARC & Valid & MAE/$r$ & dn MAE/$r$ \\
+\hline
+v2 ($k{=}1$) & 5k & -- & 3.4\% & -- & -- & -- & 100\% & 0.347/0.791 & 0.697/0.181 \\
+Mid-Budget ($N{=}32) & 500 & -- & 63.4\% & -- & -- & -- & -- & -- & -- \\
+Flagship ($N{=}64) & 5k & 97.9\% & 86.6\% & 1167 & 524 (33.6\%) & 266 & 98.3\% & 0.497/0.554 & 0.540/0.517 \\
+\hline
+\end{tabular}
+
+\smallskip
+{\raggedright\footnotesize OOF folds [3,4]; Build.\,=\,buildable success; ARC\,=\,zero-shot recovery; dn\,=\,\emph{de novo}.\par}
+\end{table}

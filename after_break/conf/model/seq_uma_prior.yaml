@@ -1,0 +1,53 @@
+# Sequential Part A: cached UMA (uma-s-1p2, odac, l0+l1+l2 → [N,384]) → mean
+# pool → VAE (384, no reduction) → bitwise N / lattice / composition heads.
+# No flow; trained alone until val_loss plateaus, then frozen for Part B
+# (seq_uma_flow_dng.yaml).
+_target_: after_break.seq_prior.UMAGlobalPrior
+
+latent_dim: 384
+node_feature_dim: 384
+hidden_dim: 384
+fc_num_layers: 1
+normalize_uma_input: false
+
+n_loss: bitwise
+n_min: ${data.n_min}
+n_max: ${data.max_atoms}
+
+cost_natom: 1.0
+cost_lattice: 0.5
+cost_composition: 0.5
+beta: 0.01
+# Linear KL warm-up 0 → beta over these epochs (train only; val uses full beta).
+kl_warmup_epochs: 10
+# Bitwise N loss uses the paper's 2^i bit weights on every split; scale them by
+# n_bits / (2^n_bits - 1) so the N term sits on the unweighted-BCE scale and
+# the 1 / 0.5 / 0.5 costs balance as written (raw weights make it ~100x).
+normalize_bit_weights: true
+# Append the atom count (unsigned bits of N - n_min + log N) to the mean-pooled
+# UMA vector before mu/logvar; mean pooling alone erases N. Encoder input only.
+encode_num_atoms: true
+# Decoding only (no effect on training losses):
+# N = most likely value in [n_min, n_max] under the bit probabilities
+# (expectation = paper E[X], which clamps prior-tail samples to n_max).
+n_decode: range_mode
+# Optional hierarchical N (off by default). See ab1_stage1_n_hier.yaml.
+n_hierarchy: false
+n_bin_width: 50
+cost_n_category: 0.0
+# One metal per crystal: pool the probability of the topk most likely metals
+# (0 = all ~80, which adds the head's background leak) onto one of them (top1 =
+# most likely, sample = drawn in proportion, none = off), at least one atom.
+# Generation (sampled z): the head is unsure which metal, so pool the top 3
+# and draw one; ODAC sweep: metal fraction 0.057 (train 0.067), 4.9 elements
+# (train 4.7), closest metal mix to train.
+composition_metal_mode: sample
+composition_metal_topk: 3
+# Part B training sources (z encoded from the real crystal): take the top metal
+# with its own probability; ODAC val: right metal 61%, metal atoms pred/true
+# 1.00, 8.8% wrong atoms (pooling all metals: 1.8x, sampling: 44-50% right).
+posterior_metal_mode: top1
+posterior_metal_topk: 1
+# Then drop elements with expected count p*N below this before apportioning.
+composition_min_quota: 1.5
+max_sane_loss: 1000.0

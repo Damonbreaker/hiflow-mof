@@ -1,0 +1,119 @@
+#!/bin/bash
+#PBS -N mpts52_a2_receval
+#PBS -P ai4sus.spons
+#PBS -q standard
+#PBS -l walltime=48:00:00
+#PBS -l select=1:ncpus=24:ngpus=1
+#PBS -j oe
+#PBS -o pragya/logs/mpts52_a2_receval.log
+#
+# A2 RecEval: CDVAE Langevin reconstruction + StructureMatcher metrics.
+#   evaluate.py  --tasks recon  →  eval_recon.pt
+#   compute_metrics.py --tasks recon  →  eval_metrics.json
+#     {match_rate, rms_dist}  (paper Table-1 RecEval protocol)
+#
+# Uses the finished A2 hydra run:
+#   .../outputs/hydra_jobs/singlerun/2026-08-11/mpts52-cdvae-uma-mean-bitwise-1000ep-v6
+
+cd "${PBS_O_WORKDIR:-$PWD}"
+source pragya/common_env.sh
+
+UPDATED_ROOT="$PIPELINE_ROOT/baselines/updated_Cdvae"
+UPSTREAM="$UPDATED_ROOT/cdvae_upstream"
+if [ ! -x "$CDVAE_PYTHON" ]; then
+    echo "CDVAE_PYTHON is not executable: $CDVAE_PYTHON"
+    exit 1
+fi
+
+UMA_EMBEDDINGS_ROOT="${UMA_EMBEDDINGS_ROOT:-$PIPELINE_ROOT/outputs/uma_embeddings}"
+export UMA_EMBEDDINGS_ROOT
+if [ -f "$UPDATED_ROOT/pragya/set_uma_embeds.sh" ]; then
+    # shellcheck disable=SC1091
+    source "$UPDATED_ROOT/pragya/set_uma_embeds.sh" mpts_52
+else
+    export UMA_EMBED_TRAIN="$UMA_EMBEDDINGS_ROOT/mpts_52/train_uma_l012.pt"
+    export UMA_EMBED_VAL="$UMA_EMBEDDINGS_ROOT/mpts_52/val_uma_l012.pt"
+    export UMA_EMBED_TEST="$UMA_EMBEDDINGS_ROOT/mpts_52/test_uma_l012.pt"
+fi
+for split in train val test; do
+    test -f "$UMA_EMBEDDINGS_ROOT/mpts_52/${split}_uma_l012.pt" || {
+        echo "Missing UMA cache: $UMA_EMBEDDINGS_ROOT/mpts_52/${split}_uma_l012.pt"
+        exit 1
+    }
+done
+
+# Must match train / run_cdvae_eval.py — not $PIPELINE_ROOT/hydra.
+export HYDRA_JOBS="$UPDATED_ROOT/outputs/hydra_jobs"
+export WABDB_DIR="$UPDATED_ROOT/outputs/wandb"
+export PROJECT_ROOT="$UPSTREAM"
+export PYTHONPATH="$UPSTREAM:${PYTHONPATH:-}"
+export HYDRA_FULL_ERROR=1
+mkdir -p "$HYDRA_JOBS" "$WABDB_DIR" "$PIPELINE_ROOT/pragya/logs"
+
+EXPNAME=mpts52-cdvae-uma-mean-bitwise-1000ep-v6
+RUN_DIR="${A2_RUN_DIR:-$HYDRA_JOBS/singlerun/2026-08-11/$EXPNAME}"
+if [ ! -d "$RUN_DIR" ] || ! compgen -G "$RUN_DIR"'/*.ckpt' >/dev/null; then
+    RUN_DIR="$(find "$HYDRA_JOBS/singlerun" -type d -name "$EXPNAME" \
+      -exec sh -c 'compgen -G "$1"/*.ckpt >/dev/null && echo "$1"' _ {} \; \
+      | sort | tail -1)"
+fi
+if [ -z "${RUN_DIR:-}" ] || [ ! -d "$RUN_DIR" ]; then
+    echo "ERROR: no A2 run dir with checkpoints for $EXPNAME under $HYDRA_JOBS/singlerun"
+    exit 1
+fi
+
+echo "A2 RecEval RUN_DIR=$RUN_DIR"
+ls -lt "$RUN_DIR"/*.ckpt | head
+echo "UMA_EMBED_TEST=$UMA_EMBED_TEST"
+
+# Offline: UMA env often lacks smact; reuse an existing site-packages install.
+if ! "$CDVAE_PYTHON" -c "import smact" 2>/dev/null; then
+    PY_MM="$("$CDVAE_PYTHON" -c 'import sys; print(f"{sys.version_info[0]}.{sys.version_info[1]}")')"
+    for cand in \
+      "$HOME/~scratch/Jatin/Proj1/cdvae_reproduction/miniconda_cdvae_org/lib/python${PY_MM}/site-packages" \
+      "$HOME/.conda/envs/crystalflow/lib/python${PY_MM}/site-packages" \
+      "$HOME/.conda/envs/cdvae/lib/python${PY_MM}/site-packages" \
+      "$HOME/~scratch/Jatin/Proj1/cdvae_reproduction/miniconda_cdvae_org/lib/python3.10/site-packages" \
+      "$HOME/.conda/envs/crystalflow/lib/python3.11/site-packages"
+    do
+        if [ -d "$cand/smact" ]; then
+            export PYTHONPATH="${cand}${PYTHONPATH:+:$PYTHONPATH}"
+            echo "NOTE: prepended smact via PYTHONPATH=$cand"
+            break
+        fi
+    done
+fi
+if ! "$CDVAE_PYTHON" -c "import smact; print('smact OK', smact.__file__)" ; then
+    echo "WARNING: smact still missing — eval_utils fallback (comp_valid=True)"
+fi
+
+
+# Paper RecEval Langevin defaults (evaluate.py): n_step_each=100, step_lr=1e-4.
+N_STEP_EACH="${N_STEP_EACH:-100}"
+STEP_LR="${STEP_LR:-1e-4}"
+NUM_EVALS="${NUM_EVALS:-1}"
+
+pbs_banner "A2 RecEval: Langevin reconstruct (MPTS-52 test)"
+"$CDVAE_PYTHON" -u "$UPDATED_ROOT/pragya/run_cdvae_eval.py" \
+  evaluate \
+  --model_path "$RUN_DIR" \
+  --tasks recon \
+  --n_step_each "$N_STEP_EACH" \
+  --step_lr "$STEP_LR" \
+  --num_evals "$NUM_EVALS"
+
+test -f "$RUN_DIR/eval_recon.pt" || {
+    echo "ERROR: missing $RUN_DIR/eval_recon.pt after evaluate"
+    exit 1
+}
+
+pbs_banner "A2 RecEval: StructureMatcher metrics"
+"$CDVAE_PYTHON" -u "$UPDATED_ROOT/pragya/run_cdvae_eval.py" \
+  compute_metrics \
+  --root_path "$RUN_DIR" \
+  --tasks recon
+
+echo "---- eval_metrics.json ----"
+cat "$RUN_DIR/eval_metrics.json"
+echo
+pbs_banner "A2 RecEval done"

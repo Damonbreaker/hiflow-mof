@@ -1,0 +1,88 @@
+{
+  "out": "after_break/ablation_30_dual_enc_jepa/clouds/smoke_staged/combined_mof.pt",
+  "variant": "combined_ar",
+  "verdict": "PASS_WEAK",
+  "best_exact_str": 0.0625,
+  "goal1": "after_break/ablation_30_dual_enc_jepa/clouds/smoke_staged/goal1_ijepa.pt",
+  "goal2": "after_break/ablation_30_dual_enc_jepa/clouds/smoke_staged/goal2_mof.pt",
+  "history": [
+    {
+      "epoch": 1,
+      "warm": true,
+      "train_loss": 0.6013663411140442,
+      "train_inv": 0.9090839475393295,
+      "train_keep": 0.9195178747177124,
+      "train_align": 0.283214807510376,
+      "exact_str": 0.0,
+      "exact_metal": 0.0,
+      "exact_linker": 0.0,
+      "exact_topo": 0.0,
+      "sec": 0.6339130401611328
+    },
+    {
+      "epoch": 2,
+      "warm": false,
+      "train_loss": 1.4916830956935883,
+      "train_inv": 0.8751703202724457,
+      "train_keep": 0.8701596409082413,
+      "train_align": 0.3628658801317215,
+      "exact_str": 0.03125,
+      "exact_metal": 0.484375,
+      "exact_linker": 0.03125,
+      "exact_topo": 0.296875,
+      "sec": 0.22275662422180176
+    },
+    {
+      "epoch": 3,
+      "warm": false,
+      "train_loss": 1.180201381444931,
+      "train_inv": 0.6687031388282776,
+      "train_keep": 0.668083593249321,
+      "train_align": 0.3549129515886307,
+      "exact_str": 0.0625,
+      "exact_metal": 0.484375,
+      "exact_linker": 0.0625,
+      "exact_topo": 0.296875,
+      "sec": 0.27115559577941895
+    },
+    {
+      "epoch": 4,
+      "warm": false,
+      "train_loss": 1.079357385635376,
+      "train_inv": 0.6001584529876709,
+      "train_keep": 0.6087723076343536,
+      "train_align": 0.3496255800127983,
+      "exact_str": 0.0625,
+      "exact_metal": 0.484375,
+      "exact_linker": 0.0625,
+      "exact_topo": 0.296875,
+      "sec": 0.23571324348449707
+    },
+    {
+      "epoch": 5,
+      "warm": false,
+      "train_loss": 1.0509791374206543,
+      "train_inv": 0.5857038348913193,
+      "train_keep": 0.5849349498748779,
+      "train_align": 0.3456156402826309,
+      "exact_str": 0.0625,
+      "exact_metal": 0.484375,
+      "exact_linker": 0.0625,
+      "exact_topo": 0.296875,
+      "sec": 0.247755765914917
+    },
+    {
+      "epoch": 6,
+      "warm": false,
+      "train_loss": 1.0213689059019089,
+      "train_inv": 0.5677215307950974,
+      "train_keep": 0.5637060105800629,
+      "train_align": 0.34358876943588257,
+      "exact_str": 0.0625,
+      "exact_metal": 0.484375,
+      "exact_linker": 0.0625,
+      "exact_topo": 0.296875,
+      "sec": 0.19895267486572266
+    }
+  ]
+}

@@ -1,0 +1,8 @@
+# Ablation: beta=0.1 and global lattice head weight 1 (not 10).
+# total = (0.1*KL + 1*N + 1*lattice + 1*composition) + (10*flow_coord + 1*flow_lattice)
+defaults:
+  - joint_uma_global_flow
+  - _self_
+
+beta: 0.1
+cost_lattice: 1.0

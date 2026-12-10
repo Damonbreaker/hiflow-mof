@@ -1,0 +1,37 @@
+# Sequential Part B with the last UMA blocks fine-tuned + CrystalREPA alignment.
+# Same as seq_uma_flow_dng except:
+#   decoder: last uma_trainable_blocks eSCN blocks + final norm trainable
+#            (lr uma_lr, frozen for the first uma_freeze_epochs epochs)
+#   loss:    train = flow + repa_weight * EA-NCE(proj(UMA(x_t)), cached clean UMA)
+#            val/test = flow only (early stopping on generation loss)
+defaults:
+  - seq_uma_flow_dng
+  - _self_
+
+uma_lr: 1.0e-5
+uma_freeze_epochs: 2
+
+# LR schedule hooks (sweeps). Defaults = every earlier run. ReduceLROnPlateau patience
+# counts scheduler steps, and a step happens every scheduler_frequency epochs.
+scheduler_monitor: val_loss
+scheduler_frequency: 5
+
+# CrystalREPA best settings (EA-NCE, tau 0.1, weight 1).
+repa_weight: 1.0
+repa_objective: ea_nce
+repa_temperature: 0.1
+repa_hidden_dim: 512
+
+flow:
+  decoder:
+    _target_: after_break.uma_finetune.FineTunableUMAVelocityDecoder
+    freeze_uma: false
+    uma_trainable_blocks: 2
+    # vector: coord velocity from UMA's raw l=1 channels (direction-aware).
+    # scalar: linear map on (l0, |l1|, |l2|); has no direction, so on ODAC the
+    #         coord loss stayed at the predict-zero value 1/12 (run uma-ft).
+    coord_head: vector
+    # l=1 component -> (x, y, z) map, xyz[m] = sign[m] * l1[order[m]];
+    # verify with after_break/pragya/check_uma_l1_frame.pbs.
+    l1_axis_order: [0, 1, 2]
+    l1_axis_sign: [1.0, 1.0, 1.0]

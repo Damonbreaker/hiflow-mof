@@ -1,0 +1,67 @@
+#!/bin/bash
+#PBS -N ab1_s1_n
+#PBS -P ai4sus.spons
+#PBS -q standard_ext
+#PBS -l walltime=48:00:00
+#PBS -l select=1:ncpus=16:ngpus=1
+#PBS -j oe
+#PBS -o after_break/ablation_1_study/logs/stage1_n.log
+#
+# Ablation-1 Stage 1: p(N|z) only. encode_num_atoms=false, cost_natom=10,
+# cost_lattice=cost_composition=0. max 3000 ep, ES patience 50 on val_loss.
+# qsub from the pipeline root. Resubmit to resume from last.ckpt.
+
+cd "${PBS_O_WORKDIR:-$PWD}"
+source pragya/common_env.sh
+source after_break/ablation_1_study/pragya/env.sh
+
+RUN_DIR="$ABL1_STAGE1_DIR"
+mkdir -p "$RUN_DIR"
+ls -lt "$RUN_DIR"/*.ckpt 2>/dev/null | head || echo "(no ckpt yet — fresh run)"
+
+pbs_banner "Ablation-1 Stage 1: N|z (max $ABL1_MAX_EPOCHS ep, ES $ABL1_ES_PATIENCE)"
+# Model yaml lives in after_break/conf/model/ab1_stage1_n.yaml (mirrored from
+# ablation_1_study/conf). Do not pass hydra.searchpath=file://... — Hydra's
+# override lexer rejects the colon in file://.
+"$JOINT_PYTHON" -u diffcsp/run.py \
+  --config-dir "$SEQ_CONF_DIR" \
+  data=odac_nle150_joint \
+  model=ab1_stage1_n \
+  model.n_min=1 \
+  model.n_max=150 \
+  expname="${ABL1_TAG}-stage1_n" \
+  "$(hydra_path_override hydra.run.dir "$RUN_DIR")" \
+  data.datamodule.batch_size.train=64 \
+  data.datamodule.batch_size.val=64 \
+  data.datamodule.batch_size.test=64 \
+  data.datamodule.num_workers.train=8 \
+  data.datamodule.num_workers.val=4 \
+  data.datamodule.num_workers.test=4 \
+  data.train_max_epochs="$ABL1_MAX_EPOCHS" \
+  data.early_stopping_patience="$ABL1_ES_PATIENCE" \
+  train.early_stopping.verbose=true \
+  train.model_checkpoints.save_last=true \
+  train.pl_trainer.devices=1 \
+  train.pl_trainer.max_epochs="$ABL1_MAX_EPOCHS" \
+  train.pl_trainer.gradient_clip_val=1.0 \
+  train.pl_trainer.gradient_clip_algorithm=norm \
+  data.preprocess_workers=16 \
+  'logging.epoch_summary.metrics=[loss,n_loss,n_nll,lattice_loss,composition_loss,kld_loss,beta,n_accuracy,composition_top1,composition_exact,lattice_mae_lengths,lattice_mae_angles]' \
+  logging.wandb.mode="$WANDB_MODE" \
+  logging.wandb.group="${ABL1_TAG}" \
+  logging.wandb.name=ab1-stage1-n-es${ABL1_ES_PATIENCE}
+status=$?
+if [ $status -ne 0 ]; then
+    echo "Stage 1 exited $status — resubmit to resume from last.ckpt"
+    exit $status
+fi
+
+pbs_banner "Stage 1: fit latent_stats.pt"
+"$JOINT_PYTHON" -u after_break/scripts/fit_latent_stats.py --run-dir "$RUN_DIR" || exit 1
+
+pbs_banner "Stage 1: prior sample check (optional)"
+"$JOINT_PYTHON" -u after_break/scripts/check_prior_samples.py --run-dir "$RUN_DIR" \
+    || echo "check_prior_samples failed (non-fatal)"
+
+pbs_banner "Ablation-1 Stage 1 done"
+ls -lt "$RUN_DIR" | head

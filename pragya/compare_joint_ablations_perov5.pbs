@@ -1,0 +1,35 @@
+#!/bin/bash
+#PBS -N ablation_compare
+#PBS -P ai4sus.spons
+#PBS -q standard
+#PBS -l walltime=08:00:00
+#PBS -l select=1:ncpus=8:ngpus=1
+#PBS -j oe
+#PBS -o pragya/logs/compare_joint_ablations_perov5.log
+
+# Loss curves from training logs + 5-point reconstruction table for DNG ablations.
+
+set -euo pipefail
+cd "${PBS_O_WORKDIR:-$PWD}"
+source pragya/common_env.sh
+
+export PROJECT_ROOT="$PIPELINE_ROOT"
+export PYTHONPATH="$PIPELINE_ROOT:${PYTHONPATH:-}"
+export_joint_uma_embed_paths perov_5
+
+OUT="${OUT:-$PIPELINE_ROOT/outputs/ablation_compare/perov5_dng}"
+mkdir -p "$OUT" pragya/logs
+
+pbs_banner "joint Perov-5 DNG ablation comparison (loss curves + recon table)"
+
+"$JOINT_PYTHON" -u scripts/validation/compare_joint_ablations.py \
+  --suite conf/ablation_compare/perov5_dng_suite.yaml \
+  --pipeline-root "$PIPELINE_ROOT" \
+  --logs-dir "$PIPELINE_ROOT/pragya/logs" \
+  --output "$OUT" \
+  --run-recon \
+  --device cuda \
+  --ode-steps 100 \
+  --uma-embeddings-path "$JOINT_UMA_EMBED_TEST"
+
+echo "Done. See $OUT/loss_weights.md, $OUT/plots/, $OUT/prediction_table.md"

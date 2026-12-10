@@ -1,0 +1,470 @@
+{
+  "as_assembled": [
+    {
+      "query_id": "r_m12__o11_o11__bcu__denovo",
+      "n_atoms": 184,
+      "d_min": 1.0779460493794368,
+      "clash_free": true,
+      "n_valence_viol": 0,
+      "n_metal_cn_viol": 0,
+      "n_isolated": 0,
+      "valence_viol_frac": 0.0,
+      "metal_cn_viol_frac": 0.0
+    },
+    {
+      "query_id": "r_m15__o1_o17__nbo__denovo",
+      "n_atoms": 288,
+      "d_min": 0.6029348358842977,
+      "clash_free": false,
+      "n_valence_viol": 0,
+      "n_metal_cn_viol": 0,
+      "n_isolated": 0,
+      "valence_viol_frac": 0.0,
+      "metal_cn_viol_frac": 0.0
+    },
+    {
+      "query_id": "r_m15__o6_o23__cdn__denovo",
+      "n_atoms": 416,
+      "d_min": 1.0802699143245391,
+      "clash_free": true,
+      "n_valence_viol": 0,
+      "n_metal_cn_viol": 0,
+      "n_isolated": 0,
+      "valence_viol_frac": 0.0,
+      "metal_cn_viol_frac": 0.0
+    },
+    {
+      "query_id": "r_m18__o1_o23__pcu__denovo",
+      "n_atoms": 62,
+      "d_min": 1.080667493976285,
+      "clash_free": true,
+      "n_valence_viol": 0,
+      "n_metal_cn_viol": 0,
+      "n_isolated": 0,
+      "valence_viol_frac": 0.0,
+      "metal_cn_viol_frac": 0.0
+    },
+    {
+      "query_id": "r_m1__o10_o101__fsc__denovo",
+      "n_atoms": 87,
+      "d_min": 1.0627107105625677,
+      "clash_free": true,
+      "n_valence_viol": 0,
+      "n_metal_cn_viol": 0,
+      "n_isolated": 0,
+      "valence_viol_frac": 0.0,
+      "metal_cn_viol_frac": 0.0
+    },
+    {
+      "query_id": "r_m1__o3_o9__pcu__denovo",
+      "n_atoms": 113,
+      "d_min": 1.0805043937978287,
+      "clash_free": true,
+      "n_valence_viol": 0,
+      "n_metal_cn_viol": 0,
+      "n_isolated": 0,
+      "valence_viol_frac": 0.0,
+      "metal_cn_viol_frac": 0.0
+    }
+  ],
+  "joint": [
+    {
+      "query_id": "r_m12__o11_o11__bcu__denovo",
+      "n_atoms": 184,
+      "d_min": 1.0555360944156946,
+      "clash_free": true,
+      "n_valence_viol": 0,
+      "n_metal_cn_viol": 0,
+      "n_isolated": 0,
+      "valence_viol_frac": 0.0,
+      "metal_cn_viol_frac": 0.0,
+      "mut": {
+        "n_preserved": true,
+        "frac_atoms_mutated": 0.0,
+        "n_mutated": 0,
+        "mutated_by_class_frac_of_class": {
+          "metal": 0.0,
+          "organic_backbone": 0.0,
+          "terminal_H_halogen_on_C": 0.0,
+          "terminal_on_heteroatom": 0.0
+        },
+        "mutated_by_class_n": {
+          "metal": 0,
+          "organic_backbone": 0,
+          "terminal_H_halogen_on_C": 0,
+          "terminal_on_heteroatom": 0
+        },
+        "n_illegal_mutations": 0,
+        "n_substituent_geom_checked": 0,
+        "n_substituent_geom_ok": 0,
+        "mutation_pairs": {},
+        "composition_changed": false
+      }
+    },
+    {
+      "query_id": "r_m15__o1_o17__nbo__denovo",
+      "n_atoms": 288,
+      "d_min": 0.5920445903370235,
+      "clash_free": false,
+      "n_valence_viol": 0,
+      "n_metal_cn_viol": 0,
+      "n_isolated": 0,
+      "valence_viol_frac": 0.0,
+      "metal_cn_viol_frac": 0.0,
+      "mut": {
+        "n_preserved": true,
+        "frac_atoms_mutated": 0.0,
+        "n_mutated": 0,
+        "mutated_by_class_frac_of_class": {
+          "metal": 0.0,
+          "organic_backbone": 0.0,
+          "terminal_H_halogen_on_C": 0.0,
+          "terminal_on_heteroatom": 0.0
+        },
+        "mutated_by_class_n": {
+          "metal": 0,
+          "organic_backbone": 0,
+          "terminal_H_halogen_on_C": 0,
+          "terminal_on_heteroatom": 0
+        },
+        "n_illegal_mutations": 0,
+        "n_substituent_geom_checked": 0,
+        "n_substituent_geom_ok": 0,
+        "mutation_pairs": {},
+        "composition_changed": false
+      }
+    },
+    {
+      "query_id": "r_m15__o6_o23__cdn__denovo",
+      "n_atoms": 416,
+      "d_min": 1.062904690480479,
+      "clash_free": true,
+      "n_valence_viol": 0,
+      "n_metal_cn_viol": 0,
+      "n_isolated": 0,
+      "valence_viol_frac": 0.0,
+      "metal_cn_viol_frac": 0.0,
+      "mut": {
+        "n_preserved": true,
+        "frac_atoms_mutated": 0.0,
+        "n_mutated": 0,
+        "mutated_by_class_frac_of_class": {
+          "metal": 0.0,
+          "organic_backbone": 0.0,
+          "terminal_H_halogen_on_C": 0.0,
+          "terminal_on_heteroatom": 0.0
+        },
+        "mutated_by_class_n": {
+          "metal": 0,
+          "organic_backbone": 0,
+          "terminal_H_halogen_on_C": 0,
+          "terminal_on_heteroatom": 0
+        },
+        "n_illegal_mutations": 0,
+        "n_substituent_geom_checked": 0,
+        "n_substituent_geom_ok": 0,
+        "mutation_pairs": {},
+        "composition_changed": false
+      }
+    },
+    {
+      "query_id": "r_m18__o1_o23__pcu__denovo",
+      "n_atoms": 62,
+      "d_min": 1.0618666477577545,
+      "clash_free": true,
+      "n_valence_viol": 0,
+      "n_metal_cn_viol": 0,
+      "n_isolated": 0,
+      "valence_viol_frac": 0.0,
+      "metal_cn_viol_frac": 0.0,
+      "mut": {
+        "n_preserved": true,
+        "frac_atoms_mutated": 0.0,
+        "n_mutated": 0,
+        "mutated_by_class_frac_of_class": {
+          "metal": 0.0,
+          "organic_backbone": 0.0,
+          "terminal_H_halogen_on_C": 0.0,
+          "terminal_on_heteroatom": 0.0
+        },
+        "mutated_by_class_n": {
+          "metal": 0,
+          "organic_backbone": 0,
+          "terminal_H_halogen_on_C": 0,
+          "terminal_on_heteroatom": 0
+        },
+        "n_illegal_mutations": 0,
+        "n_substituent_geom_checked": 0,
+        "n_substituent_geom_ok": 0,
+        "mutation_pairs": {},
+        "composition_changed": false
+      }
+    },
+    {
+      "query_id": "r_m1__o10_o101__fsc__denovo",
+      "n_atoms": 87,
+      "d_min": 1.0602214452348984,
+      "clash_free": true,
+      "n_valence_viol": 0,
+      "n_metal_cn_viol": 0,
+      "n_isolated": 0,
+      "valence_viol_frac": 0.0,
+      "metal_cn_viol_frac": 0.0,
+      "mut": {
+        "n_preserved": true,
+        "frac_atoms_mutated": 0.0,
+        "n_mutated": 0,
+        "mutated_by_class_frac_of_class": {
+          "metal": 0.0,
+          "organic_backbone": 0.0,
+          "terminal_H_halogen_on_C": 0.0,
+          "terminal_on_heteroatom": 0.0
+        },
+        "mutated_by_class_n": {
+          "metal": 0,
+          "organic_backbone": 0,
+          "terminal_H_halogen_on_C": 0,
+          "terminal_on_heteroatom": 0
+        },
+        "n_illegal_mutations": 0,
+        "n_substituent_geom_checked": 0,
+        "n_substituent_geom_ok": 0,
+        "mutation_pairs": {},
+        "composition_changed": false
+      }
+    },
+    {
+      "query_id": "r_m1__o3_o9__pcu__denovo",
+      "n_atoms": 113,
+      "d_min": 1.0571854264613412,
+      "clash_free": true,
+      "n_valence_viol": 0,
+      "n_metal_cn_viol": 0,
+      "n_isolated": 0,
+      "valence_viol_frac": 0.0,
+      "metal_cn_viol_frac": 0.0,
+      "mut": {
+        "n_preserved": true,
+        "frac_atoms_mutated": 0.0,
+        "n_mutated": 0,
+        "mutated_by_class_frac_of_class": {
+          "metal": 0.0,
+          "organic_backbone": 0.0,
+          "terminal_H_halogen_on_C": 0.0,
+          "terminal_on_heteroatom": 0.0
+        },
+        "mutated_by_class_n": {
+          "metal": 0,
+          "organic_backbone": 0,
+          "terminal_H_halogen_on_C": 0,
+          "terminal_on_heteroatom": 0
+        },
+        "n_illegal_mutations": 0,
+        "n_substituent_geom_checked": 0,
+        "n_substituent_geom_ok": 0,
+        "mutation_pairs": {},
+        "composition_changed": false
+      }
+    }
+  ],
+  "joint_unconstrained": [
+    {
+      "query_id": "r_m12__o11_o11__bcu__denovo",
+      "n_atoms": 184,
+      "d_min": 1.0555780430671646,
+      "clash_free": true,
+      "n_valence_viol": 0,
+      "n_metal_cn_viol": 0,
+      "n_isolated": 0,
+      "valence_viol_frac": 0.0,
+      "metal_cn_viol_frac": 0.0,
+      "mut": {
+        "n_preserved": true,
+        "frac_atoms_mutated": 0.0,
+        "n_mutated": 0,
+        "mutated_by_class_frac_of_class": {
+          "metal": 0.0,
+          "organic_backbone": 0.0,
+          "terminal_H_halogen_on_C": 0.0,
+          "terminal_on_heteroatom": 0.0
+        },
+        "mutated_by_class_n": {
+          "metal": 0,
+          "organic_backbone": 0,
+          "terminal_H_halogen_on_C": 0,
+          "terminal_on_heteroatom": 0
+        },
+        "n_illegal_mutations": 0,
+        "n_substituent_geom_checked": 0,
+        "n_substituent_geom_ok": 0,
+        "mutation_pairs": {},
+        "composition_changed": false
+      }
+    },
+    {
+      "query_id": "r_m15__o1_o17__nbo__denovo",
+      "n_atoms": 288,
+      "d_min": 0.5917621080468867,
+      "clash_free": false,
+      "n_valence_viol": 0,
+      "n_metal_cn_viol": 0,
+      "n_isolated": 0,
+      "valence_viol_frac": 0.0,
+      "metal_cn_viol_frac": 0.0,
+      "mut": {
+        "n_preserved": true,
+        "frac_atoms_mutated": 0.0,
+        "n_mutated": 0,
+        "mutated_by_class_frac_of_class": {
+          "metal": 0.0,
+          "organic_backbone": 0.0,
+          "terminal_H_halogen_on_C": 0.0,
+          "terminal_on_heteroatom": 0.0
+        },
+        "mutated_by_class_n": {
+          "metal": 0,
+          "organic_backbone": 0,
+          "terminal_H_halogen_on_C": 0,
+          "terminal_on_heteroatom": 0
+        },
+        "n_illegal_mutations": 0,
+        "n_substituent_geom_checked": 0,
+        "n_substituent_geom_ok": 0,
+        "mutation_pairs": {},
+        "composition_changed": false
+      }
+    },
+    {
+      "query_id": "r_m15__o6_o23__cdn__denovo",
+      "n_atoms": 416,
+      "d_min": 1.0635811021770145,
+      "clash_free": true,
+      "n_valence_viol": 0,
+      "n_metal_cn_viol": 0,
+      "n_isolated": 0,
+      "valence_viol_frac": 0.0,
+      "metal_cn_viol_frac": 0.0,
+      "mut": {
+        "n_preserved": true,
+        "frac_atoms_mutated": 0.0,
+        "n_mutated": 0,
+        "mutated_by_class_frac_of_class": {
+          "metal": 0.0,
+          "organic_backbone": 0.0,
+          "terminal_H_halogen_on_C": 0.0,
+          "terminal_on_heteroatom": 0.0
+        },
+        "mutated_by_class_n": {
+          "metal": 0,
+          "organic_backbone": 0,
+          "terminal_H_halogen_on_C": 0,
+          "terminal_on_heteroatom": 0
+        },
+        "n_illegal_mutations": 0,
+        "n_substituent_geom_checked": 0,
+        "n_substituent_geom_ok": 0,
+        "mutation_pairs": {},
+        "composition_changed": false
+      }
+    },
+    {
+      "query_id": "r_m18__o1_o23__pcu__denovo",
+      "n_atoms": 62,
+      "d_min": 1.0625095886425,
+      "clash_free": true,
+      "n_valence_viol": 0,
+      "n_metal_cn_viol": 0,
+      "n_isolated": 0,
+      "valence_viol_frac": 0.0,
+      "metal_cn_viol_frac": 0.0,
+      "mut": {
+        "n_preserved": true,
+        "frac_atoms_mutated": 0.0,
+        "n_mutated": 0,
+        "mutated_by_class_frac_of_class": {
+          "metal": 0.0,
+          "organic_backbone": 0.0,
+          "terminal_H_halogen_on_C": 0.0,
+          "terminal_on_heteroatom": 0.0
+        },
+        "mutated_by_class_n": {
+          "metal": 0,
+          "organic_backbone": 0,
+          "terminal_H_halogen_on_C": 0,
+          "terminal_on_heteroatom": 0
+        },
+        "n_illegal_mutations": 0,
+        "n_substituent_geom_checked": 0,
+        "n_substituent_geom_ok": 0,
+        "mutation_pairs": {},
+        "composition_changed": false
+      }
+    },
+    {
+      "query_id": "r_m1__o10_o101__fsc__denovo",
+      "n_atoms": 87,
+      "d_min": 1.060519083343529,
+      "clash_free": true,
+      "n_valence_viol": 0,
+      "n_metal_cn_viol": 0,
+      "n_isolated": 0,
+      "valence_viol_frac": 0.0,
+      "metal_cn_viol_frac": 0.0,
+      "mut": {
+        "n_preserved": true,
+        "frac_atoms_mutated": 0.0,
+        "n_mutated": 0,
+        "mutated_by_class_frac_of_class": {
+          "metal": 0.0,
+          "organic_backbone": 0.0,
+          "terminal_H_halogen_on_C": 0.0,
+          "terminal_on_heteroatom": 0.0
+        },
+        "mutated_by_class_n": {
+          "metal": 0,
+          "organic_backbone": 0,
+          "terminal_H_halogen_on_C": 0,
+          "terminal_on_heteroatom": 0
+        },
+        "n_illegal_mutations": 0,
+        "n_substituent_geom_checked": 0,
+        "n_substituent_geom_ok": 0,
+        "mutation_pairs": {},
+        "composition_changed": false
+      }
+    },
+    {
+      "query_id": "r_m1__o3_o9__pcu__denovo",
+      "n_atoms": 113,
+      "d_min": 1.0574486683250068,
+      "clash_free": true,
+      "n_valence_viol": 0,
+      "n_metal_cn_viol": 0,
+      "n_isolated": 0,
+      "valence_viol_frac": 0.0,
+      "metal_cn_viol_frac": 0.0,
+      "mut": {
+        "n_preserved": true,
+        "frac_atoms_mutated": 0.0,
+        "n_mutated": 0,
+        "mutated_by_class_frac_of_class": {
+          "metal": 0.0,
+          "organic_backbone": 0.0,
+          "terminal_H_halogen_on_C": 0.0,
+          "terminal_on_heteroatom": 0.0
+        },
+        "mutated_by_class_n": {
+          "metal": 0,
+          "organic_backbone": 0,
+          "terminal_H_halogen_on_C": 0,
+          "terminal_on_heteroatom": 0
+        },
+        "n_illegal_mutations": 0,
+        "n_substituent_geom_checked": 0,
+        "n_substituent_geom_ok": 0,
+        "mutation_pairs": {},
+        "composition_changed": false
+      }
+    }
+  ]
+}

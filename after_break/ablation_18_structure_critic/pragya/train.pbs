@@ -1,0 +1,115 @@
+#!/bin/bash
+#PBS -N ab18_crit
+#PBS -P ai4sus.spons
+#PBS -q standard_ext
+#PBS -l walltime=48:00:00
+#PBS -l select=1:ncpus=8:ngpus=1:mem=128gb
+#PBS -j oe
+#PBS -o after_break/ablation_18_structure_critic/logs/stage2.log
+#
+# Full-structure trainable MPNN + energy critic. qsub from pipeline root.
+
+cd "${PBS_O_WORKDIR:-$PWD}"
+source pragya/common_env.sh
+source after_break/ablation_18_structure_critic/pragya/env.sh
+
+BACKBONE="${ABL18_BACKBONE:-escn}"
+case "$BACKBONE" in
+    mace)
+        CKPT="${MACE_CHECKPOINT:-}"
+        ENCODER_LR="${ABL18_ENCODER_LR:-1e-4}"
+        BATCH="${ABL18_BATCH:-4}"
+        TRAIN_PYTHON="$JOINT_PYTHON"
+        ;;
+    uma|lora_uma)
+        CKPT="${UMA_CHECKPOINT:?Set UMA_CHECKPOINT}"
+        ENCODER_LR="${ABL18_ENCODER_LR:-1e-5}"
+        BATCH="${ABL18_BATCH:-1}"
+        TRAIN_PYTHON="$JOINT_PYTHON"
+        ;;
+    escn)
+        CKPT="${ESCN_CHECKPOINT:?Set ESCN_CHECKPOINT}"
+        ENCODER_LR="${ABL18_ENCODER_LR:-1e-5}"
+        BATCH="${ABL18_BATCH:-1}"
+        TRAIN_PYTHON="${FAIRCHEM1_PYTHON:-$HOME/~scratch/Jatin/Proj1/cdvae_reproduction/miniconda_fairchem1/bin/python}"
+        ;;
+    equiformer_v2)
+        CKPT="${EQUIFORMER_V2_CHECKPOINT:?Set EQUIFORMER_V2_CHECKPOINT}"
+        ENCODER_LR="${ABL18_ENCODER_LR:-1e-5}"
+        BATCH="${ABL18_BATCH:-1}"
+        TRAIN_PYTHON="${FAIRCHEM1_PYTHON:-$HOME/~scratch/Jatin/Proj1/cdvae_reproduction/miniconda_fairchem1/bin/python}"
+        ;;
+    *)
+        echo "Unknown ABL18_BACKBONE=$BACKBONE (mace|uma|lora_uma|escn|equiformer_v2)"
+        exit 1
+        ;;
+esac
+
+if [ -n "$CKPT" ] && [ ! -f "$CKPT" ]; then
+    echo "Checkpoint missing: $CKPT"
+    exit 1
+fi
+if [ "$BACKBONE" = "mace" ] && [ -z "$CKPT" ]; then
+    echo "Set MACE_CHECKPOINT"
+    exit 1
+fi
+if [ ! -x "$TRAIN_PYTHON" ]; then
+    echo "Training python not executable: $TRAIN_PYTHON"
+    exit 1
+fi
+
+export ABL18_RUN_DIR="${ABL18_RUN_DIR:-$HYDRA_JOBS/singlerun/${ABL18_TAG}/${BACKBONE}_critic}"
+mkdir -p "$ABL18_RUN_DIR" "$ABL18_ROOT/logs"
+unset JOINT_FORCE_NEW_RUN FORCE_NEW_RUN ABL1_LOAD_INIT
+if [ -f "$ABL18_RUN_DIR/last.ckpt" ]; then
+    echo "Resuming from $ABL18_RUN_DIR/last.ckpt"
+else
+    export JOINT_FORCE_NEW_RUN=1
+fi
+
+CKPT_OVERRIDE=()
+if [ -n "$CKPT" ]; then
+    CKPT_OVERRIDE+=( "$(hydra_path_override model.encoder_checkpoint "$CKPT")" )
+fi
+
+pbs_banner "Ablation-18 structure critic backbone=$BACKBONE batch=$BATCH"
+"$TRAIN_PYTHON" -u diffcsp/run.py \
+  --config-dir "$SEQ_CONF_DIR" \
+  data=odac_nle150_joint \
+  model=ab18_structure_critic \
+  model.encoder_kind="$BACKBONE" \
+  model.encoder_lr="$ENCODER_LR" \
+  model.pool=attn \
+  "${CKPT_OVERRIDE[@]}" \
+  data.datamodule.datasets.train._target_=after_break.property_cloud.TaggedCrystDataset \
+  data.datamodule.datasets.val.0._target_=after_break.property_cloud.TaggedCrystDataset \
+  data.datamodule.datasets.test.0._target_=after_break.property_cloud.TaggedCrystDataset \
+  expname="${ABL18_TAG}-${BACKBONE}" \
+  "$(hydra_path_override hydra.run.dir "$ABL18_RUN_DIR")" \
+  data.datamodule.batch_size.train="$BATCH" \
+  data.datamodule.batch_size.val="$BATCH" \
+  data.datamodule.batch_size.test="$BATCH" \
+  data.datamodule.num_workers.train=4 \
+  data.datamodule.num_workers.val=2 \
+  data.datamodule.num_workers.test=2 \
+  data.train_max_epochs="$ABL18_MAX_EPOCHS" \
+  data.early_stopping_patience="$ABL18_ES_PATIENCE" \
+  train.early_stopping.verbose=true \
+  train.monitor_metric=val_loss \
+  train.monitor_metric_mode=min \
+  train.model_checkpoints.save_last=true \
+  train.pl_trainer.devices=1 \
+  train.pl_trainer.max_epochs="$ABL18_MAX_EPOCHS" \
+  train.pl_trainer.gradient_clip_val=1.0 \
+  train.pl_trainer.gradient_clip_algorithm=norm \
+  data.preprocess_workers=8 \
+  'logging.epoch_summary.metrics=[loss,property_loss,property_mae,n_loss,n_accuracy,lattice_loss,composition_loss,kld_loss,composition_top1,lattice_mae_lengths,lattice_mae_angles]' \
+  logging.wandb.mode="$WANDB_MODE" \
+  logging.wandb.group="${ABL18_TAG}" \
+  logging.wandb.name="ab18-${BACKBONE}-critic"
+status=$?
+if [ $status -ne 0 ]; then
+    echo "exited $status — resubmit to resume"
+    exit $status
+fi
+pbs_banner "Ablation-18 structure critic done ($BACKBONE)"

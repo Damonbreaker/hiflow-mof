@@ -1,0 +1,35 @@
+#!/bin/bash
+#PBS -N ab19_an
+#PBS -P ai4sus.spons
+#PBS -q standard_ext
+#PBS -l walltime=12:00:00
+#PBS -l select=1:ncpus=8:mem=64gb
+#PBS -j oe
+#PBS -o after_break/ablation_19_atommof_bb/logs/analyze.log
+#
+# 19a neighbor vs true overlap. qsub from pipeline root.
+
+cd "${PBS_O_WORKDIR:-$PWD}"
+source pragya/common_env.sh
+source after_break/ablation_19_atommof_bb/pragya/env.sh
+
+test -f "$ABL19_CLOUD" || { echo "Missing cloud $ABL19_CLOUD"; exit 1; }
+test -f "$ABL19_QUERY_CSV" || { echo "Missing $ABL19_QUERY_CSV"; exit 1; }
+
+PY="${JOINT_PYTHON:-python}"
+OUT="$ABL19_RESULTS/bb_overlap.json"
+SAME_N_FLAG=()
+if [ "${ABL19_SAME_N:-1}" = "1" ]; then
+    SAME_N_FLAG=(--same-n)
+fi
+
+pbs_banner "Ablation-19a BB/chemistry overlap"
+"$PY" -u after_break/scripts/analyze_bb_overlap.py \
+    --cloud "$ABL19_CLOUD" \
+    --query-csv "$ABL19_QUERY_CSV" \
+    --train-csv "$ABL19_TRAIN_CSV" \
+    --out "$OUT" \
+    --k "$ABL19_K" \
+    --max-queries "${ABL19_MAX_QUERIES:-500}" \
+    "${SAME_N_FLAG[@]}"
+pbs_banner "Ablation-19a done → $OUT"

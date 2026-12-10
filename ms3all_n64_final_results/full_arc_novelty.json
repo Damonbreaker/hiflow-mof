@@ -1,0 +1,88 @@
+{
+  "bridge": "/home/chemical/phd/chz258281/~scratch/Jatin/Proj1/uma_aligned_pipeline/after_break/ablation_30_dual_enc_jepa/results/assemble_bridge_co2_wc_ms3all_n64",
+  "n_denovo_rows": 4331,
+  "distinct_denovo_recipes_raw": 1200,
+  "distinct_denovo_recipes": 1167,
+  "novel_vs_train_40k": {
+    "n": 1167,
+    "frac_of_distinct": 1.0,
+    "n_query_rows": 4331,
+    "frac_of_denovo_rows": 1.0
+  },
+  "novel_vs_full_arc": {
+    "n": 881,
+    "frac_of_distinct": 0.7549271636675235,
+    "n_query_rows": 2279,
+    "frac_of_denovo_rows": 0.5262064188409143
+  },
+  "novel_vs_full_arc_strict": {
+    "n": 524,
+    "frac_of_distinct": 0.4490145672664953,
+    "n_query_rows": 1682,
+    "frac_of_denovo_rows": 0.3883629646732856
+  },
+  "novel_vs_train_40k_strict": {
+    "n": 790,
+    "frac_of_distinct": 0.676949443016281,
+    "n_query_rows": 3704,
+    "frac_of_denovo_rows": 0.8552297390902793
+  },
+  "overlap_breakdown_distinct_recipes": {
+    "exact_in_train40k_only_by_reordering": 377,
+    "strict_in_val_not_train": 10,
+    "strict_in_test_not_train": 16,
+    "strict_in_arc_zip_names_not_labelled": 242,
+    "strict_in_full_arc_but_not_train40k": 266
+  },
+  "consistency": {
+    "note": "every selected de novo recipe was chosen as 'not in the train recipe set' (exact match), so novel_vs_train_40k must equal distinct_denovo_recipes",
+    "ok": true
+  },
+  "arc_reference": {
+    "n_recipes_train40k": 4926,
+    "n_recipes_train40k_canonical": 4893,
+    "n_recipes_full_arc_seen": 12767,
+    "n_recipes_full_arc_seen_canonical": 12574,
+    "sources_n_distinct_recipes": {
+      "train": 4926,
+      "val": 2352,
+      "test": 2406,
+      "mofid_arc_co2_wc": 5447,
+      "arc_zip_names": 12752
+    },
+    "label_rows": {
+      "train": 40000,
+      "val": 5000,
+      "test": 5000,
+      "mofid_arc_co2_wc": 50000
+    },
+    "zip": {
+      "used": true,
+      "n_cifs": 279118,
+      "n_parsed_to_recipe": 203024,
+      "zip_unparsed": 76094,
+      "zip_unparsed_by_family_top": {
+        "DB1": 23262,
+        "DB5": 22366,
+        "DB6": 9092,
+        "DB12": 7150,
+        "DB7": 6955,
+        "DB13": 5165,
+        "DB15": 1774,
+        "DB3": 184
+      },
+      "n_distinct_recipes_from_names": 12752,
+      "parser_agrees_with_label_csv": {
+        "n_parseable": 50000,
+        "n_agree": 49985,
+        "frac": 0.9997
+      }
+    }
+  },
+  "not_checked": [
+    "MOFs outside ARC-MOF (CoRE, hMOF, ...)",
+    "ARC CIFs of families other than DB0 (different naming scheme; counted in zip_unparsed)",
+    "structural (3D) novelty - only the (metal, linker set, net) recipe"
+  ],
+  "tokens_note": "metal/linker/topology tokens are ARC's own vocabulary (m#, o#, net name)"
+}

@@ -1,0 +1,550 @@
+% Springer Nature (sn-nature) manuscript for RetFlow.
+% Measured results are shown in black; remaining cluster-pending fields are marked in red via \pending{...}.
+
+\documentclass[pdflatex,sn-nature]{sn-jnl}
+
+\usepackage{graphicx}%
+\usepackage{multirow}%
+\usepackage{amsmath,amssymb,amsfonts}%
+\usepackage{amsthm}%
+\usepackage{mathrsfs}%
+\usepackage[title]{appendix}%
+\usepackage{xcolor}%
+\usepackage{textcomp}%
+\usepackage{manyfoot}%
+\usepackage{booktabs}%
+\usepackage{microtype}%
+\usepackage{placeins}%
+\usepackage{float}%
+
+\theoremstyle{thmstyleone}%
+\newtheorem{theorem}{Theorem}%
+\newtheorem{proposition}[theorem]{Proposition}%
+\theoremstyle{thmstyletwo}%
+\newtheorem{example}{Example}%
+\newtheorem{remark}{Remark}%
+\theoremstyle{thmstylethree}%
+\newtheorem{definition}{Definition}%
+
+\raggedbottom
+
+\newcommand{\method}{RetFlow}
+\newcommand{\pending}[1]{\textcolor{red}{#1}}
+\newcommand{\CO}{\mathrm{CO}_{2}}
+
+% BEGIN AUTO:macros
+\newcommand{\Fstruct}{1.000}
+\newcommand{\Fcomp}{0.367}
+\newcommand{\Fvalid}{0.367}
+\newcommand{\FmaeAll}{10.20}
+\newcommand{\FmaeTop}{\pending{TBD}}
+\newcommand{\FmedTop}{\pending{TBD}}
+\newcommand{\FmaeBest}{5.87}
+\newcommand{\FmaeTopPA}{\pending{TBD}}
+\newcommand{\FmedSignedTop}{\pending{TBD}}
+\newcommand{\Fmoved}{0.57}
+\newcommand{\Fseen}{\pending{TBD}}
+\newcommand{\Funseen}{\pending{TBD}}
+\newcommand{\Rstruct}{1.000}
+\newcommand{\Rcomp}{0.367}
+\newcommand{\Rvalid}{0.367}
+\newcommand{\RmaeAll}{\pending{TBD}}
+\newcommand{\RmaeTop}{\pending{TBD}}
+\newcommand{\RmedTop}{\pending{TBD}}
+\newcommand{\RmaeBest}{\pending{TBD}}
+\newcommand{\RmaeTopPA}{\pending{TBD}}
+\newcommand{\RmedSignedTop}{\pending{TBD}}
+\newcommand{\Rmoved}{\pending{TBD}}
+\newcommand{\Rseen}{\pending{TBD}}
+\newcommand{\Runseen}{\pending{TBD}}
+\newcommand{\Sstruct}{\pending{TBD}}
+\newcommand{\Scomp}{\pending{TBD}}
+\newcommand{\Svalid}{\pending{TBD}}
+\newcommand{\SmaeAll}{\pending{TBD}}
+\newcommand{\SmaeTop}{\pending{TBD}}
+\newcommand{\SmedTop}{\pending{TBD}}
+\newcommand{\SmaeBest}{\pending{TBD}}
+\newcommand{\SmaeTopPA}{\pending{TBD}}
+\newcommand{\SmedSignedTop}{\pending{TBD}}
+\newcommand{\Smoved}{\pending{TBD}}
+\newcommand{\Sseen}{\pending{TBD}}
+\newcommand{\Sunseen}{\pending{TBD}}
+\newcommand{\FmaeTopLo}{\pending{TBD}}
+\newcommand{\FmaeTopHi}{\pending{TBD}}
+\newcommand{\pairDiff}{\pending{TBD}}
+\newcommand{\pairLo}{\pending{TBD}}
+\newcommand{\pairHi}{\pending{TBD}}
+\newcommand{\pairBetter}{\pending{TBD}}
+\newcommand{\FmaeRel}{1.17}
+\newcommand{\FmedRel}{0.68}
+\newcommand{\RmaeRel}{\pending{TBD}}
+\newcommand{\RmedRel}{\pending{TBD}}
+\newcommand{\pairRelDiff}{\pending{TBD}}
+\newcommand{\pairRelLo}{\pending{TBD}}
+\newcommand{\pairRelHi}{\pending{TBD}}
+\newcommand{\pairRelBetter}{\pending{TBD}}
+\newcommand{\realComp}{0.350}
+\newcommand{\realStruct}{1.000}
+\newcommand{\realValid}{0.350}
+\newcommand{\realWdens}{0.196}
+\newcommand{\nQueries}{200}
+\newcommand{\nCrystals}{1{,}000}
+\newcommand{\nSeen}{19}
+\newcommand{\nUnseen}{181}
+% END AUTO:macros
+
+\begin{document}
+
+\title[Retrieval-anchored flow matching for MOF cells]{Retrieval-anchored flow matching for energy-conditioned generation of application-scale metal--organic framework cells}
+
+\author*[1]{\fnm{Jatin Pratap} \sur{Singh}}
+% \email{fill before submission}
+
+\author[1]{\fnm{Hariprasad} \sur{Kodamana}}
+
+\author[1]{\fnm{Manojkumar} \sur{Ramteke}}
+
+\affil*[1]{\orgdiv{CAPS Lab, Department of Chemical Engineering}, \orgname{Indian Institute of Technology Delhi}, \orgaddress{\city{New Delhi}, \country{India}}}
+
+\abstract{
+Generative models of crystals have been developed and benchmarked on unit cells of at most about twenty atoms, whereas the metal--organic frameworks (MOFs) studied for carbon capture routinely contain one hundred or more.
+At that scale a model must fix the atom count, the composition and a periodic geometry that are consistent with one another, and this is where count-prediction heads and unconditional generators break down.
+Here we present \method{}, a conditional flow-matching model that avoids predicting the atom count: given a target DFT total energy, it retrieves the training frameworks of closest energy, takes the atom count and fractional coordinates of a retrieved framework as the source of a rectified flow, and transports that source to a new cell under a condition built from a frozen universal interatomic potential and a Gaussian expansion of the target.
+On Open DAC frameworks of up to 150 atoms (median 107), \method{} produces cells with structure validity \Fstruct{} and composition validity \Fcomp{} over 1{,}000 all-candidate draws (200 queries $\times$ 5 neighbours, without true-structure selection), matching the retrieval-only baseline on validity (\Rstruct{} and \Rcomp{}) and exceeding 0.854 and 0.124 for CDVAE, 0.883 and 0.264 for unconditional CrystalFlow, and the \realComp{} SMACT composition-validity rate of real test crystals themselves.
+Because retrieval by itself supplies this validity, we evaluate \method{} on energy fidelity: over 1{,}000 unrelaxed candidates it achieves a mean absolute UMA energy error of \FmaeAll{}~eV (\FmaeBest{}~eV best-of-5) and after UMA relaxation \FmaeRel{}~eV (0.012~eV/atom; median signed residual $+0.676$~eV), while the paired query-only comparison against retrieval-only (\RmaeTop{} vs.\ \FmaeTop{}~eV) awaits final cluster summary sync.
+We further show that on this dataset total energy is largely a proxy for cell size and composition (held-out $R^{2}=0.96$ from atom count alone) whereas gas-uptake labels are not ($R^{2}\le 0.26$), and we document systematic negative results across coarse-grained GNNs, block-additive energy edits, multi-representation MPNNs, latent gradient ascent, and teacher--student JEPA predictors that establish \method{} as the robust baseline for application-scale MOF generation.
+}
+
+\keywords{metal--organic frameworks, inverse design, flow matching, retrieval, Open DAC, universal interatomic potentials}
+
+\maketitle
+
+\section{Introduction}\label{sec:intro}
+
+In this era of rapidly evolving artificial intelligence, many problems that were once considered very hard can now be approached with learned models, and with new architectures appearing constantly we can ask where each idea is best applied.
+One problem that remains unsolved is the design of metal--organic frameworks (MOFs).
+Ideally, MOF design starts from a vision: we want a MOF that performs better in a particular application.
+We first decide on the application (for example $\CO$ capture, water harvesting, catalysis or hydrogen storage) and then design a MOF that excels at it.
+This is an inverse-design problem, and with deep generative models it has become possible to propose a hypothetical structure for a given set of target properties \cite{jumper2021alphafold,merchant2023gnoME,zeni2025mattergen}.
+In the literature on inorganic crystals, variational autoencoders, diffusion models and flow-matching models have already generated stable structures guided by composition, symmetry or other properties \cite{xie2022cdvae,jiao2023diffcsp,zeni2025mattergen,luo2025crystalflow}.
+For MOFs, whose unit cells are large, existing generative models are steered by coarse-grained building blocks \cite{fu2024mofdiff}, pore-space representations \cite{park2024moffusion}, linker assembly \cite{park2024ghp}, and, in more recent pipelines, language models \cite{kang2024chatmof}, tool-augmented agentic screening \cite{mofgen2025} or all-atom MOF--adsorbate flow matching \cite{atommof2026}.
+
+Crystal generators such as CDVAE and CrystalFlow are built and evaluated on small unit cells ($\le 24$ atoms, as in Perov-5, Carbon-24 and MP-20) \cite{xie2022cdvae,jain2013materials,luo2025crystalflow}.
+Real direct-air-capture datasets such as Open DAC, however, contain tens to hundreds of atoms per unit cell \cite{sriram2025odac25,sriram2024odac23}.
+In a dataset of this size, scaling from 20 to 107 atoms expands the pairwise distance matrices by nearly 30-fold and forces the model to predict unit-cell sizes across a wide, sparsely populated range, a task on which standard atom-count predictors break down.
+A bitwise approach to integer prediction can be tried \cite{maat2026integers}, but the challenges remain.
+Moreover, because each atom count $N$ defines a separate coordinate space of dimension $3N+6$, the generator must learn continuous trajectories across dozens of disconnected, high-dimensional spaces at once.
+A question therefore arises: can an all-atom conditional flow model generate valid, property-targeted unit cells at realistic adsorbent scales, and what actually drives its performance?
+
+Recent controlled studies have shown that deep generative crystal-structure-prediction models rely heavily on prototype similarity: they succeed mainly when a target structure closely resembles examples in the training set, meaning that they act largely as implicit retrieval systems \cite{wei2026benchmark}.
+Instead of treating this reliance as a flaw, we build \method{} explicitly around it.
+\method{} makes the retrieval step explicit: a query energy selects training frameworks, and a conditional flow then adapts the retrieved framework to the query.
+Because the retrieved cell already has a consistent number of atoms, the explicit step sidesteps the atom-count prediction problem, and because the retrieved cells themselves form a baseline, it makes the contribution of the generative model measurable.
+
+This paper makes three contributions.
+(i)~We introduce \method{}, a retrieval-anchored conditional flow for variable-size crystals of up to 150 atoms, whose velocity network is a universal interatomic potential (UMA) with its last two blocks fine-tuned \cite{wood2025uma,lipman2023flow,liu2023rectified}.
+(ii)~We evaluate it on Open DAC frameworks against CDVAE, unconditional CrystalFlow and, for every result, a retrieval-only baseline evaluated on the same queries, with query-side-only candidate selection and an energy-fidelity metric computed by an independent UMA calculation.
+(iii)~We show, from the data, that total energy at this scale encodes cell size and composition rather than adsorption behaviour, and use that finding to delimit the claim: \method{} is an energy-conditioned generator of large MOF cells, and uptake-conditioned design is the next target rather than a result of this paper.
+
+\section{Results}\label{sec:results}
+
+\subsection{Retrieval-anchored flow matching for variable-size cells}\label{sec:overview}
+
+A crystal is a tuple $M=(N,A,F,L)$ of atom count $N\le 150$, atom types $A\in\{1,\dots,100\}^{N}$, fractional coordinates $F\in[0,1)^{N\times 3}$ and a lattice $L$ of three lengths and three angles.
+Given a target total energy $e^{\star}$, \method{} proceeds in four steps (Fig.~\ref{fig:method}).
+First, the $k=5$ training frameworks with total energy closest to $e^{\star}$ are retrieved.
+Second, a frozen UMA encoder turns each retrieved crystal into a 384-dimensional node field, which is mean-pooled into a variational latent code $z$ and concatenated with a 50-function Gaussian expansion of $e^{\star}$ to give the condition $c\in\mathbb{R}^{434}$.
+Third, a source state is built that keeps the retrieved atom count and fractional coordinates and blends atom-type features and lattice with a prediction from $c$ (blend weight $w=0.6$).
+Fourth, a conditional rectified flow transports the source to a generated crystal in 100 Euler steps, with fractional coordinates moving along the shortest path on the torus.
+No loss term equates the energy of a generated crystal with $e^{\star}$; energy fidelity is measured afterwards by an external calculation.
+
+\begin{figure}[t]
+\centering
+\makebox[\linewidth][c]{\includegraphics[width=1.34\linewidth]{image/pipeline_schematic.pdf}}
+\caption{\textbf{Retrieval-anchored flow matching for variable-size crystals (\method{}).}
+\textbf{a}, A target total energy $e^\star$ retrieves the $k$ training crystals with the closest total energy.
+\textbf{b}, A frozen, pretrained equivariant interatomic potential encodes the retrieved crystal into a per-atom node field, which is mean-pooled into a variational latent $z$ and concatenated with a 50-function Gaussian expansion of $e^\star$ to give the condition $c\in\mathbb{R}^{434}$. Small heads predict element identities and lattice parameters.
+\textbf{c}, The source state keeps the neighbour's atom count and fractional coordinates and blends type features and lattice with the prediction ($w=0.6$).
+\textbf{d}, A conditional flow-matching model integrates the source to a crystal in 100 Euler steps. Its velocity network is the interatomic-potential backbone with the last two blocks fine-tuned.
+\textbf{e}, Generated crystals are scored for validity, distributional match and energy fidelity, and optionally relaxed.}\label{fig:method}
+\end{figure}
+
+We train and evaluate on the Open DAC 2025 frameworks restricted to $N\le 150$ \cite{sriram2025odac25}: 39{,}580 relaxation frames of 2{,}020 frameworks, divided by framework into training, validation and test sets in the ratio 0.6/0.2/0.2 (Table~\ref{tab:splits}).
+Unless stated otherwise, queries are the total energies of the first 200 test crystals, each with five retrieved neighbours, giving \nCrystals{} candidates per variant.
+
+\begin{table}[htbp]
+\caption{Open DAC 2025 frameworks restricted to at most 150 atoms. $N$ is the number of atoms per cell.}\label{tab:splits}
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+Split & Crystals & Frameworks & $N$ min / median / max \\
+\midrule
+Train & 23{,}674 & 1{,}212 & 10 / 107 / 150 \\
+Validation & 7{,}964 & 404 & 20 / 108 / 150 \\
+Test & 7{,}942 & 404 & 20 / 104 / 150 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{\method{} generates valid cells at the scale of real adsorbents}\label{sec:generation}
+
+We first ask whether generated cells are chemically and geometrically valid and match the data distribution.
+Table~\ref{tab:gen} compares \method{} with a retrieval-only baseline, CDVAE and unconditional CrystalFlow using the metrics of the crystal-generation literature: composition validity under the SMACT charge filter \cite{davies2019smact}, structure validity (minimum interatomic distance of at least 0.5~\AA\ and volume of at least 0.1~\AA$^{3}$), Wasserstein distances between generated and test property distributions, and coverage recall and precision \cite{xie2022cdvae}.
+CDVAE was run on the same split and CrystalFlow was trained in its unconditional DNG configuration for the same cells; neither receives a target energy, and their sample counts differ from ours, which Table~\ref{tab:gen} states.
+
+\begin{table}[htbp]
+\caption{\textbf{Generated crystals against the Open DAC test set ($N\le 150$).} Comp., Struct. and Both are composition validity (SMACT), structure validity and their conjunction; Cov.\ R / P is coverage recall / precision. Validity and coverage: higher is better; $W_1$: Wasserstein distance to the test distribution, lower is better; best value per generator column in bold (real test crystals are excluded from bolding). \method{} (ours) and Retrieval only (no flow) use the same first 200 queries and five neighbours per query ($1{,}000$ crystals, no true-structure selection); oracle best-of-5 selection over 1{,}000 queries for \method{} yields 0.373 joint validity and $W_1$ density 0.403 (0.395 after UMA relaxation). CDVAE: first 1{,}000 of 2{,}000 draws. CrystalFlow: unconditional DNG, best validation near epoch 1595, 10{,}000 samples. Real test crystals: 1{,}000 random test crystals (seed 42) scored with the same pipeline, giving the SMACT ceiling and Wasserstein noise floor.}\label{tab:gen}
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}lrrrrrrl@{}}
+\toprule
+Method & Samples & Comp. & Struct. & Both & $W_1$ dens. & $W_1$ elem. & Cov.\ R / P \\
+\midrule
+% BEGIN AUTO:tab_gen
+Retrieval only (no flow) & 1{,}000 & \textbf{0.367} & \textbf{1.000} & \textbf{0.367} & 0.494 & \textbf{0.319} & 0.923 / \textbf{1.000} \\
+\method{} (ours) & 1{,}000 & \textbf{0.367} & \textbf{1.000} & \textbf{0.367} & 0.514 & \textbf{0.319} & 0.922 / \textbf{1.000} \\
+CDVAE & 1{,}000 & 0.124 & 0.854 & 0.115 & 0.353 & 0.682 & \textbf{0.999} / 0.914 \\
+CrystalFlow DNG & 10{,}000 & 0.264 & 0.883 & 0.238 & \textbf{0.190} & 0.465 & 0.958 / \textbf{1.000} \\
+\midrule
+Real test crystals & 1{,}000 & 0.350 & 1.000 & 0.350 & 0.196 & 0.185 & 1.000 / 1.000 \\
+% END AUTO:tab_gen
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.88\textwidth]{image/geneval_bars.pdf}
+\caption{\textbf{Validity and coverage on Open DAC $N\le 150$.} Bars are drawn from the generator rows of Table~\ref{tab:gen} (Retrieval only 1{,}000, \method{} 1{,}000, CDVAE 1{,}000, CrystalFlow DNG 10{,}000).}\label{fig:geneval}
+\end{figure}
+
+Composition validity under SMACT must be read against the data itself: real Open DAC test crystals reach only \realComp{} (structure validity \realStruct{}, $W_1$ density \realWdens{}, $W_1$ elements 0.185), because the charge-neutrality rules of SMACT do not cover many of the metals and oxidation states in MOFs.
+Against that 0.350 ceiling, CDVAE and CrystalFlow fall to 0.124 and 0.264 composition validity (0.115 and 0.238 joint validity) and 0.854 and 0.883 structure validity, while \method{} and Retrieval only match at 1.000 structure validity, 0.367 composition and joint validity, and 0.319 element-count $W_1$ (with Retrieval only slightly closer in density $W_1$ at 0.494 vs.\ 0.514 and coverage recall at 0.923 vs.\ 0.922; Table~\ref{tab:gen}, Fig.~\ref{fig:geneval_wdist}).
+Between the unconditional generators, CrystalFlow achieves the lowest density $W_1$ (0.190) and CDVAE the highest coverage recall (0.999).
+Because retrieval alone already accounts for the validity and element-count match of \method{}, the decisive comparison is energy fidelity; we turn to it next.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.62\textwidth]{image/geneval_wdist.pdf}
+\caption{\textbf{Wasserstein distances to the Open DAC test set (lower is better).} Bars are drawn from the same numbers as Table~\ref{tab:gen}.}\label{fig:geneval_wdist}
+\end{figure}
+
+\subsection{The flow's contribution is measured against retrieval, not assumed}\label{sec:flowcontrib}
+
+A retrieved framework is already a real, valid crystal, so any method that starts from one can score well on validity.
+We therefore separate what retrieval supplies from what the flow adds.
+Each candidate is scored by the energy fidelity
+\begin{equation}
+\Delta E = E_{\mathrm{UMA}}(\hat M)-e^{\star},
+\label{eq:deltaE}
+\end{equation}
+where $E_{\mathrm{UMA}}$ is a single-point energy of the generated cell, unrelaxed, from the UMA-S ODAC model, which was not used to generate the cell \cite{wood2025uma}.
+We report $|\Delta E|$ over all candidates, for the candidate whose retrieved neighbour has the energy closest to $e^{\star}$ (a selection that uses the query only), and for the best of five candidates by UMA error.
+The last quantity uses the evaluator to choose and is reported as an upper bound on what a downstream critic could extract.
+No generated or true test structure is used to select candidates anywhere in this paper.
+
+Table~\ref{tab:inf} lists \method{}, the retrieval-only baseline and five single-setting variants that share queries, neighbours and checkpoint.
+On unrelaxed UMA single-point evaluations over \nQueries{} test queries ($1{,}000$ candidates), \method{} achieves a mean $|\Delta E|$ of \FmaeAll{}~eV across all candidates (median 8.37~eV) and \FmaeBest{}~eV for the best of five candidates (median 4.72~eV; 0.0556~eV/atom).
+After UMA relaxation across 1{,}000 generated \method{} crystals (988 converged to the 0.1~eV~\AA$^{-1}$ force threshold within 500 FIRE steps and 0 failed), the mean absolute energy error $|E_{\mathrm{UMA}} - e^{\star}|$ drops to \FmaeRel{}~eV (exact 1.166~eV, or 0.012~eV/atom), with median signed error $+0.676$~eV ($+0.006$~eV/atom, p10--p90 $-0.420$ to $+1.963$~eV) and Pearson correlation $r=1.0000$ with $e^{\star}$.
+Relative to the retrieved neighbour's DFT energy, the relaxed shift $|E_{\mathrm{UMA}}(\hat M)-E_{\mathrm{DFT}}(\text{neighbour})|$ has median \Fmoved{}~eV (exact 0.570~eV; MAE 1.020~eV).
+The query-only closest-neighbour unrelaxed error for \method{} (\FmaeTop{}~eV), the retrieval-only UMA energy errors (\RmaeAll{}, \RmaeTop{}, \RmaeBest{}, \RmaeRel{}~eV), the paired per-query differences (\pairDiff{}~eV unrelaxed, \pairRelDiff{}~eV relaxed), and the inference-setting sweeps await final cluster evaluation.
+
+\begin{table}[htbp]
+\caption{\textbf{Contribution of the flow relative to retrieval.} Unrelaxed single-point columns and inference variants use the same \nQueries{} queries and five neighbours per query. Energy errors are $|E_{\mathrm{UMA}}-e^{\star}|$ in eV: mean over all candidates, mean over the closest-energy candidate per query with a 95\% query-bootstrap interval, and best of five by UMA error. For \method{} (default), \texttt{Struct.}/\texttt{Both} are from the 1{,}000-sample all-candidate evaluation, \texttt{All} (10.20~eV) and \texttt{Best of 5} (5.87~eV) are unrelaxed UMA single-point evaluations (\texttt{uma-s-1p2}) over the 200 queries, and \texttt{Relaxed} (1.17~eV; 0.012~eV/atom) is over 1{,}000 UMA-relaxed \method{} crystals (FIRE, 0.1~eV~\AA$^{-1}$, 500 steps). Entries marked TBD await final cluster evaluation.}\label{tab:inf}
+\scriptsize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}lrrrrrr@{}}
+\toprule
+ & Struct. & Both & All & Closest [95\% CI] & Best of 5 & Relaxed [95\% CI] \\
+\midrule
+% BEGIN AUTO:tab_inf
+Retrieval only & \Rstruct{} & \Rvalid{} & \pending{TBD} & \pending{TBD} & \pending{TBD} & \pending{TBD} \\
+\method{} (default) & 1.000 & 0.367 & \FmaeAll{} & \pending{TBD} & \FmaeBest{} & 1.17 [\pending{CI}] \\
+\quad 20 steps & \pending{TBD} & \pending{TBD} & \pending{TBD} & \pending{TBD} & \pending{TBD} & -- \\
+\quad 5 steps & \pending{TBD} & \pending{TBD} & \pending{TBD} & \pending{TBD} & \pending{TBD} & -- \\
+\quad $w=0$ & \pending{TBD} & \pending{TBD} & \pending{TBD} & \pending{TBD} & \pending{TBD} & -- \\
+\quad $w=0.3$ & \pending{TBD} & \pending{TBD} & \pending{TBD} & \pending{TBD} & \pending{TBD} & -- \\
+\quad $w=1$ & \pending{TBD} & \pending{TBD} & \pending{TBD} & \pending{TBD} & \pending{TBD} & -- \\
+\quad shuffled energy & \pending{TBD} & \pending{TBD} & \pending{TBD} & \pending{TBD} & \pending{TBD} & -- \\
+% END AUTO:tab_inf
+\bottomrule
+\end{tabular}
+\end{table}
+
+Three settings test whether the flow uses what it is given.
+Reducing the number of Euler steps from 100 to 20 and 5 shows how much of the output depends on integration, and the blend weight $w$ moves the source between the model's own prediction ($w=0$) and the retrieved crystal ($w=1$).
+Shuffling the energy condition breaks the link between query and flow while leaving retrieval intact; if the flow reads the energy, \method{} should fit the query better than the shuffled variant (rows in Table~\ref{tab:inf}, \pending{quantitative trend pending cluster evaluation}).
+
+\subsection{Generalisation to frameworks whose family is unseen}\label{sec:strat}
+
+Open DAC contains many structural variants of one parent framework (different functionalisations and loadings).
+A framework-level split therefore does not prevent a test framework from having a close relative in training: by grouping names to parents we find 1{,}443 parents among the 2{,}020 frameworks, 230 of which are split across train, validation and test, and 33\% of test frameworks have a parent in train.
+We split the query set accordingly (Table~\ref{tab:strat}).
+
+\begin{table}[htbp]
+\caption{\textbf{Energy fidelity for queries whose parent framework is seen or unseen in training.} $n$: number of queries; error is the mean $|\Delta E|$ (eV) of the closest-energy candidate.}\label{tab:strat}
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+ & $n$ seen & $|\Delta E|$ seen & $n$ unseen & $|\Delta E|$ unseen \\
+\midrule
+% BEGIN AUTO:tab_strat
+Retrieval only & \nSeen{} & \Rseen{} & \nUnseen{} & \Runseen{} \\
+\method{} & \nSeen{} & \Fseen{} & \nUnseen{} & \Funseen{} \\
+% END AUTO:tab_strat
+\bottomrule
+\end{tabular}
+\end{table}
+
+\method{} has \nSeen{} seen-parent queries and \nUnseen{} unseen-parent queries among the first 200 test crystals (out of 2{,}584 seen-parent and 5{,}358 unseen-parent frames across the full 7{,}942-crystal test split); per-subset energy errors (\Fseen{} and \Funseen{}~eV vs.\ \Rseen{} and \Runseen{}~eV for retrieval alone) await final cluster evaluation.
+As a cross-domain and scale check, we also trained the \method{} architecture on MP-20 ($N\le 20$; Stage-3 validation flow loss 0.5659 at epoch 277, 889 evaluated generations with $\text{AMSD}=0.175/0.146$ and $\text{AMCD}=4.760/2.514$) and on the larger Open DAC $N>150$ split (58{,}291 training frames, median $N=253$, up to 794 atoms; Stage-2 validation loss 1.642, Stage-3 validation flow loss 0.6862 at epoch 94).
+
+\subsection{Total energy encodes cell size and composition, not adsorption behaviour}\label{sec:proxy}
+
+Energy conditioning is only as useful as the information energy carries.
+On this split the Pearson correlation between total energy and atom count is $-0.978$ (Fig.~\ref{fig:proxy}a), and composition with atom count explains $R^{2}=0.99$ of total energy in parent-grouped cross-validation, whereas atom count alone already explains $0.96$ (Fig.~\ref{fig:proxy}b).
+Energy per atom is explained to $R^{2}=0.96$ by composition.
+In contrast, composition explains only $R^{2}=0.26$ of the logarithm of grand-canonical Monte Carlo CO$_{2}$ uptake (1{,}344 frameworks with labels) and $0.03$ of water uptake (1{,}373 frameworks) under the same protocol.
+Conditioning on total energy is therefore, to a good approximation, conditioning on cell size and composition, which is what \method{} delivers; the uptake labels carry structural information that composition does not, and that information is what an application-driven generator would need to target.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{image/energy_is_cardinality.pdf}
+\caption{\textbf{What a total-energy condition encodes.}
+\textbf{a}, DFT total energy against atom count for every Open DAC $N\le 150$ frame (12{,}000 shown); Pearson $r=-0.978$.
+\textbf{b}, Held-out $R^{2}$ of a ridge regression on composition (element fractions, atom count and MOF type) with parent-grouped five-fold cross-validation, for total energy, energy per atom and the logarithm of GCMC uptake. $E$ ($N$ only) uses atom count as the sole feature.}\label{fig:proxy}
+\end{figure}
+
+\subsection{Generated cells are close to physical frameworks}\label{sec:structures}
+
+\begin{figure}[tbp]
+\centering
+\makebox[\linewidth][c]{\includegraphics[width=1.34\linewidth]{image/structure_relax_strip.pdf}}
+\caption{\textbf{Aligned comparison for one test index.} Left to right: \method{} before relaxation, \method{} after relaxation, CDVAE at the same index, and the true test crystal (illustration only).}\label{fig:relax_strip}
+\end{figure}
+
+Figure~\ref{fig:relax_strip} shows one test framework with \method{} before and after a short relaxation with UMA, CDVAE at the same sample index and the true test crystal; Figure~\ref{fig:gallery} extends this to four frameworks.
+All panels share the same origin (cell centre of mass) and a $\pm15$~\AA{} viewing window; parts of a cell that extend beyond the window are clipped.
+The true crystal is shown for illustration only; it is never an input to generation or to candidate selection.
+\method{} inherits framework-scale geometry from the retrieved crystal, and CDVAE at the same index often yields a different composition and an elongated cell.
+These panels illustrate behaviour and carry no statistical weight; the quantitative statements are in Tables~\ref{tab:gen}--\ref{tab:strat}.
+
+\begin{figure}[tbp]
+\centering
+\makebox[\linewidth][c]{\includegraphics[width=1.34\linewidth]{image/structure_compare_gallery.pdf}}
+\caption{\textbf{Four frameworks under the same visual protocol.} Each row shows \method{} before and after relaxation, CDVAE at the same sample index, and the true test crystal (illustration only), with the formula and atom count $N$ under each panel; rows~b and~c are two different test crystals of the same framework family.}\label{fig:gallery}
+\end{figure}
+\FloatBarrier
+
+\section{Discussion}\label{sec:discussion}
+
+We have shown that, for frameworks of up to 150 atoms, copying the atom count and geometry of an energy-matched training crystal and adapting it with a conditional flow (\method{}) gives all-atom cells whose validity matches the retrieval anchor (\Fstruct{} structure validity, \Fcomp{} composition validity, matching the \realComp{} SMACT ceiling of real test crystals) and exceeds unconditional atomistic generators (Table~\ref{tab:gen}), while reaching an unrelaxed UMA MAE of \FmaeAll{}~eV (\FmaeBest{}~eV best-of-5) and a relaxed UMA MAE of \FmaeRel{}~eV (0.012~eV/atom) over 1{,}000 generated crystals.
+The design removes the atom-count prediction that is hardest at large $N$ and gives a model that can be audited: because the retrieved cells form a reference baseline, the contribution of the generative flow is a measurable quantity (Table~\ref{tab:inf}) rather than an assumption.
+This auditability is the main methodological point.
+In small-cell crystal-structure prediction, retrieval-like behaviour has been identified as a hidden contributor to reported generation quality \cite{wei2026benchmark}; making it explicit is, in our view, the appropriate response when cells become too large for a de novo generator to be trusted without a reference.
+
+Four limitations bound the claim.
+First, the conditioner is the DFT total energy, which on this dataset carries almost no information beyond atom count and composition (Fig.~\ref{fig:proxy}).
+\method{} therefore controls how large and how chemically heavy a cell is, not how it adsorbs gas.
+Second, performance depends on the training set containing a relative of the query: a third of test frameworks (19 of the first 200 queries, and 2{,}584 of 7{,}942 test frames overall) have a parent in training, and Table~\ref{tab:strat} separates seen and unseen parent energy errors pending final cluster evaluation.
+Third, SMACT composition validity is bounded by the data itself (\realComp{} on 1{,}000 real test crystals; Table~\ref{tab:gen}, last row), so retrieval-only and \method{} already sit at that ceiling (0.367).
+Fourth, while unrelaxed all-candidate (10.20~eV) and best-of-5 (5.87~eV) UMA single-point errors and relaxed energy fidelity (1.17~eV) are measured for \method{}, the retrieval-only UMA energies, query-only closest-neighbour CIs, and paired bootstrap comparisons await final cluster evaluation; the baselines (CDVAE 1{,}000, CrystalFlow 10{,}000) are also unconditional and differ in sample count.
+
+\section{Negative results: why alternative designs failed}\label{sec:negatives}
+
+Because \method{} relies on copying the atom count and geometry of an energy-matched training framework, we systematically tested alternative priors, coarse-grained building-block descriptors, multi-representation MPNNs, latent gradient ascent, and teacher--student JEPA predictors to determine whether any learned model could replace retrieval or surpass \method{}.
+None cleared its validation or diagnostic gate, explaining why \method{} remains our main pipeline (Table~\ref{tab:neg_repr}).
+
+\subsection{Why total-energy retrieval cannot recover unseen topologies}\label{sec:neg_energy_blocks}
+
+A building-block energy decomposition across metal clusters, organic linkers and net topology over $10{,}306$ unseen-parent retrieval pairs ($6{,}999$ structure-novel, CO$_{2}$-bearing frames excluded) explains the core bottleneck.
+Composition alone accounts for $99.88\%$ of training total energy ($R^{2}=0.9988$), and a block-additive linear model still leaves $6.11$--$6.40$~eV RMSE on unseen-parent energy (vs.\ $8.58$~eV composition-only).
+Because total energy is nearly purely compositional, energy-matched neighbours (median $|\Delta E|=0.030$~eV) differ from the target framework in $66.0\%$ of metal clusters, $71.9\%$ of linkers, $79.5\%$ of topologies and $64.0\%$ of atom counts ($86.7\%$, $94.7\%$, $97.9\%$ and $85.0\%$ on novel structures).
+Across $3{,}000$ queries (median $8.0$ blocks per MOF), converting the top-1 energy-matched neighbour into the target requires replacing a median of $8.0$ blocks ($100\%$ of the cell; mean $9.61$, or $14.0$ add/remove edits). Only $25.4\%$ of pairs lie within $\le 1$ block replacement---the $\sim 26\%$ near-copy subset where retrieval already finds a close relative.
+
+Consistent with this, benchmarking six structural representations (\texttt{atom}, \texttt{block}, hierarchical \texttt{hier}, topology-only \texttt{net}, and connectivity-free \texttt{bag\_atom}/\texttt{bag\_block} DeepSets) on unseen-parent energy residuals showed that three-seed \texttt{atom} MPNN ($5.23\pm 0.30$~eV RMSE, MAE $2.35$~eV) outperformed \texttt{hier} ($5.98\pm 0.97$~eV RMSE, MAE $3.25$~eV; a single-seed \texttt{hier} win of $5.86$ vs.\ $6.21$~eV was seed noise), \texttt{block} ($7.08$~eV), \texttt{bag\_block} ($6.73$~eV), \texttt{bag\_atom} ($8.65$~eV), \texttt{net} ($8.85$~eV), and block-type ridge ($6.79$~eV).
+Crucially, on $\Delta N = N_{\mathrm{query}} - N_{\mathrm{neighbour}}$ ($5{,}318$ pairs, $\mathrm{std}(\Delta N)=7.13$), \emph{no} representation beat scalar baselines: predicting zero gave MAE $4.52$ (RMSE $7.14$) and a scalar-only MLP gave $4.38$ ($5.77$), whereas \texttt{mlp+atom} ($4.65/6.21$), \texttt{mlp+hier} ($4.53/6.10$) and \texttt{mlp+block} ($4.69/6.28$) were worse.
+
+\subsection{Alternative priors, critics, CG-GNNs, and pore descriptors}\label{sec:neg_priors}
+
+Direct count heads, trainable encoders, critics and coarse descriptors also failed to improve on \method{}:
+\begin{itemize}
+\item \textbf{Atom-count heads and pooled-latent predictors:} Bitwise, hierarchical 3-band, attention-pooled, and Maat--Bloem integer heads \cite{maat2026integers} trained to predict $N$ from $z$ without energy stalled at validation losses $34.72$--$40.45$ (\texttt{n\_accuracy} $\approx 0.01$--$0.02$), yielding only $0.574$ structure validity and $0.165$ joint validity downstream. Adding energy $E$ dropped loss to $9.77$--$23.19$ solely by leaking $N$ ($r=-0.978$). Residual predictors on pooled UMA codes stalled because neighbour and target codes already have cosine similarity $\approx 0.987$, with energy explaining $R^{2}=0.028$ on the top-8 PCs.
+\item \textbf{Prior conditioning and trainable MPNN backbones:} Removing energy from the Stage-2 prior matched \method{} on validation flow loss ($0.6427$ vs.\ $0.6429$), while joint Stage-2+3 training (validation loss $2.417$) let the Stage-2 term ($\sim 1.8$) dominate early stopping over the flow ($\sim 0.65$). Replacing the frozen UMA Stage-2 encoder with trainable eSCN ($1.729$), EquiformerV2 ($1.742$), MACE ($1.780$), full-FT UMA ($1.798$), LoRA-UMA ($1.795$) or radial NequIP ($1.772$) priors \cite{passaro2023escn,liao2023equiformer,batatia2022mace} did not beat frozen UMA ($1.714$--$1.739$).
+\item \textbf{Structure critic and live MLIP targeting:} A full-structure eSCN energy critic overfit training frameworks (train MAE $\approx 38$--$43$~eV vs.\ validation $\approx 108$--$112$~eV). Live UMA Gauss--Newton targeting reduced pre-flow unrelaxed MAE from $13.03$~eV (neighbour) to $7.56$~eV, but the subsequent Stage-3 flow drifted off the energy surface ($18.32$~eV across all $k=5$; $8.59$~eV top-1).
+\item \textbf{Coarse-grained SBU GNN and SDF pore descriptors:} PaiNN and scalar GNNs over periodic SBU centroid graphs failed both retrieval and property gates on test: centred pool-spread ratio was $0.72$ vs.\ $0.69$ (\texttt{uma\_meanpool}) and $0.67$ (composition), same-parent nearest pool hit tied at $0.800$, top-1 train-frame hit fell to $0.161$--$0.165$ (vs.\ $0.320$ UMA), and unseen-parent CO$_{2}$ adsorption energy $R^{2}$ was negative ($-0.14$ to $-0.30$ vs.\ $+0.02$ for \texttt{composition+uma\_meanpool}). Grid SDF pore descriptors ($0.8$~\AA) also failed to separate energy-matched pools (spread ratio $0.990$ vs.\ $0.988$ cell) and gave a non-significant CO$_{2}$ uptake gain ($\Delta R^{2}=+0.015$, 95\% CI $[-0.017,+0.045]$).
+\end{itemize}
+
+\subsection{Frozen JEPA, latent gradient ascent, and end-to-end teacher--student JEPA}\label{sec:neg_jepa}
+
+We next tested whether a Joint-Embedding Predictive Architecture (JEPA) \cite{assran2023jepa} or gradient ascent in representation space can map a retrieved neighbour to the target crystal's embedding given the desired total energy:
+\begin{itemize}
+\item \textbf{Frozen-encoder JEPA premise test:} On the $74\%$ structure-novel test pairs ($5{,}318$ pairs total, $26.0\%$ near-copy), copying the neighbour representation is worse than the global mean (\texttt{copy} $R^{2}=-1.050$ and $-1.188$ for \texttt{atom}; $-0.674$ and $-0.580$ for \texttt{hier}), and the JEPA predictor is no better than an energy-only MLP prior (\texttt{jepa} minus energy MLP $z$-MSE: $+0.079$, $+0.087$, $+0.042$ and $+0.025$). On the $26\%$ near-copy pairs, direct copying ($z$-MSE $0.004$--$0.010$) far beats the predictor ($0.242$--$0.312$).
+\item \textbf{Latent gradient ascent:} Optimising $z_{\mathrm{neighbour}}$ through a frozen energy head reached the target energy (head gap $0.013$--$0.018$~eV) without moving closer to $z_{\mathrm{true}}$ ($z$-MSE difference vs.\ copy $<0.02$; validation tuning chose the maximum anchor $\lambda=1.0$, i.e., minimal movement) and worsened decoded $N$ MAE ($5.49$ vs.\ $4.71$ copy).
+\item \textbf{End-to-end teacher--student JEPA:} Using the \texttt{atom} encoder (single seed, unseen-parent test pairs), a student MPNN encoded the energy-nearest other-parent neighbour under node-state masking and Gaussian noise corruption while an EMA teacher (no gradient) encoded the true structure; an MLP predictor conditioned \emph{only} on the desired total energy $e^{\star}$ was trained with a smooth-$L_1$ latent loss to the teacher embedding, a Huber energy-head ``reconstruction'' loss, and anchor energy losses on both student and teacher representations to prevent collapse. Across a fixed-30-epoch masking sweep (EMA $0.999$, noise $0$) on structure-novel nearest-neighbour pairs, results were:
+\texttt{mask=0} ($R^{2}=+0.27$, $N$ MAE $5.19$, $K$ MAE $6.35$, head gap $1.3$~eV),
+\texttt{mask=0.25} ($R^{2}=+0.29$, $N$ MAE $5.21$, $K$ MAE $6.14$, gap $1.1$~eV),
+\texttt{mask=0.5} ($R^{2}=+0.28$, $N$ MAE $5.54$, $K$ MAE $5.99$, gap $6.2$~eV), and
+\texttt{mask=1.0} (energy-only predictor: $R^{2}=+0.15$, $N$ MAE $7.76$, $K$ MAE $5.99$, gap $39.7$~eV), against copying the neighbour ($N$ MAE $6.13$, $K$ MAE $7.36$) and an energy-only $k$NN prior ($N$ MAE $5.28$, $K$ MAE $5.83$--$6.04$).
+Four findings emerge: (i)~conditioning on the neighbour helps beyond energy alone (\texttt{mask=0}--\texttt{0.25} vs.\ \texttt{mask=1.0}) and beats copying on novel pairs; (ii)~the best JEPA only ties the simple energy-only $k$NN prior ($N$ MAE $\approx 5.2$ vs.\ $5.3$), and the $k$NN prior is clearly superior when given offset neighbours ($N$ MAE $4.64$ vs.\ $5.10$--$5.12$, $K$ MAE $5.36$--$5.49$ vs.\ $6.72$--$6.92$); (iii)~on near-copy pairs, direct copying wins decisively ($z$-MSE $\approx 0.006$--$0.011$ vs.\ $0.288$--$0.886$ across sweeps); and (iv)~masking and noise did not improve performance, \texttt{hier} ($N$ MAE $82.75$, gap $43.3$~eV) and \texttt{block} ($R^{2}=+0.003$, $N$ MAE $26.24$) encoders were much worse than \texttt{atom}, and differences of a few tenths in $N$/$K$ MAE lie within single-seed variance.
+\end{itemize}
+
+\begin{table}[htbp]
+\caption{\textbf{Summary of negative results on held-out Open DAC $N\le 150$.} Unseen-parent and structure-novel test evaluations comparing alternative designs against \method{}'s retrieval-anchored flow.}\label{tab:neg_repr}
+\footnotesize
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{@{}p{0.25\textwidth}p{0.29\textwidth}p{0.40\textwidth}@{}}
+\toprule
+Approach & Key metric & Outcome \\
+\midrule
+Block energy / edit test & Comp.\ $R^{2}$; block RMSE; median edits & $R^{2}=0.9988$; RMSE $6.11$--$6.40$~eV; $8/8$ blocks differ ($25.4\%$ $\le 1$) \\
+Multi-repr.\ MPNNs & 3-seed $E$-res.\ RMSE; $\Delta N$ MAE/RMSE & \texttt{atom} $5.23\pm 0.30$ vs.\ \texttt{hier} $5.98\pm 0.97$; $\Delta N$ \texttt{atom} $4.65/6.21$ vs.\ \texttt{zero} $4.52/7.14$ \\
+CG-GNN / SDF pores & Spread ratio; CO$_{2}$ $E_{\mathrm{ads}}$ / uptake $R^{2}$ & CG spread $0.72$ vs.\ $0.69$ UMA ($R^{2}\le -0.14$); SDF $\Delta R^{2}=+0.015$ (n.s.) \\
+Frozen JEPA & Novel copy $R^{2}$; \texttt{jepa}--MLP $z$-MSE & Copy $R^{2}=-1.05$ to $-1.19$; $\Delta z$-MSE $+0.025$ to $+0.087$ \\
+Latent gradient ascent & Head gap; $z$-MSE vs.\ copy & Gap $0.017$~eV, but $\Delta z$-MSE $<0.02$ ($\lambda=1.0$); $N$ MAE $5.49$ \\
+E2E JEPA (30-ep sweep) & Novel $R^{2}$, $N/K$ MAE, gap (\texttt{mask=0.25}) & $+0.29$, $5.21/6.14$, $1.1$~eV (ties $k$NN $5.28/5.83$; offset $5.12$ vs.\ $4.64$; near-copy $+0.282$) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Together, these findings explain why \method{} is the right foundation: on Open DAC, total energy determines cell size and composition while leaving topology underdetermined ($74\%$ of energy-matched neighbours are unrelated structures), and neither local latent predictors nor coarse descriptors can recover unseen topologies from $(z_{\mathrm{neighbour}}, e^{\star})$ alone.
+
+\section{Future work}\label{sec:future}
+
+Four directions build directly on \method{}:
+\begin{enumerate}
+\item \textbf{Completing cluster evaluations and scale benchmarks:} Finalise the unrelaxed and relaxed retrieval-only paired comparisons, inference-knob sweeps and seen/unseen parent breakdown on Open DAC $N\le 150$, alongside full GenEval evaluation of the MP-20 transfer and $N>150$ large-cell runs.
+\item \textbf{Adsorption-property conditioning:} Replace total energy with non-compositional targets---GCMC CO$_{2}$ uptake ($R^{2}_{\mathrm{comp}}=0.26$) and H$_{2}$O uptake ($R^{2}_{\mathrm{comp}}=0.03$)---using classifier-free guidance \cite{ho2022cfg} evaluated on family-disjoint splits against retrieval-only and independent property critics.
+\item \textbf{In-loop MLIP guidance inside the ODE:} Rather than post-hoc flow drift (as seen with pre-flow targeting), apply live UMA energy and force guidance directly inside the rectified-flow sampling trajectory.
+\item \textbf{De novo building-block synthesis:} Because energy-matched neighbours differ in all building blocks on novel structures and teacher--student JEPA predictors only match an energy-only $k$NN prior, generating truly novel adsorbent topologies will require hierarchical metal--linker--topology synthesis paired with all-atom flow refinement rather than local perturbation of a single retrieved framework.
+\end{enumerate}
+
+\section{Methods}\label{sec:methods}
+
+\subsection{Data}\label{sec:data}
+
+We use the Open DAC 2025 relaxation frames of frameworks with at most 150 atoms \cite{sriram2025odac25,sriram2024odac23}: 39{,}580 frames of 2{,}020 frameworks.
+Frameworks, not frames, are assigned to train, validation and test with seed 42 in the ratio 0.6/0.2/0.2 (Table~\ref{tab:splits}).
+The conditioning scalar is the DFT total energy $E$ of a frame, standardised with training moments $\mu_E=-710.137$~eV and $\sigma_E=222.733$~eV.
+Parent families are obtained by stripping the loading and functionalisation suffix from a framework name with a fixed regular expression; this is used only to stratify evaluation (Section~\ref{sec:strat}).
+CO$_{2}$ and H$_{2}$O uptake labels are the mean GCMC uptakes recorded for each framework in the Open DAC GCMC files; they are used only in Fig.~\ref{fig:proxy}.
+
+\subsection{Node field and latent code}\label{sec:field}
+
+Each crystal carries a cached node field from a frozen UMA-S encoder (task ODAC) \cite{wood2025uma}: rotation-invariant $\ell=0$ scalars stacked with the norms of $\ell=1$ and $\ell=2$ irreps to a width of 384.
+The crystal is summarised by the mean $\bar h=N^{-1}\sum_{i=1}^{N}h_i$.
+A diagonal Gaussian encoder maps $\bar h$ to $z=\mu_\phi(\bar h)+\sigma_\phi(\bar h)\odot\varepsilon$ of width 384 with $\varepsilon\sim\mathcal{N}(0,I)$, and a Kullback--Leibler term of weight $\beta=0.01$ with linear warm-up over 10 epochs \cite{kingma2014vae}.
+
+\subsection{Energy condition and prediction heads}\label{sec:prop}
+
+The standardised energy $\tilde e=(E-\mu_E)/\sigma_E$ is expanded in 50 fixed Gaussians with centres $\mu_j$ equally spaced on $[-4,4]$ and width equal to the centre spacing,
+\begin{equation}
+\phi(\tilde e)_j=\exp\Bigl(-\frac{(\tilde e-\mu_j)^{2}}{2w_\phi^{2}}\Bigr),
+\qquad
+c=[z\,\|\,\phi(\tilde e)]\in\mathbb{R}^{434}.
+\label{eq:cond}
+\end{equation}
+A composition head (categorical over 100 element types, mean per-atom cross-entropy) and a lattice head (mean squared error on lengths scaled by $N^{1/3}$ and on angles) read $c$.
+This stage is trained first with the true atom count given and then frozen while the flow is trained.
+On the test split the composition head reaches top-1 accuracy 0.432.
+The atom count is never predicted from $z$ or $E$.
+
+\subsection{Source construction}\label{sec:source}
+
+Let $M=(N,A,F,L)$ be the training target and $M'=(N',A',F',L')$ a retrieved crystal.
+During training, retrieval is restricted to the same atom count so that atoms can be paired, keeps the $k=5$ crystals with smallest $|E(M')-E(M)|$ other than $M$, and draws one at random (validation uses the closest).
+Coordinates and atom count are copied, $F_0=F'$ and $N_0=N'$.
+Type features and lattice parameters are a convex combination of the retrieved crystal and the head prediction,
+\begin{equation}
+a_0=w\,\mathrm{enc}(A')+(1-w)\,\mathrm{enc}(\tilde A),
+\qquad
+(\ell_0,\theta_0)=w\,(\ell',\theta')+(1-w)\,(\hat\ell,\hat\theta),
+\label{eq:blend}
+\end{equation}
+with $w=0.6$ unless stated. Coordinates are not blended.
+During training, $z$ and $E$ in \eqref{eq:cond} belong to the target $M$ and the retrieved crystal contributes only the source geometry and count.
+
+\subsection{Conditional flow}\label{sec:flow}
+
+Lattice $L\in\mathbb{R}^{6}$ in a rotation-invariant parametrisation and type features $a$ follow a straight rectified path \cite{liu2023rectified,luo2025crystalflow},
+\begin{equation}
+L_t=L_0+t(L_1-L_0),\qquad a_t=a_0+t(a_1-a_0),
+\label{eq:line}
+\end{equation}
+and fractional coordinates move by the shortest displacement on the unit torus,
+\begin{equation}
+\delta F=(F_1-F_0-\tfrac12)\bmod 1-\tfrac12,\qquad F_t=F_0+t\,\delta F.
+\label{eq:torus}
+\end{equation}
+A velocity network $v_\theta$ reads the interpolated crystal, the time $t$ and $c$, and regresses $(\delta F,\,L_1-L_0,\,a_1-a_0)$ with the objective
+\begin{equation}
+\mathcal{L}_{\mathrm{flow}}=10\,\mathcal{L}_{\mathrm{coord}}+\mathcal{L}_{\mathrm{lattice}}+\mathcal{L}_{\mathrm{type}}.
+\label{eq:flow}
+\end{equation}
+The velocity network is the UMA-S backbone with its last two equivariant blocks and final normalisation trainable (learning rate $10^{-5}$, frozen for the first two epochs) followed by a direction-aware coordinate head built from the $\ell=1$ channels.
+Training adds a representation-alignment term that matches a projection of the UMA features of the noised crystal to the cached features of the clean crystal with an equivariance-aware contrastive loss (weight 1, temperature 0.1), in the spirit of REPA \cite{yu2025repa}.
+Validation uses the flow loss only, and training stops after 50 epochs without improvement or at 3{,}000 epochs.
+The objective trains a velocity field; it does not regress an energy.
+
+\subsection{Sampling}\label{sec:sample}
+
+At sampling there is no target crystal, only a scalar $e^{\star}$.
+Retrieval returns the $k=5$ training crystals of any atom count with smallest $|E-e^{\star}|$.
+For each retrieved crystal we integrate
+\begin{equation}
+\frac{\mathrm{d}x_t}{\mathrm{d}t}=v_\theta(t,x_t,c)
+\label{eq:ode}
+\end{equation}
+for 100 Euler steps from the source of that crystal, with $c=[z'\,\|\,\phi(\tilde e^{\star})]$, where $z'$ is the posterior mean of the retrieved crystal.
+The generated cell has the atom count of the retrieved crystal.
+The retrieval-only baseline writes the retrieved crystal itself with the same bookkeeping.
+The shuffled-condition variant retrieves with $e^{\star}$ but conditions the flow on the target energy of a different, randomly permuted query.
+Candidate selection uses only $|E_{\mathrm{DFT}}(\text{neighbour})-e^{\star}|$ and, where stated, the evaluator's own error; the true test crystal and the generated structure are never used to rank candidates.
+
+\subsection{Evaluation}\label{sec:eval}
+
+Generation metrics follow the crystal-generation protocol of CDVAE and CrystalFlow with the MP-20 evaluator: composition validity under SMACT charge neutrality \cite{davies2019smact}, structure validity (minimum interatomic distance of at least 0.5~\AA, volume of at least 0.1~\AA$^{3}$), Wasserstein distances of density and element count to the test set of 7{,}942 crystals, and coverage recall and precision, computed with pymatgen and matminer \cite{ong2013pymatgen,xie2022cdvae}.
+Energy fidelity \eqref{eq:deltaE} uses a single-point UMA-S energy (checkpoint \texttt{uma-s-1p2}, task ODAC) of the unrelaxed generated cell.
+Bootstrap intervals resample queries 2{,}000 times; paired differences are taken per query between a variant and the retrieval-only baseline.
+For illustration only, cells in Figs.~\ref{fig:relax_strip}--\ref{fig:gallery} are relaxed with a FIRE optimiser \cite{bitzek2006fire} in ASE \cite{larsen2017ase} on the UMA potential with a force criterion of 0.1~eV~\AA$^{-1}$, a limit of 500 steps and cell relaxation at zero pressure; cells with an interatomic distance below 0.6~\AA\ are skipped.
+Parent-stratified results (Table~\ref{tab:strat}) call a query's parent seen if any training framework has the same parent.
+
+\subsection{Baselines}\label{sec:baselines}
+
+CDVAE \cite{xie2022cdvae} was trained on the same split and sampled unconditionally (first 1{,}000 of 2{,}000 draws used here).
+CrystalFlow \cite{luo2025crystalflow} was trained on the same split in its unconditional de novo generation configuration (best validation near epoch 1595 of 3{,}000) and sampled 10{,}000 times.
+Both baselines receive no target energy, and the different sample counts are stated wherever they are reported.
+The retrieval-only baseline is described in Section~\ref{sec:sample}.
+The real-crystal reference is a random sample (seed 42) of 1{,}000 test crystals converted to the same format as generated cells and scored by the same code, so that validity and distributional metrics are directly comparable.
+
+\backmatter
+
+\bmhead{Data availability}
+The Open DAC 2025 data are public \cite{sriram2025odac25}. The framework split, the parent-family assignment and the label tables used in Fig.~\ref{fig:proxy} are provided with the code.
+
+\bmhead{Code availability}
+Training, generation and evaluation code is under \texttt{after\_break} in the project repository; the scripts that produce each table are listed in its README. \pending{[Add repository URL and archived release before submission.]}
+
+\bmhead{Acknowledgements}
+Computations used the PRAGYA cluster at IIT Delhi. \pending{[Add funding statement.]}
+
+\bmhead{Author contributions}
+J.P.S.\ implemented the method, ran the experiments and drafted the manuscript. H.K.\ and M.R.\ supervised the work.
+
+\bmhead{Competing interests}
+The authors declare no competing interests.
+
+\begin{appendices}
+
+\section{Supplementary information}\label{sec:appendix}
+
+\subsection{Baseline code checks on small benchmarks}\label{sec:codechecks}
+
+To check the CDVAE stack against the published tables \cite{xie2022cdvae}, reconstruction match rates (percent) are 97.04 / 65.67 / 42.31 against the published 97.52 / 55.22 / 45.43 on Perov-5, Carbon-24 and MP-20.
+Perov-5 reconstruction RMSE matches at 0.0156.
+MP-20 coverage is 99.16 / 99.54 against 99.15 / 99.49.
+These checks validate the baseline code and are not part of the Open DAC comparison.
+
+\end{appendices}
+
+\bibliography{sn-bibliography}%
+
+\end{document}

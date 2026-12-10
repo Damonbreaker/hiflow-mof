@@ -1,0 +1,6 @@
+defaults:
+  - ab12_jepa_sum
+  - _self_
+
+# 61-way softmax on ΔN, read from predicted_sum − neighbor_sum.
+n_loss: categorical

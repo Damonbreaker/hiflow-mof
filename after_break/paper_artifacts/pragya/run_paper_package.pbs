@@ -1,0 +1,58 @@
+#!/bin/bash
+#PBS -N paper_pkg
+#PBS -P ai4sus.spons
+#PBS -q standard_ext
+#PBS -l walltime=48:00:00
+#PBS -l select=1:ncpus=8:mem=96gb
+#PBS -j oe
+#PBS -m n
+#PBS -o after_break/paper_artifacts/logs/paper_pkg.log
+# CPU package: exact controls + optional Ab32 distinct-recipe refine + tables/figures.
+# Does NOT retrain goal1_cfm_noise.pt / goal2.pt / seq_phys_cfm.pt.
+cd "${PBS_O_WORKDIR:-$PWD}"
+case "$(hostname -s)" in login*) echo "FATAL: login node"; exit 2;; esac
+source pragya/common_env.sh
+source after_break/ablation_30_dual_enc_jepa/pragya/env_staged.sh
+A30=after_break/ablation_30_dual_enc_jepa
+PA=after_break/paper_artifacts
+export PYTHONPATH="$PWD/$A30:$PWD/$PA${PYTHONPATH:+:$PYTHONPATH}"
+PY="${PAPER_PYTHON:-${ABL30_PYTHON:-$JOINT_PYTHON}}"
+BRIDGE="${PAPER_BRIDGE_MS3ALL:?}"
+OUT="${PAPER_OUT:-$PWD/$PA}"
+SUR="${PAPER_EVAL_PROP:-${ABL30_SURROGATE:-$ABL30_CKPT_DIR/arc_co2_wc_surrogate.joblib}}"
+CKPT="${PAPER_AB32_CKPT:-${HYDRA_JOBS:-$PWD/hydra}/singlerun/ablation_32_co2_wc_seq_phys/seq_phys_cfm.pt}"
+CANDS="${PAPER_CANDIDATES:-}"
+ARC_ZIP="${PAPER_ARC_ZIP:-${ABL30_ARC_ZIP:-$HOME/~scratch/Jatin/phd/obj1/ARCMOF_20230516.zip}}"
+WORKERS="${PAPER_WORKERS:-${NCPUS:-8}}"
+
+test -x "$PY" || { echo "FATAL: bad python $PY"; exit 1; }
+test -s "$BRIDGE/assembly_log.csv" || { echo "FATAL: bridge $BRIDGE"; exit 1; }
+test -s "$SUR" || { echo "FATAL: surrogate $SUR"; exit 1; }
+case "$CKPT" in *chunk_cfm.pt*|*/ablation_31/*) echo "FATAL: refusing Ab31 ckpt"; exit 1;; esac
+mkdir -p "$PA/logs" "$OUT"
+
+EXTRA=()
+[ "${PAPER_RERUN_CONTROLS:-1}" = "1" ] && EXTRA+=(--rerun-controls)
+[ "${PAPER_AB32_DISTINCT:-1}" = "1" ] && EXTRA+=(--ab32-distinct)
+[ "${PAPER_AB32_ALL_DISTINCT:-0}" = "1" ] && EXTRA+=(--ab32-all-distinct)
+[ -n "$CANDS" ] && EXTRA+=(--candidates "$CANDS")
+[ -f "$ARC_ZIP" ] && EXTRA+=(--arc-zip "$ARC_ZIP")
+[ -n "${PAPER_BRIDGE_MSQ500:-}" ] && EXTRA+=(--bridge-msq500 "$PAPER_BRIDGE_MSQ500")
+[ -n "${PAPER_BRIDGE_V2:-}" ] && EXTRA+=(--bridge-v2 "$PAPER_BRIDGE_V2")
+
+export OMP_NUM_THREADS=1 MKL_NUM_THREADS=1
+pbs_banner "paper package bridge=$BRIDGE out=$OUT workers=$WORKERS"
+"$PY" -u "$PA/gather_paper_artifacts.py" \
+  --bridge-ms3all "$BRIDGE" \
+  --eval-prop "$SUR" \
+  --ab32-ckpt "$CKPT" \
+  --out-dir "$OUT" \
+  --workers "$WORKERS" \
+  --seeds "${PAPER_SEEDS:-5}" \
+  --python "$PY" \
+  "${EXTRA[@]}" || exit $?
+
+test -s "$OUT/tables/table1_e2e_pareto.tex" || { echo "FATAL: tables missing"; exit 1; }
+test -s "$OUT/figures/fig1_parity_and_controls.png" || { echo "FATAL: figures missing"; exit 1; }
+pbs_banner "done -> $OUT"
+ls -lh "$OUT/tables" "$OUT/figures" | head -40

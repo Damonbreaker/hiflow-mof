@@ -1,0 +1,4 @@
+query_id,query_mof,query_y,neighbour_id,neighbour_mof,neighbour_y,neighbour_natoms,retrieve_mode,refined_cif,neighbour_cif,n_chunks,chunk_ns,kinds,mean_chunk_rms
+ADABUE__sid38329,ADABUE,-644.4192647285416,EZULAO__sid76730,EZULAO,-644.7323100472727,92,property_csv,ADABUE__sid38329_refined.cif,ADABUE__sid38329_neighbour.cif,8,"[1, 1, 1, 1, 22, 22, 22, 22]","[0, 0, 0, 0, 1, 1, 1, 1]",23.05925729260314
+ADABUE__sid38330,ADABUE,-644.4987332185416,EZULAO__sid76730,EZULAO,-644.7323100472727,92,property_csv,ADABUE__sid38330_refined.cif,ADABUE__sid38330_neighbour.cif,8,"[1, 1, 1, 1, 22, 22, 22, 22]","[0, 0, 0, 0, 1, 1, 1, 1]",22.932725794752578
+ADABUE__sid38331,ADABUE,-644.3328476585417,EZULAO__sid76730,EZULAO,-644.7323100472727,92,property_csv,ADABUE__sid38331_refined.cif,ADABUE__sid38331_neighbour.cif,8,"[1, 1, 1, 1, 22, 22, 22, 22]","[0, 0, 0, 0, 1, 1, 1, 1]",23.077884185910868

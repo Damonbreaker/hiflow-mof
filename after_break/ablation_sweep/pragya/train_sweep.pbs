@@ -1,0 +1,98 @@
+#!/bin/bash
+#PBS -N ab7_sweep
+#PBS -P ai4sus.spons
+#PBS -q standard_ext
+#PBS -l walltime=48:00:00
+#PBS -l select=1:ncpus=24:ngpus=4
+#PBS -j oe
+#PBS -o after_break/ablation_sweep/logs/train_sweep.log
+#
+# One training-sweep run. FAMILY=s3|joint, NAME=<grid name> (after_break/ablation_sweep/grid.py).
+# s3    : Ablation 7 Stage 3 with one knob changed (Ablation 7 Stage 2 prior reused, frozen).
+# joint : Ablation 7 joint with one knob changed (prior warm-started from Ablation 7 Stage 2).
+# Short budget (SW_MAX_EPOCHS, default 60) so many settings fit; compare at equal epoch with
+# rank_sweep.py. Writes only $HYDRA_JOBS/singlerun/ab7_sweep/<FAMILY>_<NAME>.
+# Resubmit the same FAMILY/NAME to resume from last.ckpt. qsub from the pipeline root
+# (submit.sh does that and sets the job name / log).
+
+cd "${PBS_O_WORKDIR:-$PWD}"
+source pragya/common_env.sh
+source after_break/ablation_7_energy_cond/pragya/env.sh
+
+FAMILY="${FAMILY:?set FAMILY=s3|joint}"
+NAME="${NAME:?set NAME (see grid.py describe)}"
+SW_MAX_EPOCHS="${SW_MAX_EPOCHS:-60}"
+SW_ES_PATIENCE="${SW_ES_PATIENCE:-50}"
+SW_TAG="${SW_TAG:-ab7_sweep}"
+RUN_DIR="$HYDRA_JOBS/singlerun/$SW_TAG/${FAMILY}_${NAME}"
+
+case "$FAMILY" in
+    s3)    MODEL=ab7_stage3_energy
+           METRICS='[loss,flow_lattice_loss,flow_coord_loss,flow_type_loss,source_type_mismatch,cloud_neighbor_used,cloud_energy_gap,nonfinite_skipped,repa_loss]' ;;
+    joint) MODEL=ab7_joint_energy
+           METRICS='[loss,flow_loss,prior_loss,flow_lattice_loss,flow_coord_loss,flow_type_loss,prior_composition_loss,prior_lattice_loss,prior_kld_loss,source_type_mismatch,cloud_neighbor_used,cloud_energy_gap,nonfinite_skipped,repa_loss]' ;;
+    *) echo "FAMILY must be s3 or joint"; exit 1 ;;
+esac
+
+mapfile -t GRID_OVERRIDES < <("$JOINT_PYTHON" after_break/ablation_sweep/grid.py train-overrides "$FAMILY" "$NAME")
+test "${#GRID_OVERRIDES[@]}" -gt 0 || { echo "unknown sweep $FAMILY/$NAME"; exit 1; }
+echo "sweep $FAMILY/$NAME  overrides:"; printf '  %s\n' "${GRID_OVERRIDES[@]}"
+
+test -f "$ABL7_STAGE2_DIR/hparams.yaml" && test -f "$ABL7_STAGE2_DIR/lattice_scaler.pt" || {
+    echo "Ablation-7 Stage 2 incomplete: $ABL7_STAGE2_DIR"; exit 1; }
+compgen -G "$ABL7_STAGE2_DIR"'/epoch=*.ckpt' >/dev/null || { echo "No Stage-2 epoch=*.ckpt"; exit 1; }
+test -f "$ABL7_CLOUD" || { echo "Missing $ABL7_CLOUD (run Ablation 7 Stage 3 once to build it)"; exit 1; }
+
+mkdir -p "$RUN_DIR" after_break/ablation_sweep/logs
+unset JOINT_FORCE_NEW_RUN FORCE_NEW_RUN ABL1_LOAD_INIT
+if [ ! -f "$RUN_DIR/last.ckpt" ]; then
+    export JOINT_FORCE_NEW_RUN=1
+fi
+
+BATCH="${PARTB_BATCH:-4}"
+NGPUS="${NGPUS:-4}"
+DDP_ARGS=(train.pl_trainer.devices="$NGPUS")
+if [ "$NGPUS" -gt 1 ]; then
+    DDP_ARGS+=(+train.pl_trainer.strategy=ddp_find_unused_parameters_true)
+    export NCCL_P2P_DISABLE="${NCCL_P2P_DISABLE:-1}"
+fi
+
+pbs_banner "Ablation-7 sweep $FAMILY/$NAME ($NGPUS GPU, max $SW_MAX_EPOCHS ep)"
+"$JOINT_PYTHON" -u diffcsp/run.py \
+  --config-dir "$SEQ_CONF_DIR" \
+  data=odac_nle150_joint \
+  model="$MODEL" \
+  data.datamodule.datasets.train._target_=after_break.property_cloud.TaggedCrystDataset \
+  data.datamodule.datasets.val.0._target_=after_break.property_cloud.TaggedCrystDataset \
+  data.datamodule.datasets.test.0._target_=after_break.property_cloud.TaggedCrystDataset \
+  "$(hydra_path_override model.prior_run_dir "$ABL7_STAGE2_DIR")" \
+  "$(hydra_path_override model.property_cloud_path "$ABL7_CLOUD")" \
+  "${GRID_OVERRIDES[@]}" \
+  expname="${SW_TAG}-${FAMILY}_${NAME}" \
+  "$(hydra_path_override hydra.run.dir "$RUN_DIR")" \
+  data.datamodule.batch_size.train="$BATCH" \
+  data.datamodule.batch_size.val="$BATCH" \
+  data.datamodule.batch_size.test="$BATCH" \
+  data.train_max_epochs="$SW_MAX_EPOCHS" \
+  data.early_stopping_patience="$SW_ES_PATIENCE" \
+  train.early_stopping.verbose=true \
+  train.model_checkpoints.save_last=true \
+  "${DDP_ARGS[@]}" \
+  train.pl_trainer.max_epochs="$SW_MAX_EPOCHS" \
+  train.pl_trainer.gradient_clip_val=1.0 \
+  train.pl_trainer.gradient_clip_algorithm=norm \
+  data.preprocess_workers=24 \
+  "logging.epoch_summary.metrics=$METRICS" \
+  logging.wandb.mode="$WANDB_MODE" \
+  logging.wandb.group="$SW_TAG" \
+  logging.wandb.name="sweep-${FAMILY}-${NAME}"
+status=$?
+if [ $status -ne 0 ]; then
+    echo "sweep $FAMILY/$NAME exited $status; resubmit the same command to resume from last.ckpt"
+    exit $status
+fi
+# Generation reads latent statistics from the Stage 2 copy next to the run.
+if [ "$FAMILY" = joint ] && [ -f "$ABL7_STAGE2_DIR/latent_stats.pt" ]; then
+    cp -f "$ABL7_STAGE2_DIR/latent_stats.pt" "$RUN_DIR/latent_stats.pt"
+fi
+pbs_banner "sweep $FAMILY/$NAME done"

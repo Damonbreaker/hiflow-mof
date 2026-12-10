@@ -1,0 +1,21 @@
+# Install torch/torch-geometric/torch-scatter builds matching your CUDA first.
+ase
+gemmi
+hydra-core>=1.3
+lightning>=2.3
+numpy
+omegaconf
+pandas
+pathos
+p-tqdm
+pymatgen
+pyxtal
+python-dotenv
+scikit-learn
+scipy
+torchdyn
+tqdm
+wandb
+
+# FairChem/UMA is intentionally not pinned here: use the validated FairChem
+# environment and checkpoint supplied on Pragya. See docs/ENVIRONMENT.md.

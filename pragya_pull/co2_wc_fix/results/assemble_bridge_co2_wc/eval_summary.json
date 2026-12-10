@@ -1,0 +1,59 @@
+{
+  "summary": {
+    "bridge_dir": "/home/chemical/phd/chz258281/~scratch/Jatin/Proj1/uma_aligned_pipeline/after_break/ablation_30_dual_enc_jepa/results/assemble_bridge_co2_wc",
+    "refine_dir": "/home/chemical/phd/chz258281/~scratch/Jatin/Proj1/uma_aligned_pipeline/after_break/ablation_30_dual_enc_jepa/results/assemble_bridge_co2_wc/ab31_refine",
+    "refine_job_summary": {
+      "n_queries": 5000,
+      "n_ok": 5000,
+      "n_fail": 0,
+      "prop": "y",
+      "ckpt": "/home/chemical/phd/chz258281/~scratch/Jatin/Proj1/uma_aligned_pipeline/hydra/singlerun/ablation_31_co2_up_mean_fd/chunk_cfm.pt",
+      "lattice_mode": "inherit",
+      "start_mode": "neighbour",
+      "n_steps": 50,
+      "noise_scale": 0.3,
+      "note": "chunk CFM has no lattice head; lattice inherit|predict at cell level"
+    },
+    "recipe": {
+      "n_queries": 5000,
+      "unique_pred_recipes": 2401,
+      "unique_pred_rate": 0.4802,
+      "exact_recipe_rate": 0.0002,
+      "metal_ok_rate": 0.422,
+      "linker_ok_rate": 0.0008,
+      "topo_ok_rate": 0.3966,
+      "copy_neighbour_rate": 0.7134
+    },
+    "novelty": {
+      "arc_zip_stems": 279118,
+      "n_with_assemble_id": 5000,
+      "assemble_id_in_arc_zip_rate": 1.0,
+      "pormake_denovo_rate": 0.0,
+      "note": "template rows copy train ARC CIFs (assemble_id in zip = known structure); match=='denovo' rows are PORMake builds with no assemble_id"
+    },
+    "geometry": {
+      "n_refined_scored": 5000,
+      "n_ok": 4319,
+      "frac_ok": 0.8638,
+      "mean_ref_min_dist": 0.8457409383362752,
+      "mean_pre_min_dist": 1.0635253668650282,
+      "mean_chunk_rms": 0.39576292899011806,
+      "mean_d_volume_ref_minus_pre": 3.403636726172863e-05
+    },
+    "property": {
+      "query_y_n": 5000,
+      "query_y_mean": 0.8750201574,
+      "query_y_std": 0.8364249485034935,
+      "query_y_p10": 0.1792158,
+      "query_y_p50": 0.548061,
+      "query_y_p90": 2.1571528,
+      "eval_prop_ckpt": null,
+      "ab31_ckpt": "/home/chemical/phd/chz258281/~scratch/Jatin/Proj1/uma_aligned_pipeline/hydra/singlerun/ablation_31_co2_up_mean_fd/chunk_cfm.pt",
+      "ab31_ckpt_prop": "co2_up",
+      "ab31_property_mismatch": true,
+      "eval_prop_note": "y* distribution only here; |y_hat - y*| scoring is in eval_e2e_cifs.py (e2e_summary.json['e2e_eval']). Ab31 ckpt (from ab31_refine/results.json): /home/chemical/phd/chz258281/~scratch/Jatin/Proj1/uma_aligned_pipeline/hydra/singlerun/ablation_31_co2_up_mean_fd/chunk_cfm.pt -> conditioning prop co2_up (MISMATCH with ARC co2_wc)"
+    },
+    "min_dist_floor": 0.6
+  },
+  "n_row_details": 5000
+}

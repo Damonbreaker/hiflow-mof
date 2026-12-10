@@ -1,0 +1,35 @@
+#!/bin/bash
+#PBS -N joint_ablate_b01_l1
+#PBS -P ai4sus.spons
+#PBS -q standard
+#PBS -l walltime=48:00:00
+#PBS -l select=1:ncpus=24:ngpus=1
+#PBS -j oe
+#PBS -o pragya/logs/joint_perov_100ep_ablate_beta0.1_lattice1.log
+
+cd "${PBS_O_WORKDIR:-$PWD}"
+source pragya/common_env.sh
+
+JOINT_PYTHON="${JOINT_PYTHON:?Set JOINT_PYTHON in .env or common_env default}"
+test -x "$JOINT_PYTHON"
+export_joint_uma_embed_paths perov_5
+for split in train val test; do
+    test -f "$UMA_EMBEDDINGS_ROOT/perov_5/${split}_uma_l012.pt" || exit 1
+done
+
+export PROJECT_ROOT="$PIPELINE_ROOT"
+export PYTHONPATH="$PIPELINE_ROOT:${PYTHONPATH:-}"
+
+pbs_banner "joint ablation beta=0.1 cost_lattice=1"
+"$JOINT_PYTHON" -u diffcsp/run.py \
+  data=perov_5_joint \
+  model=joint_uma_global_flow_ablate_beta0.1_lattice1 \
+  expname=joint-perov5-100ep-ablate-beta0.1-lattice1 \
+  train.pl_trainer.max_epochs=100 \
+  data.preprocess_workers=24 \
+  data.datamodule.batch_size.train=128 \
+  data.datamodule.batch_size.val=256 \
+  data.datamodule.batch_size.test=256 \
+  logging.wandb.mode="$WANDB_MODE" \
+  logging.wandb.group=ablation-perov5 \
+  logging.wandb.name=joint-perov5-ablate-beta0.1-lattice1

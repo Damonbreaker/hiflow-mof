@@ -1,0 +1,69 @@
+#!/bin/bash
+#PBS -N ab31_arc_cache
+#PBS -P ai4sus.spons
+#PBS -q standard_ext
+#PBS -l walltime=12:00:00
+#PBS -l select=1:ncpus=8:mem=96gb
+#PBS -j oe
+#PBS -o after_break/ablation_31_chunk_cfm/logs/build_arc_co2_wc_cache.log
+# Build ARC co2_wc CIF CSVs + Ab27-style chunk caches for Ab31 tag ablation_31_co2_wc_mean_fd
+cd "${PBS_O_WORKDIR:-$PWD}"
+source pragya/common_env.sh
+source after_break/ablation_31_chunk_cfm/pragya/env.sh
+PY="${ABL31_PYTHON:-${ABL27_PYTHON:-$JOINT_PYTHON}}"
+
+export ABL31_PROP="${ABL31_PROP:-co2_wc_mean}"
+export ABL31_FD="${ABL31_FD:-1}"
+SUFFIX=""; [ "$ABL31_FD" = "1" ] && SUFFIX="_fd"
+export ABL31_NAME="${ABL31_NAME:-${ABL31_PROP}${SUFFIX}}"   # → co2_wc_mean_fd
+export ABL31_TAG="${ABL31_TAG:-ablation_31_${ABL31_NAME}}"
+
+ARC_ZIP="${ABL30_ARC_ZIP:-${ARC_ZIP:-$HOME/~scratch/Jatin/phd/obj1/ARCMOF_20230516.zip}}"
+LAB_TRAIN="${ABL31_ARC_LABELS_TRAIN:-$PIPELINE_ROOT/after_break/ablation_29_arc_moformer_jepa/labels/mofid_arc_co2_wc_train.csv}"
+LAB_VAL="${ABL31_ARC_LABELS_VAL:-$PIPELINE_ROOT/after_break/ablation_29_arc_moformer_jepa/labels/mofid_arc_co2_wc_val.csv}"
+DATA_ROOT="${ABL31_DATA_ROOT:-$PIPELINE_ROOT/data/arc_${ABL31_NAME}}"
+CACHE_DIR="${ABL31_CACHE:-$PIPELINE_ROOT/after_break/ablation_31_chunk_cfm/clouds}"
+LIMIT="${ABL31_CACHE_LIMIT:-0}"
+
+test -s "$ARC_ZIP" || { echo "missing ARC zip $ARC_ZIP"; exit 1; }
+test -s "$LAB_TRAIN" || { echo "missing $LAB_TRAIN"; exit 1; }
+mkdir -p "$DATA_ROOT" "$CACHE_DIR" after_break/ablation_31_chunk_cfm/logs
+
+pbs_banner "ARC co2_wc CIF tables → $DATA_ROOT"
+LIMIT_ARGS=()
+[ "$LIMIT" != "0" ] && LIMIT_ARGS=(--limit "$LIMIT")
+
+"$PY" -u after_break/ablation_31_chunk_cfm/build_arc_cif_csv.py \
+  --labels "$LAB_TRAIN" --arc-zip "$ARC_ZIP" \
+  --out "$DATA_ROOT/train.csv" "${LIMIT_ARGS[@]}"
+
+if [ -s "$LAB_VAL" ]; then
+  "$PY" -u after_break/ablation_31_chunk_cfm/build_arc_cif_csv.py \
+    --labels "$LAB_VAL" --arc-zip "$ARC_ZIP" \
+    --out "$DATA_ROOT/val.csv" "${LIMIT_ARGS[@]}"
+fi
+
+pbs_banner "chunk caches (y=co2_wc from CSV labels)"
+"$PY" -u after_break/ablation_27_chunk_flow/build_chunk_cache.py \
+  --csv "$DATA_ROOT/train.csv" \
+  --labels "$DATA_ROOT/train.csv" \
+  --prop y \
+  --out "$CACHE_DIR/chunks_train_${ABL31_NAME}.pt"
+
+if [ -s "$DATA_ROOT/val.csv" ]; then
+  "$PY" -u after_break/ablation_27_chunk_flow/build_chunk_cache.py \
+    --csv "$DATA_ROOT/val.csv" \
+    --labels "$DATA_ROOT/val.csv" \
+    --prop y \
+    --out "$CACHE_DIR/chunks_val_${ABL31_NAME}.pt"
+fi
+
+# also mirror under Ab27 clouds path so default ABL31_TRAIN_CACHE resolves if NAME matches
+A27C="$PIPELINE_ROOT/after_break/ablation_27_chunk_flow/clouds"
+mkdir -p "$A27C"
+cp -f "$CACHE_DIR/chunks_train_${ABL31_NAME}.pt" "$A27C/chunks_train_${ABL31_NAME}.pt"
+[ -f "$CACHE_DIR/chunks_val_${ABL31_NAME}.pt" ] && cp -f "$CACHE_DIR/chunks_val_${ABL31_NAME}.pt" "$A27C/chunks_val_${ABL31_NAME}.pt"
+
+pbs_banner "ARC co2_wc cache done NAME=$ABL31_NAME"
+ls -lah "$CACHE_DIR/chunks_train_${ABL31_NAME}.pt" "$CACHE_DIR/chunks_train_${ABL31_NAME}.json" 2>/dev/null || true
+cat "$CACHE_DIR/chunks_train_${ABL31_NAME}.json" 2>/dev/null | head -40

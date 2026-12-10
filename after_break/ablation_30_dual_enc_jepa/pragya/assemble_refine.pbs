@@ -1,0 +1,91 @@
+#!/bin/bash
+#PBS -N ab30_asm_ref
+#PBS -P ai4sus.spons
+#PBS -q standard_ext
+#PBS -l walltime=12:00:00
+#PBS -l select=1:ncpus=8:ngpus=1:mem=64gb
+#PBS -j oe
+#PBS -o after_break/ablation_30_dual_enc_jepa/logs/assemble_refine.log
+cd "${PBS_O_WORKDIR:-$PWD}"
+# GPU guard: refuse to run on login/CPU nodes
+case "$(hostname -s)" in login*) echo "FATAL: GPU job on login node $(hostname -s) — use qsub"; exit 2;; esac
+nvidia-smi -L >/dev/null 2>&1 || { echo "FATAL: no CUDA GPU on $(hostname -s)"; exit 2; }
+source pragya/common_env.sh
+source after_break/ablation_30_dual_enc_jepa/pragya/env_staged.sh
+# Ab31 env for default chunk/lattice ckpt paths
+[ -f after_break/ablation_31_chunk_cfm/pragya/env.sh ] && source after_break/ablation_31_chunk_cfm/pragya/env.sh
+PY="${ABL30_PYTHON:-$JOINT_PYTHON}"
+
+PRED="${ABL30_PRED_CSV:-$ABL30_PRED}"
+test -s "$PRED" || { echo "missing pred CSV: $PRED"; exit 1; }
+
+OUT="${ABL30_ASSEMBLE_OUT:-$ABL30_ROOT/results/assemble_bridge_${ABL30_PROP}}"
+ARC_ZIP="${ABL30_ARC_ZIP:-$HOME/~scratch/Jatin/phd/obj1/ARCMOF_20230516.zip}"
+POOL_MOFID="${ABL30_POOL_MOFID:-$ABL30_TRAIN}"
+AB31_CKPT="${ABL30_AB31_CKPT:-${ABL31_CHUNK_CKPT:-}}"
+LAT_MODE="${ABL30_LATTICE_MODE:-${ABL31_LATTICE_MODE:-inherit}}"
+LAT_CKPT="${ABL30_LATTICE_CKPT:-${ABL31_LATTICE_CKPT:-}}"
+MAX_N="${ABL30_ASSEMBLE_MAX:-0}"
+N_STEPS="${ABL30_AB31_STEPS:-${ABL31_N_STEPS:-50}}"
+
+EXTRA=()
+[ -n "$ARC_ZIP" ] && [ -f "$ARC_ZIP" ] && EXTRA+=(--arc-zip "$ARC_ZIP")
+[ "${ABL30_DEDUP_RECIPES:-1}" = "1" ] && EXTRA+=(--dedup-recipes)
+[ "$MAX_N" != "0" ] && EXTRA+=(--max-samples "$MAX_N")
+[ -n "${ABL30_EVAL_PROP:-}" ] && EXTRA+=(--eval-prop "$ABL30_EVAL_PROP")
+# De novo PORMake for novel recipes runs in its own interpreter (jax/pymatgen kept out of the torch env)
+PORMAKE_PY="${ABL30_PORMAKE_PY:-}"
+if [ -n "$PORMAKE_PY" ] && [ -x "$PORMAKE_PY" ]; then
+  EXTRA+=(--pormake-python "$PORMAKE_PY" --denovo-workers "${NCPUS:-8}")
+  "$PORMAKE_PY" after_break/ablation_30_dual_enc_jepa/pormake_denovo.py --status 2>/dev/null | tail -n 1 \
+    || echo "WARN: pormake status probe failed in $PORMAKE_PY"
+else
+  echo "WARN: ABL30_PORMAKE_PY unset/not executable ('$PORMAKE_PY') - novel recipes fall back to templates (blocker logged)"
+fi
+[ "${ABL30_CLASH_RELIEF:-1}" = "1" ] && EXTRA+=(--clash-relief)
+
+RUN_AB31=()
+if [ "${ABL30_RUN_AB31:-1}" = "1" ]; then
+  test -s "$AB31_CKPT" || { echo "missing Ab31 ckpt: $AB31_CKPT (set ABL30_AB31_CKPT or ABL31_CHUNK_CKPT)"; exit 1; }
+  # Hard guard: only the ARC co2_wc Ab31 ckpt; never the ODAC co2_up one
+  case "$AB31_CKPT" in *co2_up*|*odac*|*ODAC*) echo "FATAL: forbidden Ab31 ckpt (co2_up/ODAC): $AB31_CKPT"; exit 1;; esac
+  "$PY" after_break/ablation_31_chunk_cfm/check_ckpt_prop.py --ckpt "$AB31_CKPT" \
+    --cache-json "$PIPELINE_ROOT/after_break/ablation_31_chunk_cfm/clouds/chunks_train_co2_wc_mean_fd.json" \
+    --want-prop co2_wc_mean || { echo "FATAL: Ab31 ckpt failed co2_wc validation"; exit 1; }
+  RUN_AB31=(--run-ab31 --ab31-ckpt "$AB31_CKPT" --lattice-mode "$LAT_MODE" --n-steps "$N_STEPS" --device cuda)
+  if [ "$LAT_MODE" = "predict" ]; then
+    test -s "$LAT_CKPT" || { echo "predict needs lattice ckpt: $LAT_CKPT"; exit 1; }
+    RUN_AB31+=(--lattice-ckpt "$LAT_CKPT")
+  fi
+fi
+
+pbs_banner "Ab30 assemble→Ab31 pred=$PRED out=$OUT"
+"$PY" -u after_break/ablation_30_dual_enc_jepa/assemble_and_refine.py \
+  --pred-csv "$PRED" \
+  --pool-mofid "$POOL_MOFID" \
+  --out-dir "$OUT" \
+  --assemble-mode "${ABL30_ASSEMBLE_MODE:-auto}" \
+  "${EXTRA[@]}" \
+  "${RUN_AB31[@]}"
+RC=$?
+if [ "$RC" -ne 0 ]; then
+  echo "FATAL: assemble_and_refine.py exited rc=$RC (refine did not complete)"
+  exit "$RC"
+fi
+# Completion check: Ab31 refine must have written results.json
+if [ "${ABL30_RUN_AB31:-1}" = "1" ] && [ ! -s "$OUT/ab31_refine/results.json" ]; then
+  echo "FATAL: $OUT/ab31_refine/results.json missing after refine"; exit 1
+fi
+
+# Optional 3D property/validity eval (needs a surrogate: ABL30_EVAL_PROP=<arc_co2_wc_surrogate.joblib>).
+# Never fails the refine job: results.json is already written.
+if [ -n "${ABL30_EVAL_PROP:-}" ] && [ -s "${ABL30_EVAL_PROP}" ] && [ "${ABL30_RUN_AB31:-1}" = "1" ]; then
+  pbs_banner "e2e CIF eval (surrogate=${ABL30_EVAL_PROP})"
+  "$PY" -u after_break/ablation_30_dual_enc_jepa/eval_e2e_cifs.py \
+    --bridge-dir "$OUT" --eval-prop "$ABL30_EVAL_PROP" --workers "${NCPUS:-8}" \
+    ${ARC_ZIP:+--arc-zip "$ARC_ZIP"} \
+    || echo "WARN: eval_e2e_cifs failed (refine output is intact); rerun: submit_staged.sh eval_e2e"
+fi
+
+pbs_banner "assemble_refine done → $OUT"
+ls -la "$OUT/e2e_summary.json" "$OUT/ab31_queries.csv" "$OUT/ab31_refine/results.json" 2>/dev/null || true

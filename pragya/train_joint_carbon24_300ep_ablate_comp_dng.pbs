@@ -1,0 +1,46 @@
+#!/bin/bash
+#PBS -N c24_comp_dng
+#PBS -P ai4sus.spons
+#PBS -q standard
+#PBS -l walltime=48:00:00
+#PBS -l select=1:ncpus=24:ngpus=1
+#PBS -j oe
+#PBS -o pragya/logs/joint_carbon24_300ep_ablate_comp_dng.log
+
+# Carbon-24 | 300 epochs | hard composition→DNG type bridge
+# N head: n_min=6, n_max=24
+# Weights: c1=1,c2=10,c3=1,c4=0.01,c5=1,c6=1,c7=10,c8=1
+
+cd "${PBS_O_WORKDIR:-$PWD}"
+source pragya/common_env.sh
+
+JOINT_PYTHON="${JOINT_PYTHON:?Set JOINT_PYTHON in .env or common_env default}"
+test -x "$JOINT_PYTHON"
+test -f "$PIPELINE_ROOT/data/carbon_24/train.csv" || {
+  echo "ERROR: missing data/carbon_24/train.csv" >&2
+  exit 1
+}
+export_joint_uma_embed_paths carbon_24
+for split in train val test; do
+  test -f "$UMA_EMBEDDINGS_ROOT/carbon_24/${split}_uma_l012.pt" || {
+    echo "ERROR: missing UMA cache $UMA_EMBEDDINGS_ROOT/carbon_24/${split}_uma_l012.pt" >&2
+    exit 1
+  }
+done
+
+export PROJECT_ROOT="$PIPELINE_ROOT"
+export PYTHONPATH="$PIPELINE_ROOT:${PYTHONPATH:-}"
+
+pbs_banner "Carbon-24 hard composition→DNG (300 epochs, N in [6,24])"
+"$JOINT_PYTHON" -u diffcsp/run.py \
+  data=carbon_24_joint \
+  model=joint_uma_global_flow_ablate_comp_dng \
+  expname=joint-carbon24-300ep-ablate-comp-dng \
+  train.pl_trainer.max_epochs=300 \
+  data.preprocess_workers=24 \
+  data.datamodule.batch_size.train=64 \
+  data.datamodule.batch_size.val=128 \
+  data.datamodule.batch_size.test=128 \
+  logging.wandb.mode="$WANDB_MODE" \
+  logging.wandb.group=ablation-carbon24 \
+  logging.wandb.name=joint-carbon24-ablate-comp-dng

@@ -1,0 +1,17 @@
+# Ablation 7 Stage 3. Property-cloud start, same as ablation 6, plus the
+# Stage 2 energy condition. Flow cemb is [z | 50 Gaussians] = 434.
+# Training reads the target crystal's total energy. Generation passes the
+# query energy (see generate_property_cloud.py).
+defaults:
+  - seq_uma_flow_dng_ft
+  - _self_
+
+coord_init: property_cloud
+property_cloud_path: ???
+property_neighbors: 5
+neighbor_weight: 0.6
+
+flow:
+  latent_cemb_dim: 434
+  decoder:
+    cemb_dim: 434

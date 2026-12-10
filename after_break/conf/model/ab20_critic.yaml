@@ -1,0 +1,9 @@
+# Ablation 20 surrogate. The Ablation 18 critic (trainable full-structure MPNN
+# + property head on z), retargeted at the per-MOF property. Unlabeled crystals
+# are masked out of the property loss. Mean/std come from property_stats.json.
+defaults:
+  - ab18_structure_critic
+  - _self_
+
+energy_total_mean: 0.0
+energy_total_std: 1.0

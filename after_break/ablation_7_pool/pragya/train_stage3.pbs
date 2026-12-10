@@ -1,0 +1,86 @@
+#!/bin/bash
+#PBS -N ab7p_s3
+#PBS -P ai4sus.spons
+#PBS -q standard_ext
+#PBS -l walltime=48:00:00
+#PBS -l select=1:ncpus=24:ngpus=4
+#PBS -j oe
+#PBS -o after_break/ablation_7_pool/logs/stage3_flow.log
+#
+# Ablation 7 Stage 3 with pool_random starts (may include true if in cloud).
+# Frozen prior from ablation_7 Stage 2. Does not overwrite ab7 Stage 3.
+
+cd "${PBS_O_WORKDIR:-$PWD}"
+source pragya/common_env.sh
+source after_break/ablation_7_pool/pragya/env.sh
+
+test -f "$ABL7_STAGE2_DIR/hparams.yaml" && test -f "$ABL7_STAGE2_DIR/lattice_scaler.pt" || {
+    echo "Ablation-7 Stage 2 incomplete: $ABL7_STAGE2_DIR"
+    exit 1
+}
+compgen -G "$ABL7_STAGE2_DIR"'/epoch=*.ckpt' >/dev/null || {
+    echo "No Stage-2 epoch=*.ckpt in $ABL7_STAGE2_DIR"
+    exit 1
+}
+test -f "$ABL7_CLOUD" || {
+    pbs_banner "Build train property cloud"
+    "$JOINT_PYTHON" -u after_break/scripts/build_property_cloud.py \
+        --train-cache "$ODAC_DATA_ROOT/train.pt" \
+        --output "$ABL7_CLOUD"
+}
+test -f "$ABL7_CLOUD" || { echo "Missing $ABL7_CLOUD"; exit 1; }
+
+mkdir -p "$ABL7P_STAGE3_DIR" "$ABL7P_ROOT/logs"
+unset JOINT_FORCE_NEW_RUN FORCE_NEW_RUN ABL1_LOAD_INIT
+if [ ! -f "$ABL7P_STAGE3_DIR/last.ckpt" ]; then
+    export JOINT_FORCE_NEW_RUN=1
+fi
+
+BATCH="${PARTB_BATCH:-4}"
+NGPUS="${NGPUS:-4}"
+DDP_ARGS=(train.pl_trainer.devices="$NGPUS")
+if [ "$NGPUS" -gt 1 ]; then
+    DDP_ARGS+=(+train.pl_trainer.strategy=ddp_find_unused_parameters_true)
+    export NCCL_P2P_DISABLE="${NCCL_P2P_DISABLE:-1}"
+fi
+
+pbs_banner "Ablation-7 pool Stage 3 ($NGPUS GPU, pool=$ABL7P_POOL_SIZE)"
+"$JOINT_PYTHON" -u diffcsp/run.py \
+  --config-dir "$SEQ_CONF_DIR" \
+  data=odac_nle150_joint \
+  model=ab7_stage3_pool \
+  data.datamodule.datasets.train._target_=after_break.property_cloud.TaggedCrystDataset \
+  data.datamodule.datasets.val.0._target_=after_break.property_cloud.TaggedCrystDataset \
+  data.datamodule.datasets.test.0._target_=after_break.property_cloud.TaggedCrystDataset \
+  "$(hydra_path_override model.prior_run_dir "$ABL7_STAGE2_DIR")" \
+  "$(hydra_path_override model.property_cloud_path "$ABL7_CLOUD")" \
+  model.property_neighbors="$ABL7_NEIGHBORS" \
+  model.neighbor_weight="$ABL7_NEIGHBOR_WEIGHT" \
+  model.property_sample=pool_random \
+  model.property_pool_size="$ABL7P_POOL_SIZE" \
+  model.property_pool_include_self=true \
+  model.flow.decoder.uma_trainable_blocks="${PARTB_UMA_BLOCKS:-2}" \
+  expname="${ABL7P_TAG}-stage3_flow" \
+  "$(hydra_path_override hydra.run.dir "$ABL7P_STAGE3_DIR")" \
+  data.datamodule.batch_size.train="$BATCH" \
+  data.datamodule.batch_size.val="$BATCH" \
+  data.datamodule.batch_size.test="$BATCH" \
+  data.train_max_epochs="$ABL7P_MAX_EPOCHS" \
+  data.early_stopping_patience="$ABL7P_ES_PATIENCE" \
+  train.early_stopping.verbose=true \
+  train.model_checkpoints.save_last=true \
+  "${DDP_ARGS[@]}" \
+  train.pl_trainer.max_epochs="$ABL7P_MAX_EPOCHS" \
+  train.pl_trainer.gradient_clip_val=1.0 \
+  train.pl_trainer.gradient_clip_algorithm=norm \
+  data.preprocess_workers=24 \
+  'logging.epoch_summary.metrics=[loss,flow_lattice_loss,flow_coord_loss,flow_type_loss,source_type_mismatch,cloud_neighbor_used,cloud_energy_gap,nonfinite_skipped,repa_loss]' \
+  logging.wandb.mode="$WANDB_MODE" \
+  logging.wandb.group="${ABL7P_TAG}" \
+  logging.wandb.name=ab7p-stage3-${NGPUS}gpu
+status=$?
+if [ $status -ne 0 ]; then
+    echo "Stage 3 pool exited $status — resubmit to resume from last.ckpt"
+    exit $status
+fi
+pbs_banner "Ablation-7 pool Stage 3 done"

@@ -1,0 +1,128 @@
+{
+  "rep": "bag_atom",
+  "baselines": {
+    "zero": {
+      "mae_dN": 4.518804061677322,
+      "rmse_dN": 7.140546287132112,
+      "mae_dK": 5.515983452425724,
+      "frac_dK_exact": 0.3112072207596841,
+      "frac_dN_within2": 0.5312147423843551
+    },
+    "mean": {
+      "mae_dN": 4.593124658519018,
+      "rmse_dN": 7.133940296142861,
+      "mae_dK": 5.567719481591425,
+      "frac_dK_exact": 0.3112072207596841,
+      "frac_dN_within2": 0.48589695374200825
+    },
+    "scalar_gbm": {
+      "mae_dN": 4.372037765204904,
+      "rmse_dN": 6.002889243818421,
+      "mae_dK": 4.829877482720642,
+      "frac_dK_exact": 0.14159458443023692,
+      "frac_dN_within2": 0.3948852952237683
+    }
+  },
+  "model": {
+    "mae_dN": 4.6459054739511245,
+    "rmse_dN": 6.172976498280168,
+    "mae_dK": 4.938911988587116,
+    "frac_dK_exact": 0.09082361790146672,
+    "frac_dN_within2": 0.3083866115080858
+  },
+  "n_params": 165123,
+  "epochs_run": 10,
+  "n_test_pairs": 5318,
+  "history": [
+    {
+      "epoch": 0,
+      "train_huber": 0.27587936489555753,
+      "val_mae_dN_plus_dK": 9.291064233722384,
+      "sec": 4.2830424308776855
+    },
+    {
+      "epoch": 1,
+      "train_huber": 0.255772981979008,
+      "val_mae_dN_plus_dK": 8.83761492201086,
+      "sec": 8.412896633148193
+    },
+    {
+      "epoch": 2,
+      "train_huber": 0.24607839030664688,
+      "val_mae_dN_plus_dK": 9.093124560733827,
+      "sec": 12.686959266662598
+    },
+    {
+      "epoch": 3,
+      "train_huber": 0.2383295051750056,
+      "val_mae_dN_plus_dK": 9.247150095136506,
+      "sec": 16.73316478729248
+    },
+    {
+      "epoch": 4,
+      "train_huber": 0.23314935678317472,
+      "val_mae_dN_plus_dK": 8.964411349243685,
+      "sec": 20.94872546195984
+    },
+    {
+      "epoch": 5,
+      "train_huber": 0.22870956448799448,
+      "val_mae_dN_plus_dK": 9.004130815258062,
+      "sec": 25.357990980148315
+    },
+    {
+      "epoch": 6,
+      "train_huber": 0.22254382820480778,
+      "val_mae_dN_plus_dK": 9.270394019816742,
+      "sec": 29.612154722213745
+    },
+    {
+      "epoch": 7,
+      "train_huber": 0.21961496507612963,
+      "val_mae_dN_plus_dK": 9.033644816281516,
+      "sec": 33.93239784240723
+    },
+    {
+      "epoch": 8,
+      "train_huber": 0.21355333612574304,
+      "val_mae_dN_plus_dK": 8.986636126470572,
+      "sec": 38.082892179489136
+    },
+    {
+      "epoch": 9,
+      "train_huber": 0.2105755076516039,
+      "val_mae_dN_plus_dK": 9.366292901181179,
+      "sec": 42.461260080337524
+    }
+  ],
+  "test_dN_std": 7.132564252447746,
+  "size_per_crystal": {
+    "atom": 353.2931974802351,
+    "block": 50.65057286602123,
+    "hier": 403.9437703462563,
+    "net": 50.65057286602123,
+    "bag_block": 11.4599416564495,
+    "bag_atom": 101.40193632942967,
+    "atoms": 101.40193632942967,
+    "atom_edges": 251.8912611508054,
+    "blocks": 11.4599416564495,
+    "block_edges": 39.19063120957173
+  },
+  "args": {
+    "cache_dir": "/tmp/abl24",
+    "rep": "bag_atom",
+    "task": "dn",
+    "out_dir": "after_break/ablation_24_representations/runs",
+    "epochs": 30,
+    "batch": 64,
+    "lr": 0.001,
+    "hidden": 128,
+    "patience": 8,
+    "val_frames": 2500,
+    "k": 5,
+    "max_train_frames": 0,
+    "max_frames": 0,
+    "seed": 0,
+    "device": "cuda:0"
+  }
+}

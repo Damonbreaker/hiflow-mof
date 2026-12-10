@@ -1,0 +1,13 @@
+# Ablation 17 joint: NequIP/radial Stage-2 prior + Stage-3 flow, one loss.
+# Warm-start prior from ablation_17_nequip/stage2. Own hydra run dir only.
+# Gradients: radial/NequIP encoder + prior heads + flow (+ UMA decoder blocks).
+defaults:
+  - ab15_joint_escn
+  - _self_
+
+prior_encoder_lr: 1.0e-4
+prior_lr: 1.0e-4
+prior_loss_weight: 1.0
+prior_pool: attn
+joint_train_n_head: false
+max_sane_loss: 10000.0

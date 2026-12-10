@@ -1,0 +1,15 @@
+#!/bin/bash
+#PBS -N ab34_arm_b
+#PBS -P ai4sus.spons
+#PBS -q standard_ext
+#PBS -l walltime=24:00:00
+#PBS -l select=1:ncpus=16:ngpus=1:mem=96gb
+#PBS -j oe
+#PBS -m n
+#PBS -o after_break/ablation_34_crystalflow_joint/logs/ab34_arm_b.log
+# *** DRAFT - DO NOT QSUB until the local dry-run / audit report has been reviewed. ***
+# Ablation 34, Arm B: valence-masked atom types + coordinates (no lattice).
+# Required env at qsub time:  ARC_ZIP  PAPER_BRIDGE_MS3ALL  UMA_CHECKPOINT  (+ optional AB34_SIGMA_K=auto, AB34_INIT_SHCF=<seq_phys_cfm.pt, read-only>)
+#   qsub -v ARC_ZIP=...,PAPER_BRIDGE_MS3ALL=...,UMA_CHECKPOINT=...,AB34_SIGMA_K=auto after_break/ablation_34_crystalflow_joint/pragya/run_train_arm_b.pbs
+export ARM=B
+source "${PBS_O_WORKDIR:-$PWD}/after_break/ablation_34_crystalflow_joint/pragya/_arm_common.sh"

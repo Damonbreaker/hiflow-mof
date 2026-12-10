@@ -1,0 +1,18 @@
+{
+  "out": "after_break/ablation_27_chunk_flow/clouds/chunk_flow_smoke.pt",
+  "best": 8.371471722920736,
+  "epochs_ran": 5,
+  "seconds": 2.798771858215332,
+  "n_train_chunks": 360,
+  "y_mean": -1130.7583904116666,
+  "y_std": 2.374084219724788,
+  "cfg": {
+    "hidden": 64,
+    "layers": 3,
+    "time_dim": 64,
+    "cond_dim": 1,
+    "sigma": 1.0,
+    "lr": 0.001,
+    "weight_decay": 1e-05
+  }
+}

@@ -1,0 +1,117 @@
+{
+  "summary": {
+    "n_queries": 3,
+    "n_ok": 3,
+    "n_fail": 0,
+    "prop": "energy_total",
+    "ckpt": "after_break/ablation_27_chunk_flow/clouds/chunk_flow_smoke.pt",
+    "retrieve_by": "property",
+    "n_steps": 20,
+    "noise_scale": 0.3,
+    "freeze_frac": 0.2
+  },
+  "rows": [
+    {
+      "query_id": "ADABUE__sid38329",
+      "query_mof": "ADABUE",
+      "query_y": -644.4192647285416,
+      "neighbour_id": "EZULAO__sid76730",
+      "neighbour_mof": "EZULAO",
+      "neighbour_y": -644.7323100472727,
+      "neighbour_natoms": 92,
+      "retrieve_mode": "property_csv",
+      "refined_cif": "ADABUE__sid38329_refined.cif",
+      "neighbour_cif": "ADABUE__sid38329_neighbour.cif",
+      "n_chunks": 8,
+      "chunk_ns": [
+        1,
+        1,
+        1,
+        1,
+        22,
+        22,
+        22,
+        22
+      ],
+      "kinds": [
+        0,
+        0,
+        0,
+        0,
+        1,
+        1,
+        1,
+        1
+      ],
+      "mean_chunk_rms": 23.05925729260314
+    },
+    {
+      "query_id": "ADABUE__sid38330",
+      "query_mof": "ADABUE",
+      "query_y": -644.4987332185416,
+      "neighbour_id": "EZULAO__sid76730",
+      "neighbour_mof": "EZULAO",
+      "neighbour_y": -644.7323100472727,
+      "neighbour_natoms": 92,
+      "retrieve_mode": "property_csv",
+      "refined_cif": "ADABUE__sid38330_refined.cif",
+      "neighbour_cif": "ADABUE__sid38330_neighbour.cif",
+      "n_chunks": 8,
+      "chunk_ns": [
+        1,
+        1,
+        1,
+        1,
+        22,
+        22,
+        22,
+        22
+      ],
+      "kinds": [
+        0,
+        0,
+        0,
+        0,
+        1,
+        1,
+        1,
+        1
+      ],
+      "mean_chunk_rms": 22.932725794752578
+    },
+    {
+      "query_id": "ADABUE__sid38331",
+      "query_mof": "ADABUE",
+      "query_y": -644.3328476585417,
+      "neighbour_id": "EZULAO__sid76730",
+      "neighbour_mof": "EZULAO",
+      "neighbour_y": -644.7323100472727,
+      "neighbour_natoms": 92,
+      "retrieve_mode": "property_csv",
+      "refined_cif": "ADABUE__sid38331_refined.cif",
+      "neighbour_cif": "ADABUE__sid38331_neighbour.cif",
+      "n_chunks": 8,
+      "chunk_ns": [
+        1,
+        1,
+        1,
+        1,
+        22,
+        22,
+        22,
+        22
+      ],
+      "kinds": [
+        0,
+        0,
+        0,
+        0,
+        1,
+        1,
+        1,
+        1
+      ],
+      "mean_chunk_rms": 23.077884185910868
+    }
+  ]
+}

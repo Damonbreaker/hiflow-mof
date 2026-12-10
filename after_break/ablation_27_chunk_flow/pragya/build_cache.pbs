@@ -1,0 +1,35 @@
+#!/bin/bash
+#PBS -N ab27_cache
+#PBS -P ai4sus.spons
+#PBS -q standard_ext
+#PBS -l walltime=06:00:00
+#PBS -l select=1:ncpus=8:mem=64gb
+#PBS -j oe
+#PBS -o after_break/ablation_27_chunk_flow/logs/build_cache.log
+cd "${PBS_O_WORKDIR:-$PWD}"
+source pragya/common_env.sh
+source after_break/ablation_27_chunk_flow/pragya/env.sh
+
+PY="${ABL27_PYTHON:-$JOINT_PYTHON}"
+LAB_ARGS=()
+[ -f "$ABL27_LABELS" ] && LAB_ARGS=(--labels "$ABL27_LABELS" --prop "$ABL27_PROP")
+
+declare -A OUTS=(
+  [train]="$ABL27_TRAIN_CACHE"
+  [val]="$ABL27_VAL_CACHE"
+  [test]="$ABL27_TEST_CACHE"
+)
+
+for split in train val test; do
+    CSV="$ABL27_DATA_ROOT/${split}.csv"
+    OUT="${OUTS[$split]}"
+    if [ ! -f "$CSV" ]; then
+        echo "skip $split: missing $CSV"
+        continue
+    fi
+    pbs_banner "Ablation-27 chunk cache $split -> $OUT"
+    "$PY" -u after_break/ablation_27_chunk_flow/build_chunk_cache.py \
+        --csv "$CSV" --out "$OUT" "${LAB_ARGS[@]}" \
+        --n-min "${ABL27_N_MIN:-1}" --n-max "${ABL27_N_MAX:-40}"
+done
+pbs_banner "Ablation-27 cache done"

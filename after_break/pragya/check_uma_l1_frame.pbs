@@ -1,0 +1,19 @@
+#!/bin/bash
+#PBS -N uma_l1_frame
+#PBS -P ai4sus.spons
+#PBS -q standard_ext
+#PBS -l walltime=00:30:00
+#PBS -l select=1:ncpus=8:ngpus=1
+#PBS -j oe
+#PBS -o after_break/logs/uma_l1_frame.log
+#
+# Check the (x, y, z) axis map of UMA's l=1 node channels used by the Part B
+# vector coord head (qsub from the pipeline root). Prints l1_axis_order /
+# l1_axis_sign for after_break/conf/model/seq_uma_flow_dng_ft.yaml.
+
+cd "${PBS_O_WORKDIR:-$PWD}"
+source pragya/common_env.sh
+source after_break/pragya/seq_env.sh
+
+pbs_banner "UMA l=1 frame check"
+"$JOINT_PYTHON" -u after_break/scripts/check_uma_l1_frame.py

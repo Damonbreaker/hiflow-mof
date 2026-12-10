@@ -1,0 +1,47 @@
+#!/bin/bash
+#PBS -N ab31_chunk
+#PBS -P ai4sus.spons
+#PBS -q standard_ext
+#PBS -l walltime=24:00:00
+#PBS -l select=1:ncpus=8:ngpus=1:mem=64gb
+#PBS -j oe
+#PBS -o after_break/ablation_31_chunk_cfm/logs/train_chunk.log
+cd "${PBS_O_WORKDIR:-$PWD}"
+# GPU guard: refuse to run on login/CPU nodes
+case "$(hostname -s)" in login*) echo "FATAL: GPU job on login node $(hostname -s) — use qsub"; exit 2;; esac
+nvidia-smi -L >/dev/null 2>&1 || { echo "FATAL: no CUDA GPU on $(hostname -s)"; exit 2; }
+source pragya/common_env.sh
+source after_break/ablation_31_chunk_cfm/pragya/env.sh
+PY="${ABL31_PYTHON:-${ABL27_PYTHON:-${CRYSTALFLOW_PYTHON:-$JOINT_PYTHON}}}"
+
+test -s "$ABL31_TRAIN_CACHE" || {
+  echo "missing chunk cache $ABL31_TRAIN_CACHE — run Ab27 build_cache first"
+  exit 1
+}
+
+VAL_ARGS=()
+[ -s "$ABL31_VAL_CACHE" ] && VAL_ARGS=(--val "$ABL31_VAL_CACHE")
+AMP_ARGS=()
+[ "${ABL31_AMP:-1}" = "1" ] && AMP_ARGS=(--amp)
+
+pbs_banner "Ab31 chunk CFM (cond_dim=$ABL31_COND_DIM start=$ABL31_TRAIN_START amp=${ABL31_AMP:-1} bs=$ABL31_BATCH)"
+"$PY" -u after_break/ablation_31_chunk_cfm/train_chunk.py \
+  --train "$ABL31_TRAIN_CACHE" \
+  "${VAL_ARGS[@]}" \
+  --out "$ABL31_CHUNK_CKPT" \
+  --epochs "$ABL31_EPOCHS" \
+  --prop "$ABL31_PROP" \
+  --batch-size "$ABL31_BATCH" \
+  --hidden "$ABL31_HIDDEN" \
+  --layers "$ABL31_LAYERS" \
+  --start-noise "$ABL31_START_NOISE" \
+  --train-start "$ABL31_TRAIN_START" \
+  --cond-dim "$ABL31_COND_DIM" \
+  --freeze-frac "$ABL31_FREEZE" \
+  --num-workers "$ABL31_NUM_WORKERS" \
+  --predict-types \
+  --device cuda \
+  "${AMP_ARGS[@]}"
+
+cp -f "$ABL31_CHUNK_CKPT" "$ABL31_ROOT/clouds/chunk_cfm_${ABL31_NAME}.pt"
+pbs_banner "Ab31 chunk CFM done → $ABL31_CHUNK_CKPT"

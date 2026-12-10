@@ -1,0 +1,28 @@
+#!/bin/bash
+#PBS -N ab28_gen
+#PBS -P ai4sus.spons
+#PBS -q standard_ext
+#PBS -l walltime=04:00:00
+#PBS -l select=1:ncpus=8:ngpus=1:mem=48gb
+#PBS -j oe
+#PBS -o after_break/ablation_28_mofid_jepa/logs/generate.log
+cd "${PBS_O_WORKDIR:-$PWD}"
+source pragya/common_env.sh
+source after_break/ablation_28_mofid_jepa/pragya/env.sh
+PY="${ABL28_PYTHON:-$JOINT_PYTHON}"
+test -s "$ABL28_CKPT" || { echo "missing $ABL28_CKPT"; exit 1; }
+QUERIES="$ABL27_DATA_ROOT/queries_test.csv"
+[ -f "$QUERIES" ] || QUERIES="$ABL27_DATA_ROOT/test.csv"
+LAB_ARGS=(); [ -f "$ABL27_LABELS" ] && LAB_ARGS=(--labels "$ABL27_LABELS")
+"$PY" -u after_break/ablation_28_mofid_jepa/generate_mofid.py \
+  --ckpt "$ABL28_CKPT" --queries "$QUERIES" --pool-mofid "$ABL28_MOFID_TRAIN" \
+  --prop "$ABL28_PROP" --k "$ABL28_K" --out "$ABL28_PRED" --device cuda \
+  "${LAB_ARGS[@]}"
+if [ -s "$ABL28_CHUNK_CKPT" ]; then
+  "$PY" -u after_break/ablation_28_mofid_jepa/run_chunk_refine.py \
+    --pred "$ABL28_PRED" --pool "$ABL27_DATA_ROOT/train.csv" \
+    --chunk-ckpt "$ABL28_CHUNK_CKPT" --out "$ABL28_OUT" --device cuda \
+    ${ABL28_LIMIT:+--limit $ABL28_LIMIT}
+else
+  echo "NOTE: no chunk ckpt at $ABL28_CHUNK_CKPT — MOFid preds only"
+fi

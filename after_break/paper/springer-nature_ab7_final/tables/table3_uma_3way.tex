@@ -1,0 +1,25 @@
+% Copied from paper_artifacts; compact layout for sn-nature width.
+\begin{table}[t]
+\centering
+\caption{Paired UMA ($uma$-$s$-$1p2$/odac) geometry benchmark ($\sim$20 \emph{de novo} MOFs).}
+\label{tab:uma_8way}
+\scriptsize
+\setlength{\tabcolsep}{1.8pt}
+\begin{tabular}{@{}lcccccc@{}}
+\hline
+Stage & $F_0$ & d$E$/at. & Bond & FIRE & Conv. & Win \\
+\hline
+pre (raw PORMake) & 18 [5.0, 30] & $-$0.186 & 1.00 & 222 & 78.9\% & -- \\
+Indep.\ Chunk Flow + Relief & 34 [25, 38] & $-$0.493 & 0.98 & 201 & 73.7\% & 2/19 \\
+w/o Halo & 18 [4.8, 30] & $-$0.121 & 0.98 & 203 & 73.7\% & 12/19 \\
+w/o Sequential & 18 [4.1, 34] & $-$0.113 & 0.98 & 213 & 73.7\% & 11/19 \\
+w/o Physics & 18 [3.8, 32] & $-$0.134 & 0.99 & 205 & 73.7\% & 11/19 \\
+SHCF ($0.20,AA{}/10$^	rc$) (0.20\,\AA{}/$10^{\circ}$) & 21.7 [4.3, 30] & $-$0.175 & 0.98 & 199 & 73.7\% & 12/19 \\
+SHCF ($0.15,AA{}/5$^	rc$) (0.15\,\AA{}/$5^{\circ}$) & 13.3 [4.3, 26] & $-$0.143 & 0.99 & 219 & 73.7\% & 13/19 \\
+SHCF (Ours) & 11.3 [4, 26] & $-$0.110 & 0.98 & 175 & 84.2\% & 16/19 \\
+\hline
+\end{tabular}
+
+\smallskip
+{\raggedright\footnotesize Medians [$p_{25},p_{75}$] for $F_0$; d$E$/atom medians. Full intervals in artefact tables. Win\,=\,lower $F_0$ than pre.\par}
+\end{table}

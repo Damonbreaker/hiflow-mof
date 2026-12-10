@@ -1,0 +1,32 @@
+# Hydra entry point: original CrystalFlow CSP (lattice + coords flow, fixed types).
+#
+# Example:
+#   python diffcsp/run.py --config-path conf/crystalflow --config-name default_csp \
+#       data=mp_20_joint expname=csp-mp20-100ep train.pl_trainer.max_epochs=100
+expname: csp-flow-polar
+
+core:
+  version: 0.0.1
+  tags:
+    - ${now:%Y-%m-%d}
+    - csp
+
+hydra:
+  run:
+    dir: ${oc.env:HYDRA_JOBS}/singlerun/${expname}/
+  sweep:
+    dir: ${oc.env:HYDRA_JOBS}/multirun/${expname}/
+    subdir: ${hydra.job.num}_${hydra.job.id}
+  job:
+    chdir: false
+    env_set:
+      WANDB_START_METHOD: thread
+
+defaults:
+  - data: mp_20_joint
+  - logging: default
+  - model: flow_csp_polar
+  - optim: default
+  - train: default
+  - override hydra/job_logging: custom
+  - _self_

@@ -1,0 +1,28 @@
+# DNG ablations that include flow atom-type loss (pred_type=true, cost_type=1).
+# Excludes lat5_comp5 / beta0.1_comp10_lat1 (CSP-only, no type flow).
+
+ablations:
+  - label: mix50_dng
+    log: joint_perov_100ep_ablate_comp_mix50_dng.log
+    config: joint_uma_global_flow_ablate_comp_mix50_dng.yaml
+    expname: joint-perov5-100ep-ablate-comp-mix50-dng
+
+  - label: type_ce
+    log: joint_perov_100ep_ablate_comp_dng_type_ce.log
+    config: joint_uma_global_flow_ablate_comp_dng_type_ce.yaml
+    expname: joint-perov5-100ep-ablate-comp-dng-type-ce
+
+  - label: kl0.5_lat0.5
+    log: joint_perov_100ep_ablate_kl0.5_lat0.5_dng.log
+    config: joint_uma_global_flow_ablate_kl0.5_lat0.5_dng.yaml
+    expname: joint-perov5-100ep-ablate-kl0.5_lat0.5-dng
+
+  - label: comp_dng
+    log: joint_perov_100ep_ablate_comp_dng.log
+    config: joint_uma_global_flow_ablate_comp_dng.yaml
+    expname: joint-perov5-100ep-ablate-comp-dng
+
+defaults:
+  indices: [0, 100, 500, 1000, 2000]
+  data_root: data/perov_5
+  min_epoch: 5

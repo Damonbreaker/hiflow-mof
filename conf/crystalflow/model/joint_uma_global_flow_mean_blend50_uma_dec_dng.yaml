@@ -1,0 +1,29 @@
+# A3-blend50-UMA-dec: same as A3-blend50 type bridge / costs, but CrystalFlow
+# CSPNet decoder is replaced by frozen live UMA-S-1p2 velocity decoder (see
+# joint_uma_global_flow_mean_soft_uma_dec_dng).
+defaults:
+  - joint_uma_global_flow_mean_blend50_dng
+  - _self_
+
+flow:
+  decoder:
+    _target_: aligned_pipeline.uma_flow_decoder.UMAVelocityDecoder
+    node_dim: 384
+    time_dim: 256
+    cemb_dim: ${model.latent_dim}
+    lattice_dim: 6
+    type_out_dim: 28
+    fusion_hidden_dim: 512
+    fusion_layers: 2
+    pred_type: true
+    smooth: true
+    uma_model_name: uma-s-1p2
+    uma_task_name: odac
+    uma_node_dim: 128
+    uma_representation: l0_l1_l2
+    uma_device: cuda
+    freeze_uma: true
+    hidden_dim: 512
+    num_layers: 1
+    ln: true
+    ip: false

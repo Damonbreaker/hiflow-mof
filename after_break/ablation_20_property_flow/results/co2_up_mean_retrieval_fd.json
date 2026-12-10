@@ -1,0 +1,108 @@
+{
+  "property": "co2_up_mean",
+  "transform": "log1p",
+  "units_note": "all |dy| in log1p(mmol/g) for uptake labels",
+  "k": 5,
+  "n_tol": 10,
+  "eps": 0.1,
+  "family_disjoint_train": true,
+  "n_train_mofs": 597,
+  "comp_ridge_train_r2": 0.39104449828097987,
+  "splits": {
+    "val": {
+      "all": {
+        "n": 253,
+        "median_best_abs_dy": 0.004193940026902432,
+        "mean_best_abs_dy": 0.02014420443041635,
+        "median_mean_abs_dy_over_k": 0.015605868413508727,
+        "frac_best_within_eps": 0.9683794466403162,
+        "median_abs_dN": 5.0,
+        "mean_abs_dN": 5.015810276679842,
+        "frac_abs_dN_le_2": 0.2924901185770751,
+        "frac_formula_match": 0.04743083003952569,
+        "median_comp_l1": 48.0,
+        "frac_near_copy_proxy": 0.05138339920948617
+      },
+      "unseen_parent": {
+        "n": 253,
+        "median_best_abs_dy": 0.004193940026902432,
+        "mean_best_abs_dy": 0.02014420443041635,
+        "median_mean_abs_dy_over_k": 0.015605868413508727,
+        "frac_best_within_eps": 0.9683794466403162,
+        "median_abs_dN": 5.0,
+        "mean_abs_dN": 5.015810276679842,
+        "frac_abs_dN_le_2": 0.2924901185770751,
+        "frac_formula_match": 0.04743083003952569,
+        "median_comp_l1": 48.0,
+        "frac_near_copy_proxy": 0.05138339920948617
+      },
+      "seen_parent": {
+        "n": 0
+      },
+      "control_N_nearest": {
+        "n": 253,
+        "median_best_abs_dy": 0.07205493032588378,
+        "frac_best_within_eps": 0.6403162055335968
+      },
+      "recommendation": {
+        "headroom_for_flow_on_y": 0.031620553359683834,
+        "neighbour_not_near_copy": 0.9486166007905138,
+        "property_vs_N_retrieval_median_dy": [
+          0.004193940026902432,
+          0.07205493032588378
+        ],
+        "suggest_train_flow": false
+      }
+    },
+    "test": {
+      "all": {
+        "n": 273,
+        "median_best_abs_dy": 0.004797937035719735,
+        "mean_best_abs_dy": 0.023952625621980382,
+        "median_mean_abs_dy_over_k": 0.016407216301574528,
+        "frac_best_within_eps": 0.9304029304029304,
+        "median_abs_dN": 4.0,
+        "mean_abs_dN": 4.604395604395604,
+        "frac_abs_dN_le_2": 0.3516483516483517,
+        "frac_formula_match": 0.06227106227106227,
+        "median_comp_l1": 46.0,
+        "frac_near_copy_proxy": 0.06593406593406594
+      },
+      "unseen_parent": {
+        "n": 273,
+        "median_best_abs_dy": 0.004797937035719735,
+        "mean_best_abs_dy": 0.023952625621980382,
+        "median_mean_abs_dy_over_k": 0.016407216301574528,
+        "frac_best_within_eps": 0.9304029304029304,
+        "median_abs_dN": 4.0,
+        "mean_abs_dN": 4.604395604395604,
+        "frac_abs_dN_le_2": 0.3516483516483517,
+        "frac_formula_match": 0.06227106227106227,
+        "median_comp_l1": 46.0,
+        "frac_near_copy_proxy": 0.06593406593406594
+      },
+      "seen_parent": {
+        "n": 0
+      },
+      "control_N_nearest": {
+        "n": 273,
+        "median_best_abs_dy": 0.06641122612627814,
+        "frac_best_within_eps": 0.5934065934065934
+      },
+      "recommendation": {
+        "headroom_for_flow_on_y": 0.06959706959706957,
+        "neighbour_not_near_copy": 0.9340659340659341,
+        "property_vs_N_retrieval_median_dy": [
+          0.004797937035719735,
+          0.06641122612627814
+        ],
+        "suggest_train_flow": false
+      }
+    }
+  },
+  "verdict_keys": {
+    "headroom": "1 - frac_best_within_eps on unseen_parent (room for flow to beat neighbour on y)",
+    "not_just_copy": "1 - frac_near_copy_proxy (neighbour differs in N/composition)",
+    "property_retrieval_helps": "property-nearest median|dy| << N-nearest control"
+  }
+}

@@ -1,0 +1,92 @@
+#!/bin/bash
+#PBS -N ab26_s3
+#PBS -P ai4sus.spons
+#PBS -q standard_ext
+#PBS -l walltime=48:00:00
+#PBS -l select=1:ncpus=24:ngpus=4
+#PBS -j oe
+#PBS -o after_break/ablation_26_recipe_retflow/logs/stage3_flow.log
+#
+# Build recipe cloud from train.pt, then train RetFlow with retrieval_mode=recipe.
+
+cd "${PBS_O_WORKDIR:-$PWD}"
+source pragya/common_env.sh
+source after_break/ablation_26_recipe_retflow/pragya/env.sh
+
+test -f "$ABL20_STAGE2_DIR/hparams.yaml" && test -f "$ABL20_STAGE2_DIR/lattice_scaler.pt" || {
+    echo "Stage 2 incomplete: $ABL20_STAGE2_DIR"; exit 1
+}
+compgen -G "$ABL20_STAGE2_DIR"'/epoch=*.ckpt' >/dev/null || {
+    echo "No Stage-2 epoch=*.ckpt in $ABL20_STAGE2_DIR"; exit 1
+}
+
+# Stage-2 preprocessing writes train.pt under the data root.
+TRAIN_PT="${ABL26_TRAIN_PT:-$ABL20_DATA_ROOT/train.pt}"
+if [ ! -f "$TRAIN_PT" ]; then
+    # CrystalFlow often writes under hydra run or JOINT cache — fall back to src.
+    for cand in \
+        "$ABL20_DATA_ROOT/train.pt" \
+        "$ABL20_STAGE2_DIR/train.pt" \
+        "$ABL20_SRC_ROOT/train.pt"
+    do
+        [ -f "$cand" ] && TRAIN_PT="$cand" && break
+    done
+fi
+test -f "$TRAIN_PT" || { echo "Missing train.pt (looked under $ABL20_DATA_ROOT)"; exit 1; }
+echo "train.pt: $TRAIN_PT"
+
+pbs_banner "Build recipe cloud"
+"$JOINT_PYTHON" -u after_break/ablation_26_recipe_retflow/build_recipe_cloud.py \
+    --train-cache "$TRAIN_PT" \
+    --labeled-csv "$ABL20_DATA_ROOT/train.csv" \
+    --recipe-csv "$ABL26_RECIPE_TRAIN" \
+    --output "$ABL20_CLOUD"
+test -f "$ABL20_CLOUD" || exit 1
+
+mkdir -p "$ABL20_STAGE3_DIR"
+BATCH="${PARTB_BATCH:-4}"
+NGPUS="${NGPUS:-4}"
+DDP_ARGS=(train.pl_trainer.devices="$NGPUS")
+if [ "$NGPUS" -gt 1 ]; then
+    DDP_ARGS+=(+train.pl_trainer.strategy=ddp_find_unused_parameters_true)
+    export NCCL_P2P_DISABLE="${NCCL_P2P_DISABLE:-1}"
+fi
+
+pbs_banner "Ablation-26 Stage 3 recipe-RetFlow ($NGPUS GPU)"
+"$JOINT_PYTHON" -u diffcsp/run.py \
+  --config-dir "$SEQ_CONF_DIR" \
+  data=odac_nle150_prop \
+  model=ab26_stage3_recipe \
+  data.datamodule.datasets.train._target_=after_break.property_cloud.TaggedCrystDataset \
+  data.datamodule.datasets.val.0._target_=after_break.property_cloud.TaggedCrystDataset \
+  data.datamodule.datasets.test.0._target_=after_break.property_cloud.TaggedCrystDataset \
+  "$(hydra_path_override model.prior_run_dir "$ABL20_STAGE2_DIR")" \
+  "$(hydra_path_override model.property_cloud_path "$ABL20_CLOUD")" \
+  model.property_neighbors="$ABL20_NEIGHBORS" \
+  model.neighbor_weight="$ABL20_NEIGHBOR_WEIGHT" \
+  model.cond_dropout="$ABL20_COND_DROPOUT" \
+  model.property_exclude="$ABL20_EXCLUDE" \
+  model.retrieval_mode=recipe \
+  model.property_n_tol=0 \
+  model.flow.decoder.uma_trainable_blocks="${PARTB_UMA_BLOCKS:-2}" \
+  expname="${ABL20_TAG}-stage3_flow" \
+  "$(hydra_path_override hydra.run.dir "$ABL20_STAGE3_DIR")" \
+  data.datamodule.batch_size.train="$BATCH" \
+  data.datamodule.batch_size.val="$BATCH" \
+  data.datamodule.batch_size.test="$BATCH" \
+  data.train_max_epochs="$ABL20_MAX_EPOCHS" \
+  data.early_stopping_patience="$ABL20_ES_PATIENCE" \
+  train.early_stopping.verbose=true \
+  train.model_checkpoints.save_last=true \
+  "${DDP_ARGS[@]}" \
+  train.pl_trainer.max_epochs="$ABL20_MAX_EPOCHS" \
+  train.pl_trainer.gradient_clip_val=1.0 \
+  train.pl_trainer.gradient_clip_algorithm=norm \
+  data.preprocess_workers=24 \
+  'logging.epoch_summary.metrics=[loss,flow_lattice_loss,flow_coord_loss,flow_type_loss,source_type_mismatch,cloud_neighbor_used,cloud_energy_gap,cfg_null_fraction,nonfinite_skipped,repa_loss]' \
+  logging.wandb.mode="$WANDB_MODE" \
+  logging.wandb.group="${ABL20_TAG}" \
+  logging.wandb.name=ab26-stage3-recipe
+status=$?
+[ $status -eq 0 ] || exit $status
+pbs_banner "Ablation-26 Stage 3 done"

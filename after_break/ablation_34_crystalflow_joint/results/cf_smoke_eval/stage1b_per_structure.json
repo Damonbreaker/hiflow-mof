@@ -1,0 +1,51 @@
+{
+  "as_assembled": {
+    "r_m2__o2_o19__sxc__denovo": {
+      "n_atoms": 218,
+      "volume_A3": 8262.332623903498,
+      "density_g_cm3": 0.46849835808286516,
+      "void_fraction_probe": 0.44399999999999995
+    },
+    "r_m1__o7_o59__fsc__denovo": {
+      "n_atoms": 219,
+      "volume_A3": 31561.132719360507,
+      "density_g_cm3": 0.11677448171439857,
+      "void_fraction_probe": 0.827
+    },
+    "r_m2__o12_o21__fsc__denovo": {
+      "n_atoms": 88,
+      "volume_A3": 4437.71859777009,
+      "density_g_cm3": 0.39919675397459686,
+      "void_fraction_probe": 0.50925
+    }
+  },
+  "joint_C": {
+    "r_m2__o2_o19__sxc__denovo": {
+      "n_atoms": 218,
+      "volume_A3": 8262.577351077998,
+      "density_g_cm3": 0.46848448174929996,
+      "void_fraction_probe": 0.4405,
+      "volume_ratio": 1.0000296196226466,
+      "max_len_change_pct": 0.019929790849060325,
+      "max_angle_change_deg": 0.027858604134991083
+    },
+    "r_m1__o7_o59__fsc__denovo": {
+      "n_atoms": 219,
+      "volume_A3": 31561.914310726697,
+      "density_g_cm3": 0.11677158994028751,
+      "void_fraction_probe": 0.8265,
+      "volume_ratio": 1.0000247643635969,
+      "max_len_change_pct": 0.019623826223913454,
+      "max_angle_change_deg": 0.017388957862308985
+    },
+    "r_m2__o12_o21__fsc__denovo": {
+      "n_atoms": 88,
+      "volume_A3": 4437.5732086469425,
+      "density_g_cm3": 0.3992098329398995,
+      "void_fraction_probe": 0.5057499999999999,
+      "volume_ratio": 0.9999672378678494,
+      "max_len_change_pct": 0.018810759770260255,
+      "max_angle_change_deg": 0.02337871005450154
+    }
+  }
+}

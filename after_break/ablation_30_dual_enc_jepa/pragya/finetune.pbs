@@ -1,0 +1,44 @@
+#!/bin/bash
+#PBS -N ab30_comb_ar
+#PBS -P ai4sus.spons
+#PBS -q standard_ext
+#PBS -l walltime=24:00:00
+#PBS -l select=1:ncpus=8:ngpus=1:mem=80gb
+#PBS -j oe
+#PBS -o after_break/ablation_30_dual_enc_jepa/logs/finetune.log
+cd "${PBS_O_WORKDIR:-$PWD}"
+source pragya/common_env.sh
+source after_break/ablation_30_dual_enc_jepa/pragya/env_staged.sh
+PY="${ABL30_PYTHON:-$JOINT_PYTHON}"
+
+# Prefer recipe Goal1 + Goal2 AR (same ARC latent space)
+G1="${ABL30_GOAL1_RECIPE:-${ABL30_GOAL1:-}}"
+G2="${ABL30_GOAL2:-}"
+if [ ! -s "$G1" ]; then
+  G1="${ABL30_CKPT_DIR}/goal1_recipe.pt"
+fi
+if [ ! -s "$G1" ]; then
+  G1="${HYDRA_JOBS:-$PIPELINE_ROOT/hydra}/singlerun/ablation_30_${ABL30_PROP}_goal1_recipe/goal1_recipe.pt"
+fi
+if [ ! -s "$G2" ]; then
+  G2="${HYDRA_JOBS:-$PIPELINE_ROOT/hydra}/singlerun/ablation_30_${ABL30_PROP}_goal2_ar/goal2.pt"
+fi
+test -s "$G1" || { echo "missing goal1 recipe: $G1"; exit 1; }
+test -s "$G2" || { echo "missing goal2: $G2"; exit 1; }
+echo "using goal1=$G1"
+echo "using goal2=$G2"
+
+pbs_banner "Ab30 Combined-AR (Goal1 JEPA → bridge → Goal2 AR)"
+"$PY" -u after_break/ablation_30_dual_enc_jepa/train_combined_ar.py \
+  --goal1 "$G1" --goal2 "$G2" \
+  --pairs "$ABL30_PAIRS" --val-pairs "$ABL30_PAIRS_VAL" \
+  --out "$ABL30_COMBINED" \
+  --epochs "${ABL30_FT_EPOCHS:-25}" --batch-size "${ABL30_BATCH:-128}" \
+  --lr "${ABL30_FT_LR:-2e-4}" --lr-bridge "${ABL30_FT_LR_BRIDGE:-1e-3}" \
+  --w-inv "${ABL30_W_INV:-1.0}" --w-keep "${ABL30_W_KEEP:-1.0}" --w-align "${ABL30_W_ALIGN:-1.0}" \
+  --bridge-warm "${ABL30_BRIDGE_WARM:-3}" \
+  --patience "${ABL30_FT_PATIENCE:-6}" \
+  --num-workers "$ABL30_NUM_WORKERS" --amp --device cuda
+cp -f "$ABL30_COMBINED" "$ABL30_ROOT/clouds/combined_ar_${ABL30_PROP}.pt"
+cp -f "${ABL30_COMBINED%.pt}.json" "$ABL30_ROOT/clouds/combined_ar_${ABL30_PROP}.json" 2>/dev/null || true
+pbs_banner "Combined-AR done → $ABL30_COMBINED"

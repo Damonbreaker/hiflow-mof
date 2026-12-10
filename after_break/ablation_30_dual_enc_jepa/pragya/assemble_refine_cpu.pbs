@@ -1,0 +1,65 @@
+#!/bin/bash
+#PBS -N fc_asm_cpu
+#PBS -P ai4sus.spons
+#PBS -q standard_ext
+#PBS -l walltime=12:00:00
+#PBS -l select=1:ncpus=8:mem=64gb
+#PBS -j oe
+#PBS -o after_break/ablation_30_dual_enc_jepa/logs/fc_asm_cpu.log
+# CPU-only recovery path (GPU nodes failing to start jobs, Exit_status -3).
+#   1. assemble: exact template | de novo PORMake for novel recipes | fallback template
+#   2. Ab31 refine ONLY the de novo rows on CPU (co2_wc ckpt, read-only)
+#   3. merge_refine.py: reuse the finished refine of unchanged template rows from the old final bridge
+#   4. clash_relief.py: soft-sphere relief over the merged refine dir
+cd "${PBS_O_WORKDIR:-$PWD}"
+source pragya/common_env.sh
+source after_break/ablation_30_dual_enc_jepa/pragya/env_staged.sh
+PY="${ABL30_PYTHON:-$JOINT_PYTHON}"
+
+PRED="${ABL30_PRED_CSV:?ABL30_PRED_CSV unset}"
+OUT="${ABL30_ASSEMBLE_OUT:?ABL30_ASSEMBLE_OUT unset}"
+OLD="${ABL30_OLD_BRIDGE:?ABL30_OLD_BRIDGE unset}"
+ARC_ZIP="${ABL30_ARC_ZIP:-$HOME/~scratch/Jatin/phd/obj1/ARCMOF_20230516.zip}"
+POOL_MOFID="${ABL30_POOL_MOFID:-$ABL30_TRAIN}"
+AB31_CKPT="${ABL30_AB31_CKPT:?ABL30_AB31_CKPT unset}"
+A30=after_break/ablation_30_dual_enc_jepa
+A31=after_break/ablation_31_chunk_cfm
+
+test -s "$PRED" || { echo "missing pred CSV: $PRED"; exit 1; }
+test -f "$ARC_ZIP" || { echo "missing ARC zip: $ARC_ZIP"; exit 1; }
+test -s "$OLD/ab31_refine/results.json" || { echo "missing old refine: $OLD/ab31_refine/results.json"; exit 1; }
+case "$AB31_CKPT" in *co2_up*|*odac*|*ODAC*) echo "FATAL: forbidden Ab31 ckpt (co2_up/ODAC): $AB31_CKPT"; exit 1;; esac
+"$PY" $A31/check_ckpt_prop.py --ckpt "$AB31_CKPT" \
+  --cache-json "$PIPELINE_ROOT/$A31/clouds/chunks_train_co2_wc_mean_fd.json" \
+  --want-prop co2_wc_mean || { echo "FATAL: Ab31 ckpt failed co2_wc validation"; exit 1; }
+
+EXTRA=(--arc-zip "$ARC_ZIP" --dedup-recipes --clash-relief)
+PORMAKE_PY="${ABL30_PORMAKE_PY:-}"
+if [ -n "$PORMAKE_PY" ] && [ -x "$PORMAKE_PY" ]; then
+  EXTRA+=(--pormake-python "$PORMAKE_PY" --denovo-workers "${NCPUS:-8}")
+  "$PORMAKE_PY" $A30/pormake_denovo.py --status 2>/dev/null | tail -n 1 || echo "WARN: pormake status probe failed"
+else
+  echo "WARN: ABL30_PORMAKE_PY unset/not executable ('$PORMAKE_PY') - novel recipes fall back to templates"
+fi
+
+pbs_banner "CPU assemble + refine(de novo only) pred=$PRED out=$OUT old=$OLD"
+export OMP_NUM_THREADS="${NCPUS:-8}"
+"$PY" -u $A30/assemble_and_refine.py \
+  --pred-csv "$PRED" --pool-mofid "$POOL_MOFID" --out-dir "$OUT" \
+  --assemble-mode auto "${EXTRA[@]}" \
+  --run-ab31 --refine-only-denovo --ab31-ckpt "$AB31_CKPT" \
+  --lattice-mode inherit --n-steps "${ABL30_AB31_STEPS:-50}" --device cpu
+RC=$?
+[ "$RC" -eq 0 ] || { echo "FATAL: assemble_and_refine rc=$RC"; exit "$RC"; }
+
+pbs_banner "merge refine (reuse $OLD)"
+"$PY" -u $A30/merge_refine.py --bridge-dir "$OUT" --old-bridge-dir "$OLD" \
+  || { echo "FATAL: merge_refine failed"; exit 1; }
+test -s "$OUT/ab31_refine/results.json" || { echo "FATAL: merged results.json missing"; exit 1; }
+
+pbs_banner "clash relief over merged refine dir"
+"$PY" -u $A31/clash_relief.py --refine-dir "$OUT/ab31_refine" --workers "${NCPUS:-8}" \
+  || { echo "FATAL: clash_relief failed"; exit 1; }
+
+pbs_banner "fc_asm done -> $OUT"
+ls -la "$OUT/e2e_summary.json" "$OUT/ab31_refine/results.json" 2>/dev/null || true

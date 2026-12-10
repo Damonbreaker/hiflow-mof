@@ -1,0 +1,80 @@
+#!/bin/bash
+#PBS -N ab30_g1_tr
+#PBS -P ai4sus.spons
+#PBS -q standard_ext
+#PBS -l walltime=12:00:00
+#PBS -l select=1:ncpus=8:ngpus=1:mem=80gb
+#PBS -j oe
+#PBS -o after_break/ablation_30_dual_enc_jepa/logs/goal1_translator.log
+cd "${PBS_O_WORKDIR:-$PWD}"
+# GPU guard: refuse to run on login/CPU nodes
+case "$(hostname -s)" in login*) echo "FATAL: GPU job on login node $(hostname -s) — use qsub"; exit 2;; esac
+nvidia-smi -L >/dev/null 2>&1 || { echo "FATAL: no CUDA GPU on $(hostname -s)"; exit 2; }
+source pragya/common_env.sh
+source after_break/ablation_30_dual_enc_jepa/pragya/env_staged.sh
+PY="${ABL30_PYTHON:-$JOINT_PYTHON}"
+
+G2="${ABL30_GOAL2}"
+if [ ! -s "$G2" ]; then
+  G2="${HYDRA_JOBS:-$PIPELINE_ROOT/hydra}/singlerun/ablation_30_${ABL30_PROP}_goal2_ar/goal2.pt"
+fi
+MODE="${ABL30_G1_MODE:-translator}"
+CFM_START="${ABL30_CFM_START:-neighbour}"
+OUT="${ABL30_GOAL1_TRANSLATOR:-$ABL30_CKPT_DIR/goal1_translator.pt}"
+if [ "$MODE" = "jepa" ]; then
+  OUT="${ABL30_GOAL1_RECIPE:-$ABL30_CKPT_DIR/goal1_recipe.pt}"
+elif [ "$MODE" = "cfm" ]; then
+  if [ "$CFM_START" = "noise" ]; then
+    OUT="${ABL30_GOAL1_CFM:-$ABL30_CKPT_DIR/goal1_cfm_noise.pt}"
+  else
+    OUT="${ABL30_GOAL1_CFM:-$ABL30_CKPT_DIR/goal1_cfm.pt}"
+  fi
+fi
+test -s "$G2" || { echo "missing goal2 AR: $G2"; exit 1; }
+
+pbs_banner "Ab30 Goal1 mode=$MODE start=${CFM_START} (frozen goal2.enc/dec)"
+EXTRA=()
+if [ "$MODE" = "translator" ]; then
+  EXTRA=(--mode translator --goal2-ckpt "$G2" --w-ce "${ABL30_W_CE:-1.0}" --w-cos "${ABL30_W_COS:-1.0}")
+elif [ "$MODE" = "cfm" ]; then
+  EXTRA=(--mode cfm --goal2-ckpt "$G2"
+    --start-mode "$CFM_START"
+    --noise-sigma "${ABL30_CFM_SIGMA:-0.3}"
+    --cfg-drop "${ABL30_CFG_DROP:-0.1}"
+    --n-steps "${ABL30_CFM_STEPS:-25}"
+    --cfg-scale "${ABL30_CFG_SCALE:-1.5}"
+    --w-ce "${ABL30_W_CE:-0.15}")
+else
+  EXTRA=(--mode jepa --goal2 "$G2" --vocab "$ABL30_VOCAB"
+    --lr-ctx "${ABL30_G1_LR_CTX:-3e-5}" --weight-decay "${ABL30_G1_WD:-0.05}"
+    --ema-start "${ABL30_EMA_START:-0.996}" --ema-end "${ABL30_EMA_END:-0.9995}"
+    --w-prop "${ABL30_W_PROP:-0.25}")
+fi
+
+"$PY" -u after_break/ablation_30_dual_enc_jepa/train_goal1_recipe.py \
+  "${EXTRA[@]}" \
+  --pairs "$ABL30_PAIRS" --val-pairs "$ABL30_PAIRS_VAL" \
+  --out "$OUT" \
+  --epochs "${ABL30_G1_EPOCHS:-20}" --batch-size "${ABL30_BATCH:-128}" \
+  --lr "${ABL30_G1_LR:-1e-4}" \
+  --y-noise "${ABL30_Y_NOISE:-0.08}" \
+  --pred-dropout "${ABL30_PRED_DROPOUT:-0.1}" \
+  --patience "${ABL30_G1_PATIENCE:-5}" \
+  --num-workers "$ABL30_NUM_WORKERS" --amp --device cuda
+
+if [ "$MODE" = "translator" ]; then
+  cp -f "$OUT" "$ABL30_ROOT/clouds/goal1_translator_${ABL30_PROP}.pt"
+  cp -f "${OUT%.pt}.json" "$ABL30_ROOT/clouds/goal1_translator_${ABL30_PROP}.json" 2>/dev/null || true
+elif [ "$MODE" = "cfm" ]; then
+  if [ "$CFM_START" = "noise" ]; then
+    CLOUD_STEM="goal1_cfm_noise_${ABL30_PROP}"
+  else
+    CLOUD_STEM="goal1_cfm_${ABL30_PROP}"
+  fi
+  cp -f "$OUT" "$ABL30_ROOT/clouds/${CLOUD_STEM}.pt"
+  cp -f "${OUT%.pt}.json" "$ABL30_ROOT/clouds/${CLOUD_STEM}.json" 2>/dev/null || true
+else
+  cp -f "$OUT" "$ABL30_ROOT/clouds/goal1_recipe_${ABL30_PROP}.pt"
+  cp -f "${OUT%.pt}.json" "$ABL30_ROOT/clouds/goal1_recipe_${ABL30_PROP}.json" 2>/dev/null || true
+fi
+pbs_banner "Goal1-$MODE start=${CFM_START} done → $OUT"

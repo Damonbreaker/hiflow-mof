@@ -1,0 +1,40 @@
+# Stage 1 hierarchical, mean pool. Paper MLPs, unsigned bits, no KL.
+_target_: after_break.seq_prior.UMAGlobalPrior
+
+latent_dim: 384
+node_feature_dim: 384
+hidden_dim: 384
+fc_num_layers: 1
+normalize_uma_input: false
+
+n_loss: bitwise
+n_min: ${data.n_min}
+n_max: ${data.max_atoms}
+
+n_arch: paper
+paper_hidden_dim: 128
+pool: mean
+n_cond: energy_total
+energy_total_mean: -710.1373047201959
+energy_total_std: 222.73313439663238
+n_hierarchy: true
+n_bin_width: 50
+cost_n_category: 1.0
+cost_natom: 1.0
+cost_lattice: 0.0
+cost_composition: 0.0
+beta: 0.0
+kl_warmup_epochs: 0
+normalize_bit_weights: false
+
+encode_num_atoms: false
+n_decode: expectation
+init_ckpt: null
+freeze_n_head: false
+
+composition_metal_mode: sample
+composition_metal_topk: 3
+posterior_metal_mode: top1
+posterior_metal_topk: 1
+composition_min_quota: 1.5
+max_sane_loss: 1000000.0

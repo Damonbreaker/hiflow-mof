@@ -1,0 +1,72 @@
+{
+  "co2_up_20k": {
+    "train": 729,
+    "val": 232,
+    "test": 249
+  },
+  "co2_up_mean": {
+    "train": 818,
+    "val": 253,
+    "test": 273
+  },
+  "h2o_up_mean": {
+    "train": 824,
+    "val": 264,
+    "test": 285
+  },
+  "eads_co2_min": {
+    "train": 1008,
+    "val": 342,
+    "test": 323
+  },
+  "eads_co2_mean": {
+    "train": 1008,
+    "val": 342,
+    "test": 323
+  },
+  "eads_h2o_min": {
+    "train": 1023,
+    "val": 346,
+    "test": 326
+  },
+  "eads_h2o_mean": {
+    "train": 1023,
+    "val": 346,
+    "test": 326
+  },
+  "co2_h2o_log_ratio": {
+    "train": 775,
+    "val": 245,
+    "test": 261
+  },
+  "co2_up_5k": {
+    "train": 716,
+    "val": 222,
+    "test": 237
+  },
+  "co2_up_50k": {
+    "train": 709,
+    "val": 225,
+    "test": 246
+  },
+  "co2_wc_5_50": {
+    "train": 644,
+    "val": 208,
+    "test": 220
+  },
+  "h2o_up_5k": {
+    "train": 754,
+    "val": 244,
+    "test": 256
+  },
+  "h2o_up_50k": {
+    "train": 646,
+    "val": 202,
+    "test": 225
+  },
+  "h2o_wc_5_50": {
+    "train": 594,
+    "val": 187,
+    "test": 201
+  }
+}

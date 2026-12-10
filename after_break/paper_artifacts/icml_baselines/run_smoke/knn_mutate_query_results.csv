@@ -1,0 +1,4 @@
+query_id,y_star,selected_recipe,y_hat,valid_recipe,build_ok,denovo,strict_novel,arc_recovery,sec
+DB0-m18_o15_o95_f0_fsc_repeat,2.858045,,,True,False,False,False,False,2.6464462280273438e-05
+DB0-m3_o18_o450_f0_fsc.sym.3_repeat,1.821786,,,True,False,False,False,False,1.52587890625e-05
+DB0-m29_o83_o53_f0_pts.sym.93_repeat,0.852962,,,True,False,False,False,False,1.52587890625e-05

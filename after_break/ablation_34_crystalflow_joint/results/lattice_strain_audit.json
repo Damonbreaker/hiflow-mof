@@ -1,0 +1,390 @@
+{
+  "A_training_data_contract": {
+    "periodic_graph": {
+      "r_cut_A (ChunkFlowNet.edges)": 4.5,
+      "r_halo_A (halo.R_HALO)": 3.5,
+      "max_halo": 96,
+      "n_max_active": 40,
+      "construction": "ASE periodic neighbour list over EVERY lattice image within r_halo of an active atom (valid for cells shorter than 2 r_halo); halo atoms are fixed context (is_halo=1), chunk coordinates are relative to the chunk centroid"
+    },
+    "sigma_x_paper_recipe": {
+      "sigma_local_max_A": 0.12,
+      "draw": "sigma ~ U(0, sigma_local_max) per chunk; x0 = x1 + zero-mean N(0, sigma^2) on ACTIVE atoms (SeqPhysFlow.make_x0)",
+      "shift_sigma": 0.0,
+      "max_rot_deg": 0.0,
+      "p_clean_internal": 0.0,
+      "lattice": "FIXED: the cell is never perturbed in Ab32 (no lattice variable exists)"
+    },
+    "make_x0_source": 19,
+    "cache_probe": {
+      "cache": "/media/user/New/Jatin/phd/uma_aligned_pipeline/uma_aligned_pipeline/after_break/ablation_34_crystalflow_joint/clouds/cf_smoke_train.pt",
+      "n_chunks": 47,
+      "n_cells": 10,
+      "y_label": "co2_wc (Ab29 label CSV mofid_arc_co2_wc_{split}.csv)",
+      "fraction_chunks_with_finite_y": 1.0,
+      "y_mean": 0.9225231,
+      "y_std": 0.6442942566137696,
+      "chunk_row_keys": [
+        "atom_indices",
+        "cent",
+        "cls",
+        "hx",
+        "hz",
+        "kind",
+        "material_id",
+        "pvec",
+        "pz",
+        "sbu_index",
+        "x",
+        "y",
+        "z"
+      ],
+      "cells_have_exact_cell_matrix": true,
+      "rows_have_centroid(cent)": true,
+      "y_is_attached_to_each_training_CIF": true
+    }
+  },
+  "B_uma_volume_ratio": {
+    "status": "unavailable",
+    "reason": "no shard_*.jsonl under /media/user/New/Jatin/phd/uma_aligned_pipeline/uma_aligned_pipeline/after_break/paper_artifacts/icml_baselines/uma_scaled_60 (they live on PRAGYA; only uma_scaled_60_summary.json (no volume_ratio) is in this checkout)",
+    "pending": "rerun with --uma-dir on PRAGYA"
+  },
+  "D_full_6d_drift": {
+    "calculator": "dummy_lj",
+    "n": 2,
+    "relax_steps": 20,
+    "records": [
+      {
+        "cif": "/media/user/New/Jatin/phd/uma_aligned_pipeline/uma_aligned_pipeline/after_break/paper_artifacts/icml_baselines/shared_cache/_shared_builds/cifs/r_m29__o22_o97__pts__denovo.cif",
+        "dk": [
+          0.00016957376756066012,
+          0.0001705058148009364,
+          0.00021374952025343674,
+          -3.735156640797925e-06,
+          2.0732796262941736e-05,
+          1.2865213577795132e-06
+        ],
+        "volume_ratio": 1.000553982494268
+      },
+      {
+        "cif": "/media/user/New/Jatin/phd/uma_aligned_pipeline/uma_aligned_pipeline/after_break/paper_artifacts/icml_baselines/shared_cache/_shared_builds/cifs/r_m3__o15_o19__uni__denovo.cif",
+        "dk": [
+          0.0003168950209184729,
+          0.0002914091217847137,
+          0.00037971223209387617,
+          5.909054407909897e-05,
+          -9.796756764646544e-05,
+          -1.4360872482091502e-05
+        ],
+        "volume_ratio": 1.0009885046237608
+      }
+    ],
+    "dk_rms_per_component": [
+      0.00025414338170375023,
+      0.00023873783648624837,
+      0.00030811543016399554,
+      4.1866715865322155e-05,
+      7.080781436905616e-05,
+      1.019533706286643e-05
+    ],
+    "sigma_k_rms_all": 0.00019295519545134158,
+    "dk_norm": {
+      "n": 2,
+      "mean": 0.0004539691453350664,
+      "p05": 0.00033558489624368196,
+      "p25": 0.00038820011806207504,
+      "median": 0.0004539691453350664,
+      "p75": 0.0005197381726080577,
+      "p95": 0.0005723533944264508,
+      "min": 0.0003224310907890837,
+      "max": 0.0005855071998810491
+    }
+  },
+  "C_per_mof_counts": {
+    "arc_train_sample": {
+      "n_mofs": 500,
+      "atoms_per_mof": {
+        "n": 500,
+        "mean": 151.156,
+        "p05": 53.900000000000006,
+        "p25": 76.0,
+        "median": 97.0,
+        "p75": 164.0,
+        "p95": 452.0,
+        "min": 30.0,
+        "max": 700.0
+      },
+      "M2_sites_per_mof": {
+        "n": 500,
+        "mean": 3.628,
+        "p05": 0.0,
+        "p25": 2.0,
+        "median": 2.0,
+        "p75": 4.5,
+        "p95": 12.0,
+        "min": 0.0,
+        "max": 24.0
+      },
+      "M3_sites_per_mof": {
+        "n": 500,
+        "mean": 0.564,
+        "p05": 0.0,
+        "p25": 0.0,
+        "median": 0.0,
+        "p75": 0.0,
+        "p95": 4.0,
+        "min": 0.0,
+        "max": 4.0
+      },
+      "exchangeable_metal_sites_per_mof": {
+        "n": 500,
+        "mean": 4.192,
+        "p05": 2.0,
+        "p25": 2.0,
+        "median": 2.0,
+        "p75": 4.5,
+        "p95": 12.0,
+        "min": 2.0,
+        "max": 24.0
+      },
+      "terminal_H_on_C_per_mof": {
+        "n": 500,
+        "mean": 41.882,
+        "p05": 8.0,
+        "p25": 16.75,
+        "median": 26.5,
+        "p75": 48.0,
+        "p95": 136.39999999999964,
+        "min": 0.0,
+        "max": 256.0
+      },
+      "terminal_halogen_on_C_per_mof": {
+        "n": 500,
+        "mean": 1.704,
+        "p05": 0.0,
+        "p25": 0.0,
+        "median": 0.0,
+        "p75": 0.0,
+        "p95": 8.049999999999955,
+        "min": 0.0,
+        "max": 144.0
+      },
+      "terminal_F_per_mof": {
+        "n": 500,
+        "mean": 1.11,
+        "p05": 0.0,
+        "p25": 0.0,
+        "median": 0.0,
+        "p75": 0.0,
+        "p95": 6.0,
+        "min": 0.0,
+        "max": 144.0
+      },
+      "terminal_Cl_per_mof": {
+        "n": 500,
+        "mean": 0.46,
+        "p05": 0.0,
+        "p25": 0.0,
+        "median": 0.0,
+        "p75": 0.0,
+        "p95": 1.0,
+        "min": 0.0,
+        "max": 32.0
+      },
+      "terminal_Br_per_mof": {
+        "n": 500,
+        "mean": 0.134,
+        "p05": 0.0,
+        "p25": 0.0,
+        "median": 0.0,
+        "p75": 0.0,
+        "p95": 0.0,
+        "min": 0.0,
+        "max": 32.0
+      },
+      "terminal_monovalent_on_C_per_mof": {
+        "n": 500,
+        "mean": 43.586,
+        "p05": 10.0,
+        "p25": 18.0,
+        "median": 28.0,
+        "p75": 48.0,
+        "p95": 144.0,
+        "min": 0.0,
+        "max": 256.0
+      },
+      "mutable_sites_per_mof": {
+        "n": 500,
+        "mean": 47.778,
+        "p05": 12.0,
+        "p25": 20.0,
+        "median": 30.0,
+        "p75": 54.0,
+        "p95": 156.0,
+        "min": 4.0,
+        "max": 268.0
+      },
+      "frac_atoms_mutable_per_mof": {
+        "n": 500,
+        "mean": 0.30142119424780167,
+        "p05": 0.17212643678160922,
+        "p25": 0.25798137678749583,
+        "median": 0.3093073593073593,
+        "p75": 0.3494465667548242,
+        "p95": 0.4167071197411003,
+        "min": 0.045454545454545456,
+        "max": 0.4805194805194805
+      },
+      "mofs_with_any_halogen_on_C": 0.174,
+      "mofs_with_M2": 0.77,
+      "mofs_with_M3": 0.23,
+      "mofs_with_both_M2_and_M3": 0.0
+    },
+    "strict_novel_pormake_sample": {
+      "n_mofs": 300,
+      "atoms_per_mof": {
+        "n": 300,
+        "mean": 404.0933333333333,
+        "p05": 85.9,
+        "p25": 159.5,
+        "median": 296.0,
+        "p75": 545.5,
+        "p95": 1070.6000000000006,
+        "min": 42.0,
+        "max": 1872.0
+      },
+      "M2_sites_per_mof": {
+        "n": 300,
+        "mean": 11.94,
+        "p05": 0.0,
+        "p25": 1.5,
+        "median": 8.0,
+        "p75": 16.0,
+        "p95": 36.0,
+        "min": 0.0,
+        "max": 72.0
+      },
+      "M3_sites_per_mof": {
+        "n": 300,
+        "mean": 1.4,
+        "p05": 0.0,
+        "p25": 0.0,
+        "median": 0.0,
+        "p75": 0.5,
+        "p95": 8.0,
+        "min": 0.0,
+        "max": 32.0
+      },
+      "exchangeable_metal_sites_per_mof": {
+        "n": 300,
+        "mean": 13.34,
+        "p05": 2.0,
+        "p25": 4.0,
+        "median": 8.0,
+        "p75": 16.0,
+        "p95": 36.0,
+        "min": 2.0,
+        "max": 72.0
+      },
+      "terminal_H_on_C_per_mof": {
+        "n": 300,
+        "mean": 109.32333333333334,
+        "p05": 23.900000000000002,
+        "p25": 44.0,
+        "median": 80.0,
+        "p75": 144.0,
+        "p95": 288.0,
+        "min": 10.0,
+        "max": 528.0
+      },
+      "terminal_halogen_on_C_per_mof": {
+        "n": 300,
+        "mean": 0.0,
+        "p05": 0.0,
+        "p25": 0.0,
+        "median": 0.0,
+        "p75": 0.0,
+        "p95": 0.0,
+        "min": 0.0,
+        "max": 0.0
+      },
+      "terminal_F_per_mof": {
+        "n": 300,
+        "mean": 0.0,
+        "p05": 0.0,
+        "p25": 0.0,
+        "median": 0.0,
+        "p75": 0.0,
+        "p95": 0.0,
+        "min": 0.0,
+        "max": 0.0
+      },
+      "terminal_Cl_per_mof": {
+        "n": 300,
+        "mean": 0.0,
+        "p05": 0.0,
+        "p25": 0.0,
+        "median": 0.0,
+        "p75": 0.0,
+        "p95": 0.0,
+        "min": 0.0,
+        "max": 0.0
+      },
+      "terminal_Br_per_mof": {
+        "n": 300,
+        "mean": 0.0,
+        "p05": 0.0,
+        "p25": 0.0,
+        "median": 0.0,
+        "p75": 0.0,
+        "p95": 0.0,
+        "min": 0.0,
+        "max": 0.0
+      },
+      "terminal_monovalent_on_C_per_mof": {
+        "n": 300,
+        "mean": 109.32333333333334,
+        "p05": 23.900000000000002,
+        "p25": 44.0,
+        "median": 80.0,
+        "p75": 144.0,
+        "p95": 288.0,
+        "min": 10.0,
+        "max": 528.0
+      },
+      "mutable_sites_per_mof": {
+        "n": 300,
+        "mean": 122.66333333333333,
+        "p05": 26.0,
+        "p25": 48.0,
+        "median": 90.0,
+        "p75": 160.0,
+        "p95": 320.60000000000014,
+        "min": 12.0,
+        "max": 576.0
+      },
+      "frac_atoms_mutable_per_mof": {
+        "n": 300,
+        "mean": 0.30501447783520585,
+        "p05": 0.21212121212121213,
+        "p25": 0.2777777777777778,
+        "median": 0.3076923076923077,
+        "p75": 0.33949101796407183,
+        "p95": 0.381958041958042,
+        "min": 0.1,
+        "max": 0.46153846153846156
+      },
+      "mofs_with_any_halogen_on_C": 0.0,
+      "mofs_with_M2": 0.75,
+      "mofs_with_M3": 0.25,
+      "mofs_with_both_M2_and_M3": 0.0,
+      "pool_size_local": 10161
+    }
+  },
+  "protected_files_check": {
+    "n_protected": 8,
+    "n_present": 8,
+    "changed": [],
+    "ok": true
+  }
+}

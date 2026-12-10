@@ -1,0 +1,48 @@
+#!/bin/bash
+#PBS -N ab19d_ix
+#PBS -P ai4sus.spons
+#PBS -q standard
+#PBS -l walltime=02:00:00
+#PBS -l select=1:ncpus=4:mem=32gb
+#PBS -j oe
+#PBS -o after_break/ablation_19d_atomflow/logs/rebuild_index.log
+#
+# Rebuild bb_energy_index.pt from existing jsonl (no MOFid re-prep).
+# qsub from pipeline root. Safe after accidental n=0 index.
+
+cd "${PBS_O_WORKDIR:-$PWD}"
+nvidia-smi() { command nvidia-smi "$@" || true; }
+source pragya/common_env.sh
+unset -f nvidia-smi
+source after_break/ablation_7_energy_cond/pragya/env.sh
+source after_break/ablation_19d_atomflow/pragya/env.sh
+
+PY="${JOINT_PYTHON:-python}"
+JSONL="$ABL19D_RESULTS/bb_index_train.jsonl"
+test -f "$JSONL" || { echo "Missing $JSONL — run prep first"; exit 1; }
+test -f "$ABL19D_CLOUD" || { echo "Missing cloud"; exit 1; }
+
+N_LINES=$(wc -l < "$JSONL")
+echo "jsonl lines=$N_LINES"
+if [ "$N_LINES" -lt 1000 ]; then
+    echo "jsonl too small — run full prep"
+    exit 1
+fi
+
+pbs_banner "Rebuild BB+energy index"
+"$PY" -u after_break/scripts/build_bb_energy_index.py \
+    --cloud "$ABL19D_CLOUD" \
+    --bb-jsonl "$JSONL" \
+    --out "$ABL19D_RESULTS/bb_energy_index.pt"
+
+"$PY" - <<PY
+import torch
+from pathlib import Path
+p = Path("$ABL19D_RESULTS/bb_energy_index.pt")
+d = torch.load(p, map_location="cpu", weights_only=False)
+n = len(d["energy"])
+print(f"index n={n} mofid_ok={d.get('n_mofid_ok')} cloud_miss={d.get('n_cloud_miss')} size={p.stat().st_size}")
+if n < 1000:
+    raise SystemExit("index still too small")
+PY
+pbs_banner "Index OK"

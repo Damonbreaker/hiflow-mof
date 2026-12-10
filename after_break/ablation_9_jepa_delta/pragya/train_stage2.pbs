@@ -1,0 +1,83 @@
+#!/bin/bash
+#PBS -N ab9_s2
+#PBS -P ai4sus.spons
+#PBS -q standard_ext
+#PBS -l walltime=48:00:00
+#PBS -l select=1:ncpus=16:ngpus=1
+#PBS -j oe
+#PBS -o after_break/ablation_9_jepa_delta/logs/stage2.log
+#
+# One of the four Ablation-9 Stage 2 runs. ABL9_VARIANT is set by submit.sh.
+# Resubmit the same variant to resume from last.ckpt.
+# Does not write ablation 6, 7, or 8 directories.
+
+cd "${PBS_O_WORKDIR:-$PWD}"
+source pragya/common_env.sh
+source after_break/ablation_9_jepa_delta/pragya/env.sh
+
+VARIANT="${ABL9_VARIANT:?Set ABL9_VARIANT to cdvae_categorical, cdvae_bitwise, prev_categorical, or prev_bitwise}"
+case "$VARIANT" in
+    cdvae_categorical) MODEL=ab9_jepa_cdvae_categorical ;;
+    cdvae_bitwise) MODEL=ab9_jepa_cdvae_bitwise ;;
+    prev_categorical) MODEL=ab9_jepa_prev_categorical ;;
+    prev_bitwise) MODEL=ab9_jepa_prev_bitwise ;;
+    *)
+        echo "Unknown ABL9_VARIANT=$VARIANT"
+        exit 1
+        ;;
+esac
+
+test -f "$ABL9_TABLE" || {
+    echo "Missing $ABL9_TABLE — finish Ablation-9 prepare first"
+    exit 1
+}
+
+RUN_DIR="$(abl9_run_dir "$VARIANT")"
+mkdir -p "$RUN_DIR"
+unset JOINT_FORCE_NEW_RUN FORCE_NEW_RUN ABL1_LOAD_INIT
+if [ -f "$RUN_DIR/last.ckpt" ]; then
+    echo "Resuming $VARIANT from $RUN_DIR/last.ckpt"
+else
+    export JOINT_FORCE_NEW_RUN=1
+    echo "Fresh Stage 2: $VARIANT"
+fi
+
+pbs_banner "Ablation-9 Stage 2 $VARIANT (max $ABL9_MAX_EPOCHS ep)"
+"$JOINT_PYTHON" -u diffcsp/run.py \
+  --config-dir "$SEQ_CONF_DIR" \
+  data=odac_nle150_joint \
+  model="$MODEL" \
+  "$(hydra_path_override model.neighbor_table_path "$ABL9_TABLE")" \
+  data.datamodule.datasets.train._target_=after_break.property_cloud.TaggedCrystDataset \
+  data.datamodule.datasets.val.0._target_=after_break.property_cloud.TaggedCrystDataset \
+  data.datamodule.datasets.test.0._target_=after_break.property_cloud.TaggedCrystDataset \
+  expname="${ABL9_TAG}-stage2_${VARIANT}" \
+  "$(hydra_path_override hydra.run.dir "$RUN_DIR")" \
+  data.datamodule.batch_size.train=64 \
+  data.datamodule.batch_size.val=64 \
+  data.datamodule.batch_size.test=64 \
+  data.datamodule.num_workers.train=8 \
+  data.datamodule.num_workers.val=4 \
+  data.datamodule.num_workers.test=4 \
+  data.train_max_epochs="$ABL9_MAX_EPOCHS" \
+  data.early_stopping_patience="$ABL9_ES_PATIENCE" \
+  train.early_stopping.verbose=true \
+  train.model_checkpoints.save_last=true \
+  train.pl_trainer.devices=1 \
+  train.pl_trainer.max_epochs="$ABL9_MAX_EPOCHS" \
+  train.pl_trainer.gradient_clip_val=1.0 \
+  train.pl_trainer.gradient_clip_algorithm=norm \
+  data.preprocess_workers=16 \
+  'logging.epoch_summary.metrics=[loss,n_loss,n_accuracy,delta_accuracy,delta_mae,lattice_loss,lattice_anchor,composition_loss,composition_anchor,latent_loss,kld_loss,beta,composition_top1,composition_exact,lattice_mae_lengths,lattice_mae_angles]' \
+  logging.wandb.mode="$WANDB_MODE" \
+  logging.wandb.group="${ABL9_TAG}" \
+  logging.wandb.name="ab9-${VARIANT}-es${ABL9_ES_PATIENCE}"
+status=$?
+if [ $status -ne 0 ]; then
+    echo "Stage 2 $VARIANT exited $status — resubmit the same variant to resume from last.ckpt"
+    exit $status
+fi
+
+pbs_banner "Ablation-9 Stage 2 $VARIANT done"
+ls -lt "$RUN_DIR" | head
+date

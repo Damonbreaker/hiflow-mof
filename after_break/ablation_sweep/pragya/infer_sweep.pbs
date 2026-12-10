@@ -1,0 +1,117 @@
+#!/bin/bash
+#PBS -N ab7_infsweep
+#PBS -P ai4sus.spons
+#PBS -q standard_ext
+#PBS -l walltime=48:00:00
+#PBS -l select=1:ncpus=8:ngpus=1
+#PBS -j oe
+#PBS -o after_break/ablation_sweep/logs/infer_sweep.log
+#
+# Inference-time sweep: blend weight, separate composition / lattice weights, number of
+# neighbours k, Euler steps. No retraining. Variants are defined in grid.py (infer-names).
+#
+#   MODEL     ab7 (default) | <registry id, e.g. ab7_joint> | sweep:<family>_<name>
+#             sweep:* runs are generated once with the blend weight and k they were TRAINED with.
+#   SPLIT     val (default; choose settings here) | test (report the chosen setting once)
+#   GEN_QUERIES   queries per variant (default 100 on val, 200 on test)
+#   VARIANTS  space/+ separated grid names (default: every inference variant for ab7,
+#             "flow" for the others)
+#
+# Selection rule: tune on SPLIT=val, then run SPLIT=test with VARIANTS="flow <chosen>". Nothing
+# is chosen on the test queries. Resubmit to resume; finished variants are skipped.
+# qsub from the pipeline root (submit.sh does that).
+
+cd "${PBS_O_WORKDIR:-$PWD}"
+source pragya/common_env.sh
+source after_break/ablation_7_energy_cond/pragya/env.sh
+type export_joint_uma_embed_paths >/dev/null 2>&1 && export_joint_uma_embed_paths odac_nle150
+
+MODEL="${MODEL:-ab7}"
+SPLIT="${SPLIT:-val}"
+if [ "$SPLIT" = test ]; then GEN_QUERIES="${GEN_QUERIES:-200}"; else GEN_QUERIES="${GEN_QUERIES:-100}"; fi
+QUERY_CSV="$ODAC_DATA_ROOT/$SPLIT.csv"
+TRAIN_CSV="$ODAC_DATA_ROOT/train.csv"
+test -f "$QUERY_CSV" || { echo "Missing $QUERY_CSV"; exit 1; }
+test -f "$ABL7_CLOUD" || { echo "Missing $ABL7_CLOUD"; exit 1; }
+if [ -z "${UMA_CHECKPOINT:-}" ] || [ ! -f "$UMA_CHECKPOINT" ]; then
+    echo "UMA_CHECKPOINT must point at uma-s-1p2.pt"; exit 1
+fi
+
+JOBS_ROOT="$HYDRA_JOBS/singlerun"
+BASE_ARGS=(--neighbors "$ABL7_NEIGHBORS" --neighbor-weight "$ABL7_NEIGHBOR_WEIGHT")
+case "$MODEL" in
+    ab7) RUN_DIR="$ABL7_STAGE3_DIR"; DEFAULT_VARIANTS="$("$JOINT_PYTHON" after_break/ablation_sweep/grid.py infer-names)" ;;
+    sweep:*)
+        sw="${MODEL#sweep:}"; fam="${sw%%_*}"; nm="${sw#*_}"
+        RUN_DIR="$JOBS_ROOT/${SW_TAG:-ab7_sweep}/$sw"
+        read -r -a BASE_ARGS <<< "$("$JOINT_PYTHON" after_break/ablation_sweep/grid.py train-base "$fam" "$nm")"
+        DEFAULT_VARIANTS="flow" ;;
+    *)  RUN_DIR="$("$JOINT_PYTHON" after_break/ablation_compare/resolve.py "$JOBS_ROOT" "$MODEL")"; DEFAULT_VARIANTS="flow" ;;
+esac
+VARIANTS="${VARIANTS:-$DEFAULT_VARIANTS}"
+VARIANTS="${VARIANTS//+/ }"
+compgen -G "$RUN_DIR"'/epoch=*.ckpt' >/dev/null || { echo "No checkpoint in $RUN_DIR"; exit 1; }
+OUT="$RUN_DIR/sweep_${SPLIT}_q${GEN_QUERIES}"
+mkdir -p "$OUT" after_break/ablation_sweep/logs
+echo "model=$MODEL run=$RUN_DIR split=$SPLIT queries=$GEN_QUERIES base=${BASE_ARGS[*]}"
+echo "variants: $VARIANTS"
+[ "$MODEL" = ab15_joint ] && { echo "ab15_joint needs the dual-stack env; use ablation_compare eval instead"; exit 1; }
+
+CF_ROOT="$PIPELINE_ROOT/baselines/crystalflow"
+CF_PY=""
+for cand in "${METRICS_PYTHON:-}" "$HOME/.conda/envs/crystalflow/bin/python" \
+    "$HOME/~scratch/Jatin/Proj1/cdvae_reproduction/miniconda_cdvae_org/bin/python" \
+    "${CRYSTALFLOW_PYTHON:-}" "${JOINT_PYTHON:-}"; do
+    [ -n "$cand" ] && [ -x "$cand" ] || continue
+    if "$cand" -c "import matminer, pymatgen, smact, p_tqdm" 2>/dev/null; then CF_PY="$cand"; break; fi
+done
+test -n "$CF_PY" || { echo "No metrics python with matminer"; exit 1; }
+
+metrics() {  # dir
+    local d="$1"
+    [ -f "$d/eval_metrics.json" ] || "$CF_PY" -u after_break/scripts/compute_gen_metrics.py \
+        --root-path "$d" --gt-file "$QUERY_CSV" --crystalflow-root "$CF_ROOT" --eval-model-name mp20 -j 8
+    [ -f "$d/eval_metrics_ignore_smact.json" ] || "$CF_PY" -u after_break/scripts/compute_gen_metrics.py \
+        --root-path "$d" --gt-file "$QUERY_CSV" --crystalflow-root "$CF_ROOT" \
+        --eval-model-name mp20 -j 8 --ignore-smact
+}
+
+run_variant() {  # name
+    local name="$1" d="$OUT/$1" extra=()
+    if [ "$name" = retrieval ]; then
+        extra=(--retrieval-only)
+    elif [ "$name" != flow ]; then
+        read -r -a extra <<< "$("$JOINT_PYTHON" after_break/ablation_sweep/grid.py infer-args "$name")"
+    fi
+    pbs_banner "sweep variant: $name  (${extra[*]:-base})"
+    if [ ! -f "$d/eval_gen.pt" ]; then
+        # later --neighbors / --neighbor-weight override the base ones (argparse keeps the last)
+        "$JOINT_PYTHON" -u after_break/scripts/generate_property_cloud.py \
+            --run-dir "$RUN_DIR" --cloud "$ABL7_CLOUD" \
+            --query-csv "$QUERY_CSV" --train-csv "$TRAIN_CSV" \
+            --num-queries "$GEN_QUERIES" "${BASE_ARGS[@]}" --ode-steps 100 --batch-size 4 \
+            "${extra[@]}" --output-dir "$d" || { echo "FAILED generation $name"; return 0; }
+    fi
+    test -f "$d/eval_gen.pt" || return 0
+    "$JOINT_PYTHON" after_break/scripts/select_energy_only.py --in "$d" --out "${d}_top1"
+    metrics "$d"
+    metrics "${d}_top1"
+    [ -f "$d/uma_singlepoint.json" ] || "$JOINT_PYTHON" -u after_break/scripts/uma_singlepoint_eval.py \
+        --gen-dir "$d" --uma-checkpoint "$UMA_CHECKPOINT" --out "$d/uma_singlepoint.json"
+}
+
+# retrieval baseline and the reference first, then the grid
+for v in retrieval flow; do run_variant "$v" || true; done
+for v in $VARIANTS; do
+    case "$v" in retrieval|flow) continue ;; esac
+    run_variant "$v" || echo "variant $v failed, continuing"
+done
+
+pbs_banner "summarise"
+"$JOINT_PYTHON" after_break/scripts/paper_summarize_ab7.py \
+    --paper-dir "$OUT" --test-csv "$QUERY_CSV" --train-csv "$TRAIN_CSV" --out "$OUT/sweep_numbers.json"
+"$JOINT_PYTHON" after_break/ablation_compare/make_table.py \
+    --numbers "$OUT/sweep_numbers.json" --out "$OUT/sweep_table.md" || true
+"$JOINT_PYTHON" after_break/ablation_sweep/rank_sweep.py infer --numbers "$OUT/sweep_numbers.json" \
+    --out "$OUT/sweep_ranking.md" || true
+echo "scp back: $OUT/sweep_numbers.json $OUT/sweep_table.md $OUT/sweep_ranking.md"

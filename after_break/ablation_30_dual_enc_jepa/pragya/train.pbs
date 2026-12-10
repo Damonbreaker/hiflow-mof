@@ -1,0 +1,49 @@
+#!/bin/bash
+#PBS -N ab30_train
+#PBS -P ai4sus.spons
+#PBS -q standard_ext
+#PBS -l walltime=36:00:00
+#PBS -l select=1:ncpus=8:ngpus=1:mem=80gb
+#PBS -j oe
+#PBS -o after_break/ablation_30_dual_enc_jepa/logs/train.log
+cd "${PBS_O_WORKDIR:-$PWD}"
+source pragya/common_env.sh
+source after_break/ablation_30_dual_enc_jepa/pragya/env.sh
+PY="${ABL30_PYTHON:-$JOINT_PYTHON}"
+
+test -s "$ABL30_PAIRS" || { echo "missing $ABL30_PAIRS — need Ab29 pairs"; exit 1; }
+test -s "$ABL30_PAIRS_VAL" || { echo "missing $ABL30_PAIRS_VAL"; exit 1; }
+
+PRE_ARGS=(--no-pretrained)
+if [ -f "$ABL30_PRETRAIN" ]; then
+  PRE_ARGS=(--pretrained "$ABL30_PRETRAIN")
+fi
+
+# v2: trainable encoders + direct inverse (default). Do NOT pass --freeze-encoders.
+pbs_banner "Ablation-30 v2 direct-inv train (encoders trainable)"
+"$PY" -u after_break/ablation_30_dual_enc_jepa/train_dual.py \
+  --pairs "$ABL30_PAIRS" \
+  --val-pairs "$ABL30_PAIRS_VAL" \
+  --out "$ABL30_CKPT" \
+  --epochs "$ABL30_EPOCHS" \
+  --batch-size "$ABL30_BATCH" \
+  --max-length "$ABL30_MAX_LEN" \
+  --lr-jepa "$ABL30_LR_JEPA" \
+  --lr-cls "$ABL30_LR_CLS" \
+  --lr-bridge "$ABL30_LR_BRIDGE" \
+  --w-jepa "$ABL30_W_JEPA" \
+  --w-ce "$ABL30_W_CE" \
+  --w-inv "$ABL30_W_INV" \
+  --w-direct "$ABL30_W_DIRECT" \
+  --cls-warmup "$ABL30_CLS_WARMUP" \
+  --inv-path direct \
+  --patience "$ABL30_PATIENCE" \
+  --num-workers "$ABL30_NUM_WORKERS" \
+  --monitor exact_inv \
+  --grad-clip 1.0 \
+  --amp \
+  --device cuda \
+  "${PRE_ARGS[@]}"
+
+cp -f "$ABL30_CKPT" "$ABL30_ROOT/clouds/dual_enc_${ABL30_PROP}.pt"
+pbs_banner "Ablation-30 train done → $ABL30_CKPT"

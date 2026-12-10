@@ -1,0 +1,3 @@
+# AtomMOF clone and large downloads stay on the cluster, not in git.
+*
+!.gitignore

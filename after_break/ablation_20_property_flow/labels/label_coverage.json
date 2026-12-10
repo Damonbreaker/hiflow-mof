@@ -1,0 +1,32 @@
+{
+  "co2_up_20k": {
+    "train": 729,
+    "val": 232,
+    "test": 249
+  },
+  "co2_up_mean": {
+    "train": 818,
+    "val": 253,
+    "test": 273
+  },
+  "h2o_up_mean": {
+    "train": 824,
+    "val": 264,
+    "test": 285
+  },
+  "eads_co2_min": {
+    "train": 1008,
+    "val": 342,
+    "test": 323
+  },
+  "eads_h2o_min": {
+    "train": 1023,
+    "val": 346,
+    "test": 326
+  },
+  "n_mofs": {
+    "train": 1212,
+    "val": 404,
+    "test": 404
+  }
+}

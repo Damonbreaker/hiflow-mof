@@ -1,0 +1,104 @@
+#!/bin/bash
+#PBS -N ab5_s1
+#PBS -P ai4sus.spons
+#PBS -q standard_ext
+#PBS -l walltime=48:00:00
+#PBS -l select=1:ncpus=16:ngpus=1
+#PBS -j oe
+#PBS -o after_break/ablation_5_no_kl/logs/stage1.log
+#
+# Stage 1 atom count from the pooled UMA vector. No mu/logvar sample and no KL.
+# The bitwise head is the 384-wide network used in the earlier Stage 1 runs.
+# ABL5_VARIANT=mean|attn|hmean|hattn
+# qsub from the pipeline root. Resubmit to resume from last.ckpt.
+
+cd "${PBS_O_WORKDIR:-$PWD}"
+source pragya/common_env.sh
+source after_break/ablation_5_no_kl/pragya/env.sh
+
+ABL5_VARIANT="${ABL5_VARIANT:-mean}"
+case "$ABL5_VARIANT" in
+    mean)
+        RUN_DIR="$ABL5_DIR_MEAN"
+        MODEL=ab5_stage1_n_mean
+        POOL=mean
+        HIER=false
+        METRICS='[loss,n_loss,n_nll,n_accuracy,kld_loss,beta]'
+        ;;
+    attn)
+        RUN_DIR="$ABL5_DIR_ATTN"
+        MODEL=ab5_stage1_n_attn
+        POOL=attn
+        HIER=false
+        METRICS='[loss,n_loss,n_nll,n_accuracy,kld_loss,beta]'
+        ;;
+    hmean)
+        RUN_DIR="$ABL5_DIR_HMEAN"
+        MODEL=ab5_stage1_n_hier_mean
+        POOL=mean
+        HIER=true
+        METRICS='[loss,n_loss,n_nll,n_cat_loss,n_cat_accuracy,n_accuracy,n_accuracy_oracle_cat,kld_loss,beta]'
+        ;;
+    hattn)
+        RUN_DIR="$ABL5_DIR_HATTN"
+        MODEL=ab5_stage1_n_hier_attn
+        POOL=attn
+        HIER=true
+        METRICS='[loss,n_loss,n_nll,n_cat_loss,n_cat_accuracy,n_accuracy,n_accuracy_oracle_cat,kld_loss,beta]'
+        ;;
+    *)
+        echo "ABL5_VARIANT must be mean|attn|hmean|hattn, got $ABL5_VARIANT"
+        exit 1
+        ;;
+esac
+
+mkdir -p "$RUN_DIR"
+ls -lt "$RUN_DIR"/*.ckpt 2>/dev/null | head || echo "(no ckpt yet — fresh run)"
+
+pbs_banner "Ablation-5 Stage 1 $ABL5_VARIANT (pool to bitwise, no latent, max $ABL5_MAX_EPOCHS ep, ES $ABL5_ES_PATIENCE)"
+"$JOINT_PYTHON" -u diffcsp/run.py \
+  --config-dir "$SEQ_CONF_DIR" \
+  data=odac_nle150_joint \
+  model="$MODEL" \
+  model.n_min=1 \
+  model.n_max=150 \
+  model.n_arch=direct \
+  model.pool="$POOL" \
+  model.n_cond=none \
+  model.n_hierarchy="$HIER" \
+  model.beta=0.0 \
+  model.kl_warmup_epochs=0 \
+  model.normalize_bit_weights=true \
+  model.cost_natom=10.0 \
+  model.cost_lattice=0.0 \
+  model.cost_composition=0.0 \
+  model.n_decode=sample \
+  expname="${ABL5_TAG}-stage1_${ABL5_VARIANT}" \
+  "$(hydra_path_override hydra.run.dir "$RUN_DIR")" \
+  data.datamodule.batch_size.train=64 \
+  data.datamodule.batch_size.val=64 \
+  data.datamodule.batch_size.test=64 \
+  data.datamodule.num_workers.train=8 \
+  data.datamodule.num_workers.val=4 \
+  data.datamodule.num_workers.test=4 \
+  data.train_max_epochs="$ABL5_MAX_EPOCHS" \
+  data.early_stopping_patience="$ABL5_ES_PATIENCE" \
+  train.early_stopping.verbose=true \
+  train.model_checkpoints.save_last=true \
+  train.pl_trainer.devices=1 \
+  train.pl_trainer.max_epochs="$ABL5_MAX_EPOCHS" \
+  train.pl_trainer.gradient_clip_val=1.0 \
+  train.pl_trainer.gradient_clip_algorithm=norm \
+  data.preprocess_workers=16 \
+  "logging.epoch_summary.metrics=${METRICS}" \
+  logging.wandb.mode="$WANDB_MODE" \
+  logging.wandb.group="${ABL5_TAG}" \
+  logging.wandb.name=ab5-stage1-${ABL5_VARIANT}-es${ABL5_ES_PATIENCE}
+status=$?
+if [ $status -ne 0 ]; then
+    echo "Stage 1 $ABL5_VARIANT exited $status — resubmit to resume from last.ckpt"
+    exit $status
+fi
+
+pbs_banner "Ablation-5 Stage 1 $ABL5_VARIANT done (no latent; not a generation prior)"
+ls -lt "$RUN_DIR" | head

@@ -1,0 +1,36 @@
+# reproducibility
+# Must stay False: FairChem UMA MoE uses CUDA index_reduce_, which has no
+# deterministic kernel. deterministic=True crashes on the first UMA forward.
+deterministic: False
+random_seed: 42
+
+# prec
+float32_matmul_precision: medium  # medium|high
+
+# training
+
+pl_trainer:
+  fast_dev_run: False # Enable this for debug purposes
+  devices: 1
+  accelerator: gpu
+  enable_progress_bar: false
+  log_every_n_steps: 100
+  precision: 32
+  # max_steps: 10000
+  max_epochs: ${data.train_max_epochs}
+  accumulate_grad_batches: 1
+  num_sanity_val_steps: 2
+  gradient_clip_val: 0.5
+  gradient_clip_algorithm: value
+
+monitor_metric: 'val_loss'
+monitor_metric_mode: 'min'
+
+early_stopping:
+  patience: ${data.early_stopping_patience} # 60
+  verbose: False
+
+model_checkpoints:
+  save_top_k: 1
+  verbose: False
+  save_last: False

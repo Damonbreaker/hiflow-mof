@@ -1,0 +1,58 @@
+#!/bin/bash
+#PBS -N uma_scaled
+#PBS -P ai4sus.spons
+#PBS -q standard
+#PBS -l walltime=02:00:00
+#PBS -l select=1:ncpus=4:ngpus=1:mem=32gb
+#PBS -j oe
+#PBS -m n
+#PBS -o after_break/paper_artifacts/logs/uma_scaled_panel.log
+# Sprint 3 scaled paired UMA-s-1p2/ODAC panel (one shard).
+# Read-only on Flagship ckpts / assemble_bridge_*; HardFlow CIFs land under icml_baselines/uma_scaled_60/.
+# Env overrides: UMA_SHARD_IDX, UMA_N_SHARDS, UMA_N_TOTAL, UMA_CHECKPOINT, UR_BRIDGE
+cd "${PBS_O_WORKDIR:-$PWD}"
+case "$(hostname -s)" in login*) echo "FATAL: login node"; exit 2;; esac
+nvidia-smi -L >/dev/null 2>&1 || { echo "FATAL: no CUDA GPU on $(hostname -s)"; exit 2; }
+source pragya/common_env.sh
+source after_break/ablation_30_dual_enc_jepa/pragya/env_staged.sh
+A30=after_break/ablation_30_dual_enc_jepa
+A32=after_break/ablation_32_seq_phys_chunk_cfm
+PA=after_break/paper_artifacts
+export PYTHONPATH="$PWD/$A32:$PWD/$A30:$PWD/after_break/scripts:$PWD/$PA${PYTHONPATH:+:$PYTHONPATH}"
+PY="${PAPER_PYTHON:-${ABL30_PYTHON:-$JOINT_PYTHON}}"
+BRIDGE="${UR_BRIDGE:-${PAPER_BRIDGE_MS3ALL:-$PWD/$A30/results/assemble_bridge_co2_wc_ms3all_n64}}"
+CK="${UMA_CHECKPOINT:-${UR_CKPT:-}}"
+HF_CKPT="${ABL32_CKPT:-${HYDRA_JOBS:-$PWD/hydra}/singlerun/ablation_32_abl_no_strain_prior/seq_phys_cfm.pt}"
+OUT_DIR="$PWD/$PA/icml_baselines/uma_scaled_60"
+N_TOTAL="${UMA_N_TOTAL:-60}"
+N_SHARDS="${UMA_N_SHARDS:-3}"
+SHARD_IDX="${UMA_SHARD_IDX:-0}"
+mkdir -p "$PA/logs" "$OUT_DIR"
+
+test -x "$PY" || { echo "FATAL: bad python $PY"; exit 1; }
+test -d "$BRIDGE" || { echo "FATAL: bridge $BRIDGE"; exit 1; }
+test -f "$CK" || { echo "FATAL: UMA checkpoint missing (UMA_CHECKPOINT='$CK')"; exit 1; }
+"$PY" -c "import torch,ase,pandas,fairchem,sys; sys.exit(0 if torch.cuda.is_available() else 3)" \
+  || { echo "FATAL: torch/ase/fairchem/cuda check failed"; exit 3; }
+
+export OMP_NUM_THREADS=1 MKL_NUM_THREADS=1
+LOG="$PA/logs/uma_scaled_shard${SHARD_IDX}.log"
+pbs_banner "Sprint3 UMA panel shard=$SHARD_IDX/$N_SHARDS n_total=$N_TOTAL bridge=$BRIDGE"
+"$PY" -u "$PA/run_uma_scaled_panel.py" \
+  --bridge-dir "$BRIDGE" \
+  --out-dir "$OUT_DIR" \
+  --checkpoint "$CK" \
+  --hardflow-ckpt "$HF_CKPT" \
+  --task odac \
+  --device cuda \
+  --fmax 0.1 \
+  --steps 500 \
+  --n-total "$N_TOTAL" \
+  --shard-idx "$SHARD_IDX" \
+  --n-shards "$N_SHARDS" \
+  --seed 0 \
+  --max-minutes 100 \
+  2>&1 | tee -a "$LOG"
+RC=${PIPESTATUS[0]}
+pbs_banner "shard $SHARD_IDX rc=$RC"
+exit "$RC"

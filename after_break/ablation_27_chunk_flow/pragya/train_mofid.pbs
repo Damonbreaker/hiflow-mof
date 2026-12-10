@@ -1,0 +1,37 @@
+#!/bin/bash
+#PBS -N ab27_mofid_train
+#PBS -P ai4sus.spons
+#PBS -q standard_ext
+#PBS -l walltime=04:00:00
+#PBS -l select=1:ncpus=8:ngpus=1:mem=32gb
+#PBS -j oe
+#PBS -o after_break/ablation_27_chunk_flow/logs/mofid_train.log
+cd "${PBS_O_WORKDIR:-$PWD}"
+source pragya/common_env.sh
+source after_break/ablation_27_chunk_flow/pragya/env.sh
+
+PY="${ABL27_PYTHON:-$JOINT_PYTHON}"
+TRAIN="$ABL27_ROOT/labels/mofid_train_${ABL27_NAME}.csv"
+VAL="$ABL27_ROOT/labels/mofid_val_${ABL27_NAME}.csv"
+test -s "$TRAIN" || { echo "missing $TRAIN; submit mofid_prep first"; exit 1; }
+
+pbs_banner "Ablation-27 train inverse MOFid (y→recipe)"
+"$PY" -u after_break/ablation_27_chunk_flow/train_mofid_predictor.py \
+    --train "$TRAIN" \
+    --val "$VAL" \
+    --out "$ABL27_MOFID_CKPT" \
+    --epochs "${ABL27_MOFID_EPOCHS:-80}" \
+    --hidden "${ABL27_MOFID_HIDDEN:-256}" \
+    --device cuda
+
+QUERIES="$ABL27_DATA_ROOT/queries_test.csv"
+[ -f "$QUERIES" ] || QUERIES="$ABL27_DATA_ROOT/test.csv"
+PRED_OUT="$ABL27_ROOT/labels/queries_pred_mofid_${ABL27_NAME}.csv"
+pbs_banner "Ablation-27 predict MOFid on queries"
+"$PY" -u after_break/ablation_27_chunk_flow/predict_mofid.py \
+    --ckpt "$ABL27_MOFID_CKPT" \
+    --queries "$QUERIES" \
+    --labels "$ABL27_LABELS" \
+    --prop "$ABL27_PROP" \
+    --out "$PRED_OUT"
+pbs_banner "Ablation-27 MOFid train done"

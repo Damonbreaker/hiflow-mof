@@ -1,0 +1,15 @@
+# Ablation 20 Stage 3. Ablation 7 Stage 3 (property-cloud start, last two UMA
+# blocks trainable, REPA) plus classifier-free guidance training: with
+# probability cond_dropout the property slice of the flow condition is zeroed
+# (and always for crystals without a label). Sampling then mixes the
+# conditional and null velocities with --guidance-scale (gamma).
+defaults:
+  - ab7_stage3_energy
+  - _self_
+
+cond_dropout: 0.15
+
+# Starts for training come from other parents only (parent_id), matching
+# generation with --exclude-same-parent. "mof" excludes only the same MOF name;
+# "none" is the Ablation 7 behaviour (siblings of the target are eligible).
+property_exclude: parent

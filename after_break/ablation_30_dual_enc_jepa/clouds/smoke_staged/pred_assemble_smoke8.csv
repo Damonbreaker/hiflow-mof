@@ -1,0 +1,9 @@
+query_id,y,pred_mofid,pred_metal_key,pred_linker_set,pred_topology,exact_recipe,neigh_mofid,true_mofid
+DB0-m2_o1_o10_f0_pcu.sym.66_repeat,1.269431,m2;;o1|o10;;pcu,m2,o1|o10,pcu,1,m29;;o92|o46;;pts,m2;;o1|o10;;pcu
+DB0-m3_o23_o23_f0_pcu.sym.74_repeat,0.761627,m3;;o23|o23;;pcu,m3,o23|o23,pcu,1,m3;;o25|o50;;fsc,m3;;o23|o23;;pcu
+DB0-m2_o8_o25_f0_pcu.sym.91_repeat,0.250113,m2;;o8|o25;;pcu,m2,o8|o25,pcu,1,m2;;o1|o25;;nbo,m2;;o8|o25;;pcu
+DB0-m29_o82_o46_f0_pts.sym.1_repeat,1.252157,m29;;o82|o46;;pts,m29,o82|o46,pts,1,m3;;o160|o51;;fsc,m29;;o82|o46;;pts
+DB0-m29_o99_o470_f0_pts.sym.128_repeat,0.825367,m29;;o99|o470;;pts,m29,o99|o470,pts,1,m2;;o14|o28;;pcu,m29;;o99|o470;;pts
+DB0-m3_o25_o1530_f0_fsc.sym.20_repeat,1.11036,m3;;o25|o1530;;fsc,m3,o25|o1530,fsc,1,m3;;o115|o14;;fsc,m3;;o25|o1530;;fsc
+DB0-m2_o12_o15_f0_pcu.sym.8_repeat,2.519663,m2;;o12|o15;;pcu,m2,o12|o15,pcu,1,m3;;o440|o156;;fsc,m2;;o12|o15;;pcu
+DB0-m29_o99_o52_f0_pts.sym.17_repeat,0.604376,m29;;o99|o52;;pts,m29,o99|o52,pts,1,m29;;o83|o45;;pts,m29;;o99|o52;;pts

@@ -1,0 +1,112 @@
+{
+  "property": "co2_h2o_log_ratio",
+  "retrieve_by": "energy",
+  "transform": "none",
+  "units_note": "|dy| in log1p(mmol/g) for uptake/wc; eV for eads_*; native for *_log_ratio",
+  "k": 5,
+  "n_tol": 10,
+  "eps": 0.1,
+  "family_disjoint_train": true,
+  "n_train_mofs": 560,
+  "comp_ridge_train_r2": 0.14547580819023598,
+  "splits": {
+    "val": {
+      "all": {
+        "n": 245,
+        "median_best_abs_dy": 0.1534149602889916,
+        "mean_best_abs_dy": 0.2869411878073125,
+        "median_mean_abs_dy_over_k": 0.7656978972429755,
+        "frac_best_within_eps": 0.3795918367346939,
+        "median_abs_dN": 3.0,
+        "mean_abs_dN": 3.5714285714285716,
+        "frac_abs_dN_le_2": 0.47346938775510206,
+        "frac_formula_match": 0.20816326530612245,
+        "median_comp_l1": 36.0,
+        "frac_near_copy_proxy": 0.20816326530612245
+      },
+      "unseen_parent": {
+        "n": 245,
+        "median_best_abs_dy": 0.1534149602889916,
+        "mean_best_abs_dy": 0.2869411878073125,
+        "median_mean_abs_dy_over_k": 0.7656978972429755,
+        "frac_best_within_eps": 0.3795918367346939,
+        "median_abs_dN": 3.0,
+        "mean_abs_dN": 3.5714285714285716,
+        "frac_abs_dN_le_2": 0.47346938775510206,
+        "frac_formula_match": 0.20816326530612245,
+        "median_comp_l1": 36.0,
+        "frac_near_copy_proxy": 0.20816326530612245
+      },
+      "seen_parent": {
+        "n": 0
+      },
+      "control_N_nearest": {
+        "n": 245,
+        "median_best_abs_dy": 0.16773096546098043,
+        "frac_best_within_eps": 0.34285714285714286
+      },
+      "recommendation": {
+        "headroom_for_flow_on_y": 0.6204081632653061,
+        "neighbour_not_near_copy": 0.7918367346938775,
+        "property_vs_N_retrieval_median_dy": [
+          0.1534149602889916,
+          0.16773096546098043
+        ],
+        "suggest_train_flow": true,
+        "note": "energy-nearest neighbour is far in uptake y \u2192 condition RetFlow on y and require frac_flow_beats_retrieval_* > 0.5 on unseen parents."
+      }
+    },
+    "test": {
+      "all": {
+        "n": 261,
+        "median_best_abs_dy": 0.13729300659568233,
+        "mean_best_abs_dy": 0.2464867784487717,
+        "median_mean_abs_dy_over_k": 0.7078475421059224,
+        "frac_best_within_eps": 0.38697318007662834,
+        "median_abs_dN": 3.0,
+        "mean_abs_dN": 3.5977011494252875,
+        "frac_abs_dN_le_2": 0.46360153256704983,
+        "frac_formula_match": 0.20306513409961685,
+        "median_comp_l1": 46.0,
+        "frac_near_copy_proxy": 0.210727969348659
+      },
+      "unseen_parent": {
+        "n": 261,
+        "median_best_abs_dy": 0.13729300659568233,
+        "mean_best_abs_dy": 0.2464867784487717,
+        "median_mean_abs_dy_over_k": 0.7078475421059224,
+        "frac_best_within_eps": 0.38697318007662834,
+        "median_abs_dN": 3.0,
+        "mean_abs_dN": 3.5977011494252875,
+        "frac_abs_dN_le_2": 0.46360153256704983,
+        "frac_formula_match": 0.20306513409961685,
+        "median_comp_l1": 46.0,
+        "frac_near_copy_proxy": 0.210727969348659
+      },
+      "seen_parent": {
+        "n": 0
+      },
+      "control_N_nearest": {
+        "n": 261,
+        "median_best_abs_dy": 0.1767472307573259,
+        "frac_best_within_eps": 0.31417624521072796
+      },
+      "recommendation": {
+        "headroom_for_flow_on_y": 0.6130268199233717,
+        "neighbour_not_near_copy": 0.789272030651341,
+        "property_vs_N_retrieval_median_dy": [
+          0.13729300659568233,
+          0.1767472307573259
+        ],
+        "suggest_train_flow": true,
+        "note": "energy-nearest neighbour is far in uptake y \u2192 condition RetFlow on y and require frac_flow_beats_retrieval_* > 0.5 on unseen parents."
+      }
+    }
+  },
+  "verdict_keys": {
+    "headroom": "1 - frac_best_within_eps on unseen_parent (room for flow to beat neighbour on y)",
+    "not_just_copy": "1 - frac_near_copy_proxy (neighbour differs in N/composition)",
+    "property_retrieval_helps": "property-nearest median|dy| << N-nearest control",
+    "flow_setting": "retrieve_by=energy + condition flow on y: neighbour is energy-matched but usually far in y \u2192 flow can beat neighbour on the uptake property"
+  }
+}

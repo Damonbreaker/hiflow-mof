@@ -1,0 +1,106 @@
+#!/bin/bash
+#PBS -N ab4_s1
+#PBS -P ai4sus.spons
+#PBS -q standard_ext
+#PBS -l walltime=48:00:00
+#PBS -l select=1:ncpus=16:ngpus=1
+#PBS -j oe
+#PBS -o after_break/ablation_4_paper_bitwise/logs/stage1.log
+#
+# Stage 1: Maat & Bloem bitwise MLP. Input is [pooled UMA, energy_total].
+# No VAE sample and no KL. Unsigned bits only.
+# ABL4_VARIANT=mean|attn|hmean|hattn
+# qsub from the pipeline root. Resubmit to resume from last.ckpt.
+
+cd "${PBS_O_WORKDIR:-$PWD}"
+source pragya/common_env.sh
+source after_break/ablation_4_paper_bitwise/pragya/env.sh
+
+ABL4_VARIANT="${ABL4_VARIANT:-mean}"
+case "$ABL4_VARIANT" in
+    mean)
+        RUN_DIR="$ABL4_DIR_MEAN"
+        MODEL=ab4_stage1_n_paper_etot
+        POOL=mean
+        HIER=false
+        METRICS='[loss,n_loss,n_nll,n_accuracy,kld_loss,beta]'
+        ;;
+    attn)
+        RUN_DIR="$ABL4_DIR_ATTN"
+        MODEL=ab4_stage1_n_paper_attn_etot
+        POOL=attn
+        HIER=false
+        METRICS='[loss,n_loss,n_nll,n_accuracy,kld_loss,beta]'
+        ;;
+    hmean)
+        RUN_DIR="$ABL4_DIR_HMEAN"
+        MODEL=ab4_stage1_n_paper_hier_etot
+        POOL=mean
+        HIER=true
+        METRICS='[loss,n_loss,n_nll,n_cat_loss,n_cat_accuracy,n_accuracy,n_accuracy_oracle_cat,kld_loss,beta]'
+        ;;
+    hattn)
+        RUN_DIR="$ABL4_DIR_HATTN"
+        MODEL=ab4_stage1_n_paper_hier_attn_etot
+        POOL=attn
+        HIER=true
+        METRICS='[loss,n_loss,n_nll,n_cat_loss,n_cat_accuracy,n_accuracy,n_accuracy_oracle_cat,kld_loss,beta]'
+        ;;
+    *)
+        echo "ABL4_VARIANT must be mean|attn|hmean|hattn, got $ABL4_VARIANT"
+        exit 1
+        ;;
+esac
+
+mkdir -p "$RUN_DIR"
+ls -lt "$RUN_DIR"/*.ckpt 2>/dev/null | head || echo "(no ckpt yet — fresh run)"
+
+pbs_banner "Ablation-4 Stage 1 $ABL4_VARIANT (paper bitwise, no KL, max $ABL4_MAX_EPOCHS ep, ES $ABL4_ES_PATIENCE)"
+"$JOINT_PYTHON" -u diffcsp/run.py \
+  --config-dir "$SEQ_CONF_DIR" \
+  data=odac_nle150_joint \
+  model="$MODEL" \
+  model.n_min=1 \
+  model.n_max=150 \
+  model.n_arch=paper \
+  model.paper_hidden_dim=128 \
+  model.pool="$POOL" \
+  model.n_cond=energy_total \
+  model.n_hierarchy="$HIER" \
+  model.beta=0.0 \
+  model.kl_warmup_epochs=0 \
+  model.normalize_bit_weights=false \
+  model.cost_natom=1.0 \
+  model.cost_lattice=0.0 \
+  model.cost_composition=0.0 \
+  model.n_decode=expectation \
+  model.max_sane_loss=1000000.0 \
+  expname="${ABL4_TAG}-stage1_${ABL4_VARIANT}" \
+  "$(hydra_path_override hydra.run.dir "$RUN_DIR")" \
+  data.datamodule.batch_size.train=64 \
+  data.datamodule.batch_size.val=64 \
+  data.datamodule.batch_size.test=64 \
+  data.datamodule.num_workers.train=8 \
+  data.datamodule.num_workers.val=4 \
+  data.datamodule.num_workers.test=4 \
+  data.train_max_epochs="$ABL4_MAX_EPOCHS" \
+  data.early_stopping_patience="$ABL4_ES_PATIENCE" \
+  train.early_stopping.verbose=true \
+  train.model_checkpoints.save_last=true \
+  train.pl_trainer.devices=1 \
+  train.pl_trainer.max_epochs="$ABL4_MAX_EPOCHS" \
+  train.pl_trainer.gradient_clip_val=1.0 \
+  train.pl_trainer.gradient_clip_algorithm=norm \
+  data.preprocess_workers=16 \
+  "logging.epoch_summary.metrics=${METRICS}" \
+  logging.wandb.mode="$WANDB_MODE" \
+  logging.wandb.group="${ABL4_TAG}" \
+  logging.wandb.name=ab4-stage1-${ABL4_VARIANT}-es${ABL4_ES_PATIENCE}
+status=$?
+if [ $status -ne 0 ]; then
+    echo "Stage 1 $ABL4_VARIANT exited $status — resubmit to resume from last.ckpt"
+    exit $status
+fi
+
+pbs_banner "Ablation-4 Stage 1 $ABL4_VARIANT done (no latent; KL was not trained)"
+ls -lt "$RUN_DIR" | head

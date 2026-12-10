@@ -1,0 +1,51 @@
+#!/bin/bash
+#PBS -N stage3_resume
+#PBS -P ai4sus.spons
+#PBS -q standard_ext
+#PBS -l walltime=48:00:00
+#PBS -l select=1:ncpus=24:ngpus=4
+#PBS -j oe
+#
+# One more 48h chunk of an existing Stage 3 run. Submit with a dependency so
+# this stays held until the current job exits, including a walltime kill:
+#
+#   qsub -N ab6_s3_flow -v STUDY=ab6 -W depend=afterany:140928.pragya \
+#     -o after_break/ablation_6_property_cloud/logs/stage3_flow_resume.log \
+#     after_break/pragya/resume_stage3_walltime.pbs
+#
+#   qsub -N ab7_s3_flow -v STUDY=ab7 -W depend=afterany:142521.pragya \
+#     -o after_break/ablation_7_energy_cond/logs/stage3_flow_resume.log \
+#     after_break/pragya/resume_stage3_walltime.pbs
+#
+# The training script finds last.ckpt in the same run directory. A finished
+# run (the done banner already in the first log) is not started again.
+
+cd "${PBS_O_WORKDIR:-$PWD}"
+
+case "${STUDY:-}" in
+    ab6)
+        LOG="after_break/ablation_6_property_cloud/logs/stage3_flow.log"
+        DONE="Ablation-6 Stage 3 done"
+        TRAIN="after_break/ablation_6_property_cloud/pragya/train_stage3.pbs"
+        ;;
+    ab7)
+        LOG="after_break/ablation_7_energy_cond/logs/stage3_flow.log"
+        DONE="Ablation-7 Stage 3 done"
+        TRAIN="after_break/ablation_7_energy_cond/pragya/train_stage3.pbs"
+        ;;
+    *)
+        echo "Set STUDY=ab6 or STUDY=ab7"
+        exit 1
+        ;;
+esac
+
+if [ -f "$LOG" ] && grep -q "$DONE" "$LOG"; then
+    echo "$DONE already in $LOG — not resuming"
+    exit 0
+fi
+
+unset JOINT_FORCE_NEW_RUN FORCE_NEW_RUN
+echo "Resuming $STUDY from last.ckpt"
+bash "$TRAIN"
+status=$?
+exit $status

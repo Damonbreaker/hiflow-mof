@@ -1,0 +1,12 @@
+{
+  "r_m12__o11_o11__bcu__denovo": {
+    "as_assembled": "../paper_artifacts/icml_baselines/shared_cache/_shared_builds/cifs/r_m12__o11_o11__bcu__denovo.cif",
+    "joint": "/media/user/New/Jatin/phd/uma_aligned_pipeline/uma_aligned_pipeline/after_break/ablation_34_crystalflow_joint/results/refined_smoke_vm/r_m12__o11_o11__bcu__denovo__joint.cif",
+    "y": 1.2
+  },
+  "r_m12__o12_o22__bcu__denovo": {
+    "as_assembled": "../paper_artifacts/icml_baselines/shared_cache/_shared_builds/cifs/r_m12__o12_o22__bcu__denovo.cif",
+    "joint": "/media/user/New/Jatin/phd/uma_aligned_pipeline/uma_aligned_pipeline/after_break/ablation_34_crystalflow_joint/results/refined_smoke_vm/r_m12__o12_o22__bcu__denovo__joint.cif",
+    "y": 1.2
+  }
+}

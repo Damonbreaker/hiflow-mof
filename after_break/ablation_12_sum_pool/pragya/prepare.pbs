@@ -1,0 +1,37 @@
+#!/bin/bash
+#PBS -N ab12_prep
+#PBS -P ai4sus.spons
+#PBS -q standard_ext
+#PBS -l walltime=06:00:00
+#PBS -l select=1:ncpus=8:ngpus=1
+#PBS -j oe
+#PBS -o after_break/ablation_12_sum_pool/logs/prepare.log
+#
+# Cross-MOF neighbor table that also stores the sum of each training crystal's
+# UMA nodes. Does not overwrite the ablation 9 or 11 tables.
+
+cd "${PBS_O_WORKDIR:-$PWD}"
+source pragya/common_env.sh
+source after_break/ablation_12_sum_pool/pragya/env.sh
+
+test -f "$ODAC_DATA_ROOT/train.pt" || { echo "Missing $ODAC_DATA_ROOT/train.pt"; exit 1; }
+test -f "$ODAC_DATA_ROOT/train.csv" || { echo "Missing $ODAC_DATA_ROOT/train.csv"; exit 1; }
+test -f "$JOINT_UMA_EMBED_TRAIN" || { echo "Missing $JOINT_UMA_EMBED_TRAIN"; exit 1; }
+
+if [ -f "$ABL12_TABLE" ]; then
+    echo "Neighbor table already exists: $ABL12_TABLE"
+    echo "Delete it before resubmitting prepare if you want a rebuild."
+    pbs_banner "Ablation-12 prepare done"
+    exit 0
+fi
+
+pbs_banner "Ablation-12 sum-pool neighbor table"
+"$JOINT_PYTHON" -u after_break/scripts/build_jepa_neighbor_table.py \
+    --data-root "$ODAC_DATA_ROOT" \
+    --train-embeddings "$JOINT_UMA_EMBED_TRAIN" \
+    --output "$ABL12_TABLE" \
+    --exclude-same-mof
+
+pbs_banner "Ablation-12 prepare done"
+ls -lh "$ABL12_TABLE"
+date

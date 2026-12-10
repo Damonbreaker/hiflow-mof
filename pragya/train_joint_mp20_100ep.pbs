@@ -1,0 +1,42 @@
+#!/bin/bash
+#PBS -N joint_mp20_100
+#PBS -P ai4sus.spons
+#PBS -q standard
+#PBS -l walltime=48:00:00
+#PBS -l select=1:ncpus=24:ngpus=1
+#PBS -j oe
+#PBS -o pragya/logs/joint_mp20_100ep.log
+
+cd "${PBS_O_WORKDIR:-$PWD}"
+source pragya/common_env.sh
+
+JOINT_PYTHON="${JOINT_PYTHON:?Set JOINT_PYTHON in .env or common_env default}"
+if [ ! -x "$JOINT_PYTHON" ]; then
+    echo "JOINT_PYTHON is not executable: $JOINT_PYTHON"
+    exit 1
+fi
+UMA_EMBEDDINGS_ROOT="${UMA_EMBEDDINGS_ROOT:-$PIPELINE_ROOT/outputs/uma_embeddings}"
+export_joint_uma_embed_paths mp_20
+for split in train val test; do
+    test -f "$UMA_EMBEDDINGS_ROOT/mp_20/${split}_uma_l012.pt" || {
+        echo "Missing cached UMA embedding: $UMA_EMBEDDINGS_ROOT/mp_20/${split}_uma_l012.pt"
+        exit 1
+    }
+done
+
+export PROJECT_ROOT="$PIPELINE_ROOT"
+export PYTHONPATH="$PIPELINE_ROOT:${PYTHONPATH:-}"
+
+pbs_banner "joint MP-20 training"
+"$JOINT_PYTHON" -u diffcsp/run.py \
+  data=mp_20_joint \
+  model=joint_uma_global_flow \
+  expname=joint-mp20-100ep \
+  train.pl_trainer.max_epochs=100 \
+  data.preprocess_workers=24 \
+  data.datamodule.batch_size.train=64 \
+  data.datamodule.batch_size.val=64 \
+  data.datamodule.batch_size.test=64 \
+  logging.wandb.mode="$WANDB_MODE" \
+  logging.wandb.group=comparison-mp20 \
+  logging.wandb.name=joint-mp20-100ep

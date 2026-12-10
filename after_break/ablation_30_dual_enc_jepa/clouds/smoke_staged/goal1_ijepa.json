@@ -1,0 +1,37 @@
+{
+  "out": "after_break/ablation_30_dual_enc_jepa/clouds/smoke_staged/goal1_ijepa.pt",
+  "best_val_jepa": 0.17626879294713338,
+  "ema_start": 0.996,
+  "ema_end": 1.0,
+  "y_noise": 0.08,
+  "lr": 0.0001,
+  "lr_ctx": 3e-05,
+  "history": [
+    {
+      "epoch": 1,
+      "train_jepa": 0.3365024588505427,
+      "val_jepa": 0.22478483915328978,
+      "train_cos": 0.5788139695425828,
+      "val_cos": 0.716336673895518,
+      "train_z_hat_norm": 5.174912897745768,
+      "train_z_t_norm": 22.627304000854494,
+      "val_z_hat_norm": 15.9005153910319,
+      "val_z_t_norm": 22.627304077148438,
+      "ema": 0.997945945945946,
+      "sec": 9.291146516799927
+    },
+    {
+      "epoch": 2,
+      "train_jepa": 0.17690198282400768,
+      "val_jepa": 0.17626879294713338,
+      "train_cos": 0.7944377358754476,
+      "val_cos": 0.7936570604642232,
+      "train_z_hat_norm": 17.91701993306478,
+      "train_z_t_norm": 22.627304077148438,
+      "val_z_hat_norm": 17.744079208374025,
+      "val_z_t_norm": 22.627304077148438,
+      "ema": 1.0,
+      "sec": 8.95728349685669
+    }
+  ]
+}

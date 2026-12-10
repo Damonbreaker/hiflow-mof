@@ -1,0 +1,19 @@
+# Ablation 15 joint: trainable eSCN Stage-2 prior + Stage-3 flow, one loss.
+# Warm-start prior from ablation_15 escn stage2 (best val ~1.729).
+# Gradients: eSCN encoder + prior heads (+ optional N head) + flow (+ UMA blocks).
+# prior_pool=attn replaces mean with AttentionNodePool (identity init ≈ mean).
+# Does not overwrite Stage 2 or ablation_7_joint dirs.
+defaults:
+  - ab7_joint_energy
+  - _self_
+
+prior_pool: attn
+prior_encoder_lr: 1.0e-5
+prior_lr: 1.0e-4
+prior_loss_weight: 1.0
+joint_train_n_head: false
+max_sane_loss: 10000.0
+
+# Keep a few UMA decoder blocks trainable in the flow (already in ab7_joint parent).
+uma_lr: 1.0e-5
+uma_freeze_epochs: 2

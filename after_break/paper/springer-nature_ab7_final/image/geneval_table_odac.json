@@ -1,0 +1,31 @@
+{
+  "notes": "Ablation 7 provisional 1k neighbor-start; CDVAE first 1k of 2k; CrystalFlow DNG 10k best~1595. Disclose n and conditioning in the paper.",
+  "Ablation_7_1k": {
+    "comp_valid": 0.373,
+    "struct_valid": 1.0,
+    "valid": 0.373,
+    "wdist_density": 0.403,
+    "wdist_num_elems": 0.241,
+    "cov_recall": 0.963,
+    "cov_precision": 1.0
+  },
+  "CDVAE_1k": {
+    "comp_valid": 0.124,
+    "struct_valid": 0.854,
+    "valid": 0.115,
+    "wdist_density": 0.353,
+    "wdist_num_elems": 0.682,
+    "cov_recall": 0.9985,
+    "cov_precision": 0.914
+  },
+  "CrystalFlow_DNG_10k": {
+    "source": "baselines/crystalflow/hydra/singlerun/DNG-odac_nle150/eval_metrics_dng_odac_nle150_best1595_10k.json",
+    "comp_valid": 0.2642,
+    "struct_valid": 0.8825,
+    "valid": 0.2382,
+    "wdist_density": 0.19032692686737765,
+    "wdist_num_elems": 0.46491714933266176,
+    "cov_recall": 0.9576932762528331,
+    "cov_precision": 1.0
+  }
+}

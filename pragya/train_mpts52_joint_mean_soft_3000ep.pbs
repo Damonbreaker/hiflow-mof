@@ -1,0 +1,89 @@
+#!/bin/bash
+#PBS -N mpts52_a3s_3k
+#PBS -P ai4sus.spons
+#PBS -q standard
+#PBS -l walltime=48:00:00
+#PBS -l select=1:ncpus=24:ngpus=1
+#PBS -j oe
+#PBS -o pragya/logs/mpts52_joint_mean_soft_3000ep.log
+#
+# A3-soft continuation: same joint mean+soft-type run (v5) → max 3000 ep.
+# Early-stop if val_loss does not improve for 50 epochs.
+# Do NOT set JOINT_FORCE_NEW_RUN (must resume existing ckpt).
+
+cd "${PBS_O_WORKDIR:-$PWD}"
+source pragya/common_env.sh
+
+JOINT_PYTHON="${JOINT_PYTHON:?Set JOINT_PYTHON in .env or common_env default}"
+if [ ! -x "$JOINT_PYTHON" ]; then
+    echo "JOINT_PYTHON is not executable: $JOINT_PYTHON"
+    exit 1
+fi
+
+UMA_EMBEDDINGS_ROOT="${UMA_EMBEDDINGS_ROOT:-$PIPELINE_ROOT/outputs/uma_embeddings}"
+export_joint_uma_embed_paths mpts_52
+for split in train val test; do
+    test -f "$UMA_EMBEDDINGS_ROOT/mpts_52/${split}_uma_l012.pt" || {
+        echo "Missing cached UMA embedding: $UMA_EMBEDDINGS_ROOT/mpts_52/${split}_uma_l012.pt"
+        exit 1
+    }
+done
+test -f "$PIPELINE_ROOT/data/mpts_52/train.csv" || {
+    echo "Missing $PIPELINE_ROOT/data/mpts_52/train.csv"
+    exit 1
+}
+
+export PROJECT_ROOT="$PIPELINE_ROOT"
+export PYTHONPATH="$PIPELINE_ROOT:${PYTHONPATH:-}"
+export HYDRA_FULL_ERROR=1
+# Resume existing v5 run — unset any force-new from the environment.
+unset JOINT_FORCE_NEW_RUN FORCE_NEW_RUN
+
+EXPNAME=mpts52-joint-mean-soft-1000ep-v5
+# Prefer env override; else normal HYDRA_JOBS; else legacy mis-expanded
+# literal directory name "$PROJECT_ROOT" from older .env (unexpanded).
+RUN_DIR="${A3_SOFT_RUN_DIR:-}"
+if [ -z "$RUN_DIR" ] || [ ! -d "$RUN_DIR" ] || ! compgen -G "$RUN_DIR"'/*.ckpt' >/dev/null; then
+    for cand in \
+      "$HYDRA_JOBS/singlerun/$EXPNAME" \
+      "$PIPELINE_ROOT/\$PROJECT_ROOT/hydra/singlerun/$EXPNAME"
+    do
+        if [ -d "$cand" ] && compgen -G "$cand"'/*.ckpt' >/dev/null; then
+            RUN_DIR="$cand"
+            break
+        fi
+    done
+fi
+if [ -z "${RUN_DIR:-}" ] || [ ! -d "$RUN_DIR" ] || ! compgen -G "$RUN_DIR"'/*.ckpt' >/dev/null; then
+    RUN_DIR="$(find "$PIPELINE_ROOT" -type d -name "$EXPNAME" \
+      -exec sh -c 'compgen -G "$1"/*.ckpt >/dev/null && echo "$1"' _ {} \; \
+      2>/dev/null | sort | tail -1)"
+fi
+if [ -z "${RUN_DIR:-}" ] || [ ! -d "$RUN_DIR" ]; then
+    echo "ERROR: no resume dir with checkpoints for $EXPNAME"
+    echo "Looked under HYDRA_JOBS=$HYDRA_JOBS and $PIPELINE_ROOT/\$PROJECT_ROOT/hydra"
+    find "$PIPELINE_ROOT" -type d -name "$EXPNAME" 2>/dev/null || true
+    exit 1
+fi
+echo "A3-soft→3000 RUN_DIR=$RUN_DIR"
+ls -lt "$RUN_DIR"/*.ckpt | head
+
+pbs_banner "A3-soft MPTS-52 joint mean soft-type continue to 3000 ep (ES patience=50)"
+"$JOINT_PYTHON" -u diffcsp/run.py \
+  data=mpts_52_joint \
+  model=joint_uma_global_flow_mean_soft_dng \
+  expname="$EXPNAME" \
+  "$(hydra_path_override hydra.run.dir "$RUN_DIR")" \
+  data.train_max_epochs=3000 \
+  data.early_stopping_patience=50 \
+  train.early_stopping.verbose=true \
+  train.model_checkpoints.save_last=true \
+  train.pl_trainer.max_epochs=3000 \
+  train.pl_trainer.gradient_clip_val=1.0 \
+  train.pl_trainer.gradient_clip_algorithm=norm \
+  data.preprocess_workers=24 \
+  logging.wandb.mode="$WANDB_MODE" \
+  logging.wandb.group=mpts52-mean-ablations \
+  logging.wandb.name=a3-joint-mean-soft-3000ep-es50
+
+pbs_banner "A3-soft 3000-ep continuation done"

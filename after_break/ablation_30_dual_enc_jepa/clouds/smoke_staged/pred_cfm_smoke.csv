@@ -1,0 +1,9 @@
+query_id,y,true_mofid,true_metal_key,true_linker_set,true_topology,pred_mofid,pred_metal_key,pred_linker_set,pred_topology,exact_recipe,metal_ok,linker_ok,topo_ok,n_neighbours,n_ar_cands,pred_src,ar_mofid,neigh_mofid,retr_sim
+DB0-m3_o24_o25_f0_pcu.sym.108_repeat,1.316712,m3;;o24|o25;;pcu,m3,o24|o25,pcu,m29;;o89|o490;;pts,m29,o89|o490,pts,0,0,0,0,1,1,ar,m29;;o89|o490;;pts,m29;;o89|o1470;;pts,
+DB0-m3_o146_o13_f0_fsc.sym.56_repeat,1.245785,m3;;o146|o13;;fsc,m3,o146|o13,fsc,m3;;o49|o6;;fsc,m3,o49|o6,fsc,0,1,0,1,1,1,ar,m3;;o49|o6;;fsc,m3;;o105|o6;;fsc,
+DB0-m29_o97_o420_f0_pts.sym.20_repeat,0.662019,m29;;o97|o420;;pts,m29,o97|o420,pts,m3;;o115|o4;;fsc,m3,o115|o4,fsc,0,0,0,0,1,1,ar,m3;;o115|o4;;fsc,m3;;o146|o19;;fsc,
+DB0-m2_o17_o24_f0_nbo.sym.43_repeat,0.285672,m2;;o17|o24;;nbo,m2,o17|o24,nbo,m3;;o6|o13;;pcu,m3,o6|o13,pcu,0,0,0,0,1,1,ar,m3;;o6|o13;;pcu,m3;;o6|o7;;pcu,
+DB0-m3_o3_o13_f0_pcu.sym.115_repeat,0.587592,m3;;o3|o13;;pcu,m3,o3|o13,pcu,m3;;o19|o19;;fsc,m3,o19|o19,fsc,0,1,0,0,1,1,ar,m3;;o19|o19;;fsc,m15;;o19|o140;;fsc,
+DB0-m2_o28_o105_f0_fsc_repeat,0.60652,m2;;o28|o105;;fsc,m2,o28|o105,fsc,m29;;o82|o46;;pts,m29,o82|o46,pts,0,0,0,0,1,1,ar,m29;;o82|o46;;pts,m29;;o97|o450;;pts,
+DB0-m3_o32_o32_pto.sym.118_repeat,0.300939,m3;;o32|o32;;pto,m3,o32|o32,pto,m3;;o7|o14;;pcu,m3,o7|o14,pcu,0,1,0,0,1,1,ar,m3;;o7|o14;;pcu,m3;;o7|o16;;pcu,
+DB0-m2_o10_o26_f0_pcu.sym.49_repeat,0.854165,m2;;o10|o26;;pcu,m2,o10|o26,pcu,m2;;o11|o24;;pcu,m2,o11|o24,pcu,0,1,0,1,1,1,ar,m2;;o11|o24;;pcu,m2;;o11|o24;;pcu,

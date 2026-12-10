@@ -1,0 +1,157 @@
+{
+  "baselines": {
+    "composition_only_rmse_test_unseen": 8.648149342031852,
+    "composition_only_mae_test_unseen": 5.837695489356585,
+    "block_type_ridge_rmse_test_unseen": 6.791998107396195,
+    "block_type_ridge_mae_test_unseen": 3.4603556948277387,
+    "residual_std_train": 7.748539049989739
+  },
+  "rep": "bag_atom",
+  "n_params": 64897,
+  "epochs_run": 17,
+  "best_val_rmse_unseen": 8.074564917241352,
+  "val_rmse_unseen_full": 8.032346055282442,
+  "test_rmse_unseen": 8.652512199154312,
+  "test_mae_unseen": 5.089192244402532,
+  "n_test_unseen": 5318,
+  "history": [
+    {
+      "epoch": 0,
+      "train_huber": 0.3767271676257776,
+      "val_rmse_unseen": 8.207461089177395,
+      "sec": 3.835280179977417
+    },
+    {
+      "epoch": 1,
+      "train_huber": 0.32765394378549095,
+      "val_rmse_unseen": 8.284342440846922,
+      "sec": 7.474348068237305
+    },
+    {
+      "epoch": 2,
+      "train_huber": 0.3283369897541141,
+      "val_rmse_unseen": 8.080265927019564,
+      "sec": 10.697132349014282
+    },
+    {
+      "epoch": 3,
+      "train_huber": 0.321204358513943,
+      "val_rmse_unseen": 8.125657198926616,
+      "sec": 14.164304971694946
+    },
+    {
+      "epoch": 4,
+      "train_huber": 0.32373703914906204,
+      "val_rmse_unseen": 8.101485658725265,
+      "sec": 17.777529001235962
+    },
+    {
+      "epoch": 5,
+      "train_huber": 0.31956831567830146,
+      "val_rmse_unseen": 8.090296990374066,
+      "sec": 21.306936264038086
+    },
+    {
+      "epoch": 6,
+      "train_huber": 0.3194506871031489,
+      "val_rmse_unseen": 8.168344759731395,
+      "sec": 24.925899744033813
+    },
+    {
+      "epoch": 7,
+      "train_huber": 0.31697079378399484,
+      "val_rmse_unseen": 8.127019156256768,
+      "sec": 28.546051740646362
+    },
+    {
+      "epoch": 8,
+      "train_huber": 0.31809065077151927,
+      "val_rmse_unseen": 8.074564917241352,
+      "sec": 32.14980363845825
+    },
+    {
+      "epoch": 9,
+      "train_huber": 0.31430718651615386,
+      "val_rmse_unseen": 8.248074318990131,
+      "sec": 35.79904270172119
+    },
+    {
+      "epoch": 10,
+      "train_huber": 0.31418033698237846,
+      "val_rmse_unseen": 8.128014741191818,
+      "sec": 39.311413288116455
+    },
+    {
+      "epoch": 11,
+      "train_huber": 0.31538447745001674,
+      "val_rmse_unseen": 8.379209314943552,
+      "sec": 42.65405488014221
+    },
+    {
+      "epoch": 12,
+      "train_huber": 0.31543643627011314,
+      "val_rmse_unseen": 8.174371846876546,
+      "sec": 46.02010416984558
+    },
+    {
+      "epoch": 13,
+      "train_huber": 0.31263462916209983,
+      "val_rmse_unseen": 8.126454604978539,
+      "sec": 49.51076364517212
+    },
+    {
+      "epoch": 14,
+      "train_huber": 0.3125700625824746,
+      "val_rmse_unseen": 8.117176739331828,
+      "sec": 53.023831605911255
+    },
+    {
+      "epoch": 15,
+      "train_huber": 0.31228644375099934,
+      "val_rmse_unseen": 8.31472706103219,
+      "sec": 56.53441023826599
+    },
+    {
+      "epoch": 16,
+      "train_huber": 0.31144511254273355,
+      "val_rmse_unseen": 8.129045944607242,
+      "sec": 60.14290714263916
+    }
+  ],
+  "test_rmse_minus_block_ridge": {
+    "delta": 1.8605140917581178,
+    "ci95": [
+      0.9624414358482927,
+      2.8992121332167025
+    ]
+  },
+  "size_per_crystal": {
+    "atom": 353.2931974802351,
+    "block": 50.65057286602123,
+    "hier": 403.9437703462563,
+    "net": 50.65057286602123,
+    "bag_block": 11.4599416564495,
+    "bag_atom": 101.40193632942967,
+    "atoms": 101.40193632942967,
+    "atom_edges": 251.8912611508054,
+    "blocks": 11.4599416564495,
+    "block_edges": 39.19063120957173
+  },
+  "args": {
+    "cache_dir": "/tmp/abl24",
+    "rep": "bag_atom",
+    "task": "energy",
+    "out_dir": "after_break/ablation_24_representations/runs",
+    "epochs": 30,
+    "batch": 64,
+    "lr": 0.001,
+    "hidden": 128,
+    "patience": 8,
+    "val_frames": 2500,
+    "k": 5,
+    "max_train_frames": 0,
+    "max_frames": 0,
+    "seed": 0,
+    "device": "cuda:0"
+  }
+}

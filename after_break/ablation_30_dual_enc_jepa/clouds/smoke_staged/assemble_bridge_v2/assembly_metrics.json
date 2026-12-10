@@ -1,0 +1,22 @@
+{
+  "total_queries": 8,
+  "unique_pred_recipes": 8,
+  "unique_pred_rate": 1.0,
+  "exact_recipe_rate": 1.0,
+  "metal_ok_rate": null,
+  "linker_ok_rate": null,
+  "topo_ok_rate": null,
+  "copy_neighbour_rate": 0.0,
+  "pormake_assembly_success_rate": 1.0,
+  "unique_recipe_assembly_success_rate": 1.0,
+  "n_assembled_ok": 8,
+  "n_unique_assembled_ok": 8,
+  "assemble_mode": "auto",
+  "exact_recipe": 1.0,
+  "assembly_success_rate": 1.0,
+  "n": 8,
+  "unique_preds": 8,
+  "dedup_recipes": true,
+  "pred_csv": "after_break/ablation_30_dual_enc_jepa/clouds/smoke_staged/pred_assemble_smoke8.csv",
+  "out_dir": "after_break/ablation_30_dual_enc_jepa/clouds/smoke_staged/assemble_bridge_v2"
+}

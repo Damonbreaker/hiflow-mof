@@ -1,0 +1,75 @@
+#!/bin/bash
+#PBS -N ab26_gen
+#PBS -P ai4sus.spons
+#PBS -q standard_ext
+#PBS -l walltime=24:00:00
+#PBS -l select=1:ncpus=8:ngpus=1
+#PBS -j oe
+#PBS -o after_break/ablation_26_recipe_retflow/logs/generate.log
+#
+# Recipe-matched neighbour starts + property-conditioned flow (LEMO hybrid).
+
+cd "${PBS_O_WORKDIR:-$PWD}"
+source pragya/common_env.sh
+source after_break/ablation_26_recipe_retflow/pragya/env.sh
+
+QUERY_SPLIT="${QUERY_SPLIT:-test}"
+QUERY_CSV="${QUERY_CSV:-$ABL20_DATA_ROOT/queries_${QUERY_SPLIT}_recipe.csv}"
+GEN_QUERIES="${GEN_QUERIES:-0}"
+GEN_ODE="${GEN_ODE:-100}"
+RETRIEVAL_CLOUD="${ABL26_RETRIEVAL_CLOUD:-$ABL20_CLOUD}"
+test -f "$RETRIEVAL_CLOUD" || { echo "Missing $RETRIEVAL_CLOUD"; exit 1; }
+test -f "$QUERY_CSV" || { echo "Missing $QUERY_CSV (run prep)"; exit 1; }
+compgen -G "$ABL20_STAGE3_DIR"'/epoch=*.ckpt' >/dev/null || {
+    echo "No Stage-3 epoch=*.ckpt in $ABL20_STAGE3_DIR"; exit 1
+}
+if [ "$GEN_QUERIES" = "0" ]; then
+    GEN_QUERIES=$(( $(wc -l < "$QUERY_CSV") - 1 ))
+fi
+
+CF_PY=""
+for cand in \
+    "${METRICS_PYTHON:-}" \
+    "$HOME/.conda/envs/crystalflow/bin/python" \
+    "${JOINT_PYTHON:-}"
+do
+    [ -n "$cand" ] && [ -x "$cand" ] || continue
+    if "$cand" -c "import matminer, pymatgen, smact, p_tqdm" 2>/dev/null; then
+        CF_PY="$cand"; break
+    fi
+done
+test -n "$CF_PY" || echo "WARN: no metrics python; skipping compute_gen_metrics"
+
+TOPO_FLAG=()
+[ "$ABL26_REQUIRE_SAME_TOPO" = "1" ] && TOPO_FLAG+=(--require-same-topo)
+
+for GAMMA in $ABL20_GAMMAS; do
+    OUT_DIR="$ABL20_STAGE3_DIR/gen_g${GAMMA}${GEN_SUFFIX:-_recipe}"
+    if [ -f "$OUT_DIR/eval_gen.pt" ] && [ "${FORCE:-0}" != "1" ]; then
+        echo "skip gamma=$GAMMA (exists)"
+    else
+        pbs_banner "Ab26 generate gamma=$GAMMA retrieve=$ABL26_RETRIEVE_BY"
+        "$JOINT_PYTHON" -u after_break/scripts/generate_property_cloud.py \
+            --run-dir "$ABL20_STAGE3_DIR" \
+            --cloud "$RETRIEVAL_CLOUD" \
+            --query-csv "$QUERY_CSV" \
+            --train-csv "$ABL20_DATA_ROOT/train.csv" \
+            --exclude-same-parent \
+            --retrieve-by "$ABL26_RETRIEVE_BY" \
+            --n-tol "$ABL20_N_TOL" \
+            --guidance-scale "$GAMMA" \
+            --num-queries "$GEN_QUERIES" \
+            --neighbors "$ABL20_NEIGHBORS" \
+            --neighbor-weight "$ABL20_NEIGHBOR_WEIGHT" \
+            --ode-steps "$GEN_ODE" \
+            --batch-size 4 \
+            --output-dir "$OUT_DIR" \
+            "${TOPO_FLAG[@]}" || exit 1
+    fi
+    if [ -n "$CF_PY" ]; then
+        "$CF_PY" -u after_break/scripts/compute_gen_metrics.py \
+            --root-path "$OUT_DIR" \
+            --gt-file "$ABL20_DATA_ROOT/test.csv" || true
+    fi
+done
+pbs_banner "Ablation-26 generate done"

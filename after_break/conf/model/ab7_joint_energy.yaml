@@ -1,0 +1,13 @@
+# Ablation 7 joint: Stage 2 prior + Stage 3 flow in one loss (CDVAE-style).
+# Warm-start prior from ablation_7 Stage 2. Does not write Stage 2/3 dirs.
+# loss = L_flow (+ REPA on train) + prior_loss_weight * L_stage2
+# L_stage2 = cost_composition * CE + cost_lattice * MSE + beta * KL
+# (N head stays frozen when the Stage 2 ckpt had freeze_n_head=true).
+defaults:
+  - ab7_stage3_energy
+  - _self_
+
+joint_prior: true
+prior_loss_weight: 1.0
+prior_lr: 1.0e-4
+max_sane_loss: 10000.0

@@ -1,0 +1,80 @@
+#!/bin/bash
+#PBS -N ab8_s3_flow
+#PBS -P ai4sus.spons
+#PBS -q standard_ext
+#PBS -l walltime=48:00:00
+#PBS -l select=1:ncpus=12:ngpus=1
+#PBS -j oe
+#PBS -o after_break/ablation_8_gt150/logs/stage3_flow.log
+#
+# Ablation 8 Stage 3. One GPU and batch 1: cells run up to 794 atoms.
+# Raise with qsub -l select=1:ncpus=24:ngpus=2 -v NGPUS=2 only after a
+# batch-1 step fits. Does not write ablation 6 or 7 dirs.
+
+cd "${PBS_O_WORKDIR:-$PWD}"
+source pragya/common_env.sh
+source after_break/ablation_8_gt150/pragya/env.sh
+
+test -f "$ABL8_STAGE2_DIR/hparams.yaml" && test -f "$ABL8_STAGE2_DIR/lattice_scaler.pt" || {
+    echo "Stage 2 incomplete: $ABL8_STAGE2_DIR"
+    exit 1
+}
+compgen -G "$ABL8_STAGE2_DIR"'/epoch=*.ckpt' >/dev/null || {
+    echo "No Stage-2 epoch=*.ckpt in $ABL8_STAGE2_DIR"
+    exit 1
+}
+test -f "$ABL8_DATA/train.pt" || { echo "Missing $ABL8_DATA/train.pt"; exit 1; }
+
+if [ ! -f "$ABL8_CLOUD" ]; then
+    pbs_banner "Build train property cloud"
+    "$JOINT_PYTHON" -u after_break/scripts/build_property_cloud.py \
+        --train-cache "$ABL8_DATA/train.pt" \
+        --output "$ABL8_CLOUD"
+fi
+
+mkdir -p "$ABL8_STAGE3_DIR"
+BATCH="${PARTB_BATCH:-1}"
+NGPUS="${NGPUS:-1}"
+DDP_ARGS=(train.pl_trainer.devices="$NGPUS")
+if [ "$NGPUS" -gt 1 ]; then
+    DDP_ARGS+=(+train.pl_trainer.strategy=ddp_find_unused_parameters_true)
+    export NCCL_P2P_DISABLE="${NCCL_P2P_DISABLE:-1}"
+fi
+
+pbs_banner "Ablation-8 Stage 3 (N>150, $NGPUS GPU, batch $BATCH)"
+"$JOINT_PYTHON" -u diffcsp/run.py \
+  --config-dir "$PIPELINE_ROOT/after_break/conf" \
+  data=odac_gt150_joint \
+  model=ab7_stage3_energy \
+  data.datamodule.datasets.train._target_=after_break.property_cloud.TaggedCrystDataset \
+  data.datamodule.datasets.val.0._target_=after_break.property_cloud.TaggedCrystDataset \
+  data.datamodule.datasets.test.0._target_=after_break.property_cloud.TaggedCrystDataset \
+  "$(hydra_path_override model.prior_run_dir "$ABL8_STAGE2_DIR")" \
+  "$(hydra_path_override model.property_cloud_path "$ABL8_CLOUD")" \
+  model.property_neighbors="$ABL8_NEIGHBORS" \
+  model.neighbor_weight="$ABL8_NEIGHBOR_WEIGHT" \
+  model.flow.decoder.uma_trainable_blocks="${PARTB_UMA_BLOCKS:-2}" \
+  expname="${ABL8_TAG}-stage3_flow" \
+  "$(hydra_path_override hydra.run.dir "$ABL8_STAGE3_DIR")" \
+  data.datamodule.batch_size.train="$BATCH" \
+  data.datamodule.batch_size.val="$BATCH" \
+  data.datamodule.batch_size.test="$BATCH" \
+  data.train_max_epochs="$ABL8_MAX_EPOCHS" \
+  data.early_stopping_patience="$ABL8_ES_PATIENCE" \
+  train.early_stopping.verbose=true \
+  train.model_checkpoints.save_last=true \
+  "${DDP_ARGS[@]}" \
+  train.pl_trainer.max_epochs="$ABL8_MAX_EPOCHS" \
+  train.pl_trainer.gradient_clip_val=1.0 \
+  train.pl_trainer.gradient_clip_algorithm=norm \
+  data.preprocess_workers=8 \
+  'logging.epoch_summary.metrics=[loss,flow_lattice_loss,flow_coord_loss,flow_type_loss,source_type_mismatch,cloud_neighbor_used,cloud_energy_gap,nonfinite_skipped,repa_loss]' \
+  logging.wandb.mode="$WANDB_MODE" \
+  logging.wandb.group="${ABL8_TAG}" \
+  logging.wandb.name=ab8-stage3-${NGPUS}gpu-es${ABL8_ES_PATIENCE}
+status=$?
+if [ $status -ne 0 ]; then
+    echo "Stage 3 exited $status — resubmit to resume from last.ckpt"
+    exit $status
+fi
+pbs_banner "Ablation-8 Stage 3 done"

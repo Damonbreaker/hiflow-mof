@@ -1,0 +1,7 @@
+defaults:
+  - joint_uma_global_flow
+  - _self_
+
+# Ablation 1: each of the N source sites receives the differentiable expected
+# 28-D periodic-table feature under the predicted global composition.
+type_bridge: soft

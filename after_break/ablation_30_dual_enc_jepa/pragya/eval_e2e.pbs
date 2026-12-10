@@ -1,0 +1,44 @@
+#!/bin/bash
+#PBS -N ab30_eval_e2e
+#PBS -P ai4sus.spons
+#PBS -q standard_ext
+#PBS -l walltime=06:00:00
+#PBS -l select=1:ncpus=8:mem=64gb
+#PBS -j oe
+#PBS -o after_break/ablation_30_dual_enc_jepa/logs/eval_e2e.log
+# CPU only. Scores pre-refine + refined CIFs: valid_cif_rate, novelty, template-label error and (if a
+# surrogate exists) MAE/RMSE/Pearson vs y*. Writes <bridge>/e2e_eval.{csv,json} and merges into e2e_summary.json.
+cd "${PBS_O_WORKDIR:-$PWD}"
+# joblib bundles reference module arc_cif_features (clip8); it must be importable for load checks
+export PYTHONPATH="$PWD/after_break/ablation_30_dual_enc_jepa${PYTHONPATH:+:$PYTHONPATH}"
+source pragya/common_env.sh
+source after_break/ablation_30_dual_enc_jepa/pragya/env_staged.sh
+PY="${ABL30_PYTHON:-$JOINT_PYTHON}"
+
+BRIDGE="${ABL30_ASSEMBLE_OUT:-$ABL30_ROOT/results/assemble_bridge_${ABL30_PROP}}"
+ARC_ZIP="${ABL30_ARC_ZIP:-$HOME/~scratch/Jatin/phd/obj1/ARCMOF_20230516.zip}"
+SUR="${ABL30_EVAL_PROP:-${ABL30_SURROGATE:-$ABL30_CKPT_DIR/arc_co2_wc_surrogate.joblib}}"
+
+test -s "$BRIDGE/assembly_log.csv" || { echo "FATAL: $BRIDGE/assembly_log.csv missing"; exit 1; }
+EXTRA=()
+if [ -s "$SUR" ]; then
+  "$PY" -c "import sklearn, joblib" || { echo "FATAL: sklearn/joblib missing in $PY"; exit 1; }
+  if [ "${ABL30_ALLOW_LEGACY_SUR:-0}" != "1" ]; then
+    "$PY" -c "import joblib,sys; b=joblib.load(sys.argv[1]); assert b.get('kind')=='rdf_mlp_oof_ensemble', b.get('kind')" "$SUR" \
+      || { echo "FATAL: $SUR is a legacy (non-OOF, piecewise-constant) surrogate - run submit_staged.sh arc_surrogate first"; exit 1; }
+  fi
+  EXTRA+=(--eval-prop "$SUR")
+else
+  echo "WARN: no surrogate at $SUR - property MAE/Pearson skipped (validity/novelty/template-label still computed)"
+fi
+[ -f "$ARC_ZIP" ] && EXTRA+=(--arc-zip "$ARC_ZIP")
+[ -n "${ABL30_EVAL_LIMIT:-}" ] && EXTRA+=(--limit "$ABL30_EVAL_LIMIT")
+
+pbs_banner "Ab30 e2e CIF eval bridge=$BRIDGE surrogate=${SUR}"
+"$PY" -u after_break/ablation_30_dual_enc_jepa/eval_e2e_cifs.py \
+  --bridge-dir "$BRIDGE" \
+  --workers "${NCPUS:-8}" \
+  "${EXTRA[@]}"
+RC=$?
+[ "$RC" -eq 0 ] && [ -s "$BRIDGE/e2e_eval.json" ] || { echo "FATAL: eval_e2e_cifs failed rc=$RC"; exit 1; }
+pbs_banner "e2e eval done -> $BRIDGE/e2e_eval.json"

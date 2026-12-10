@@ -1,0 +1,88 @@
+#!/bin/bash
+#PBS -N ab20_s3
+#PBS -P ai4sus.spons
+#PBS -q standard_ext
+#PBS -l walltime=48:00:00
+#PBS -l select=1:ncpus=24:ngpus=4
+#PBS -j oe
+#PBS -o after_break/ablation_20_property_flow/logs/stage3_flow.log
+#
+# Ablation 7 Stage 3. Prior is this study's energy-conditioned Stage 2.
+# Flow condition is [z | Gaussian total energy]. Coordinates start from the
+# property cloud. Submit only after Stage 2 has an epoch checkpoint.
+# qsub from the pipeline root. Resubmit to resume from last.ckpt.
+
+cd "${PBS_O_WORKDIR:-$PWD}"
+source pragya/common_env.sh
+source after_break/ablation_20_property_flow/pragya/env.sh
+
+test -f "$ABL20_STAGE2_DIR/hparams.yaml" && test -f "$ABL20_STAGE2_DIR/lattice_scaler.pt" || {
+    echo "Stage 2 incomplete: $ABL20_STAGE2_DIR"
+    exit 1
+}
+compgen -G "$ABL20_STAGE2_DIR"'/epoch=*.ckpt' >/dev/null || {
+    echo "No Stage-2 epoch=*.ckpt in $ABL20_STAGE2_DIR"
+    exit 1
+}
+
+if [ ! -f "$ABL20_CLOUD" ]; then
+    pbs_banner "Build train property cloud"
+    "$JOINT_PYTHON" -u after_break/scripts/build_property_cloud.py \
+        --train-cache "$ABL20_DATA_ROOT/train.pt" \
+        --labeled-csv "$ABL20_DATA_ROOT/train.csv" \
+        --output "$ABL20_CLOUD"
+fi
+test -f "$ABL20_CLOUD" || { echo "Missing $ABL20_CLOUD"; exit 1; }
+
+mkdir -p "$ABL20_STAGE3_DIR"
+echo "Part A prior (ablation-7 Stage 2):"
+ls -lt "$ABL20_STAGE2_DIR"/epoch=*.ckpt | head
+ls -lt "$ABL20_STAGE3_DIR"/*.ckpt 2>/dev/null | head || echo "(no Stage 3 ckpt yet)"
+
+BATCH="${PARTB_BATCH:-4}"
+NGPUS="${NGPUS:-4}"
+DDP_ARGS=(train.pl_trainer.devices="$NGPUS")
+if [ "$NGPUS" -gt 1 ]; then
+    DDP_ARGS+=(+train.pl_trainer.strategy=ddp_find_unused_parameters_true)
+    export NCCL_P2P_DISABLE="${NCCL_P2P_DISABLE:-1}"
+fi
+
+pbs_banner "Ablation-20 Stage 3 (energy condition, $NGPUS GPU, max $ABL20_MAX_EPOCHS ep)"
+"$JOINT_PYTHON" -u diffcsp/run.py \
+  --config-dir "$SEQ_CONF_DIR" \
+  data=odac_nle150_prop \
+  model=ab20_stage3_prop \
+  data.datamodule.datasets.train._target_=after_break.property_cloud.TaggedCrystDataset \
+  data.datamodule.datasets.val.0._target_=after_break.property_cloud.TaggedCrystDataset \
+  data.datamodule.datasets.test.0._target_=after_break.property_cloud.TaggedCrystDataset \
+  "$(hydra_path_override model.prior_run_dir "$ABL20_STAGE2_DIR")" \
+  "$(hydra_path_override model.property_cloud_path "$ABL20_CLOUD")" \
+  model.property_neighbors="$ABL20_NEIGHBORS" \
+  model.neighbor_weight="$ABL20_NEIGHBOR_WEIGHT" \
+  model.cond_dropout="$ABL20_COND_DROPOUT" \
+  model.property_exclude="$ABL20_EXCLUDE" \
+  model.flow.decoder.uma_trainable_blocks="${PARTB_UMA_BLOCKS:-2}" \
+  expname="${ABL20_TAG}-stage3_flow" \
+  "$(hydra_path_override hydra.run.dir "$ABL20_STAGE3_DIR")" \
+  data.datamodule.batch_size.train="$BATCH" \
+  data.datamodule.batch_size.val="$BATCH" \
+  data.datamodule.batch_size.test="$BATCH" \
+  data.train_max_epochs="$ABL20_MAX_EPOCHS" \
+  data.early_stopping_patience="$ABL20_ES_PATIENCE" \
+  train.early_stopping.verbose=true \
+  train.model_checkpoints.save_last=true \
+  "${DDP_ARGS[@]}" \
+  train.pl_trainer.max_epochs="$ABL20_MAX_EPOCHS" \
+  train.pl_trainer.gradient_clip_val=1.0 \
+  train.pl_trainer.gradient_clip_algorithm=norm \
+  data.preprocess_workers=24 \
+  'logging.epoch_summary.metrics=[loss,flow_lattice_loss,flow_coord_loss,flow_type_loss,source_type_mismatch,cloud_neighbor_used,cloud_energy_gap,cfg_null_fraction,nonfinite_skipped,repa_loss]' \
+  logging.wandb.mode="$WANDB_MODE" \
+  logging.wandb.group="${ABL20_TAG}" \
+  logging.wandb.name=ab20-stage3-${NGPUS}gpu-es${ABL20_ES_PATIENCE}
+status=$?
+if [ $status -ne 0 ]; then
+    echo "Stage 3 exited $status — resubmit to resume from last.ckpt"
+    exit $status
+fi
+pbs_banner "Ablation-20 Stage 3 done"

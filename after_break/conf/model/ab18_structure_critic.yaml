@@ -1,0 +1,31 @@
+# Ablation 18. Full-structure trainable MPNN (coords, atom types, lattice)
+# predicts N + composition + lattice + total energy (property critic).
+# prop_cond=none so energy is *predicted from structure*, not fed as input
+# (MOFDiff-style critic for ranking without true CIF).
+defaults:
+  - ab15_stage2
+  - _self_
+
+_target_: after_break.structure_critic.StructureCriticPrior
+
+encoder_kind: escn
+encoder_checkpoint: ""
+encoder_lr: 1.0e-4
+uma_task: odac
+pool: attn
+
+# Carry atom count in the objective (not frozen).
+cost_natom: 0.1
+freeze_n_head: false
+n_cond: none
+prop_cond: none
+
+# Property fidelity head on z (standardized energy_total; denorm at predict).
+cost_property: 1.0
+property_target: energy_total
+energy_total_mean: -710.1373047201959
+energy_total_std: 222.73313439663238
+cost_composition: 1.0
+cost_lattice: 0.3
+# Raw-eV MSE trips the inherited 1e3 cap; standardized MSE is O(1).
+max_sane_loss: 10000.0

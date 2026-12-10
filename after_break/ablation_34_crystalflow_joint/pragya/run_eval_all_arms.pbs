@@ -1,0 +1,29 @@
+#!/bin/bash
+#PBS -N ab34_eval_all
+#PBS -P ai4sus.spons
+#PBS -q standard_ext
+#PBS -l walltime=06:00:00
+#PBS -l select=1:ncpus=16:ngpus=1:mem=96gb
+#PBS -j oe
+#PBS -m n
+#PBS -o after_break/ablation_34_crystalflow_joint/logs/ab34_eval_all.log
+# *** DRAFT - DO NOT QSUB before the three arm jobs finished. *** Side-by-side go/no-go of arms C, B, B+C vs PORMake and SHCF (n=60).
+cd "${PBS_O_WORKDIR:-$PWD}"
+source pragya/common_env.sh
+source after_break/ablation_30_dual_enc_jepa/pragya/env_staged.sh
+A34=after_break/ablation_34_crystalflow_joint
+PY=""
+for cand in "${AB34_PYTHON:-}" "${AB32_PYTHON:-}" "${JOINT_PYTHON:-}" "$HOME/~scratch/Jatin/Proj1/cdvae_reproduction/miniconda_cdvae_uma/bin/python"; do
+  [ -n "$cand" ] && [ -x "$cand" ] || continue
+  if "$cand" -c "import torch, ase, pandas, fairchem, scipy" 2>/dev/null; then PY="$cand"; break; fi
+done
+[ -n "$PY" ] || { echo "FATAL: no python"; exit 1; }
+export PYTHONPATH="${PIPELINE_ROOT:-$PWD}${PYTHONPATH:+:$PYTHONPATH}" MKL_THREADING_LAYER=GNU
+R="$A34/results"; OUT="$R/eval_all_arms"; mkdir -p "$OUT" "$A34/logs"
+pbs_banner "evaluate arms C, B, B+C"
+"$PY" -u "$A34/eval_joint_cf.py" --manifest "$R/ablation_34_cf_C/refined/manifest_shard00.json" --joint-name joint_C \
+  --extra-arm "joint_B=$R/ablation_34_cf_B/refined/manifest_shard00.json" \
+  --extra-arm "joint_BC=$R/ablation_34_cf_BC/refined/manifest_shard00.json" \
+  --extra-arm "joint_BC_shufy=$R/ablation_34_cf_BC/refined_shufy/manifest_shard00.json" \
+  --out-dir "$OUT" --checkpoint "${UMA_CHECKPOINT:?}" --device cuda \
+  --reuse-uma-dir after_break/paper_artifacts/icml_baselines/uma_scaled_60 --surrogate "${ABL30_SURROGATE:?}"

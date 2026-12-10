@@ -1,0 +1,32 @@
+#!/bin/bash
+#PBS -N ab31_lat_pairs
+#PBS -P ai4sus.spons
+#PBS -q standard_ext
+#PBS -l walltime=04:00:00
+#PBS -l select=1:ncpus=8:mem=64gb
+#PBS -j oe
+#PBS -o after_break/ablation_31_chunk_cfm/logs/build_lattice.log
+cd "${PBS_O_WORKDIR:-$PWD}"
+source pragya/common_env.sh
+source after_break/ablation_31_chunk_cfm/pragya/env.sh
+PY="${ABL31_PYTHON:-${ABL27_PYTHON:-$JOINT_PYTHON}}"
+
+pbs_banner "Ab31 build lattice pairs"
+"$PY" -u after_break/ablation_31_chunk_cfm/build_lattice_table.py \
+  --csv "$ABL31_DATA_ROOT/train.csv" \
+  --labels "$ABL31_LABELS" \
+  --prop "$ABL31_PROP" \
+  --out "$ABL31_LATTICE_PAIRS" \
+  --k 1 \
+  --n-tol "$ABL31_N_TOL"
+
+if [ -f "$ABL31_DATA_ROOT/val.csv" ]; then
+  "$PY" -u after_break/ablation_31_chunk_cfm/build_lattice_table.py \
+    --csv "$ABL31_DATA_ROOT/val.csv" \
+    --labels "$ABL31_LABELS" \
+    --prop "$ABL31_PROP" \
+    --out "$ABL31_LATTICE_PAIRS_VAL" \
+    --k 1 \
+    --n-tol "$ABL31_N_TOL"
+fi
+pbs_banner "Ab31 lattice pairs done"

@@ -1,0 +1,128 @@
+{
+  "property": "h2o_up_mean",
+  "transform": "log1p",
+  "units_note": "all |dy| in log1p(mmol/g) for uptake labels",
+  "k": 5,
+  "n_tol": 10,
+  "eps": 0.1,
+  "family_disjoint_train": false,
+  "n_train_mofs": 824,
+  "comp_ridge_train_r2": 0.14798017505946948,
+  "splits": {
+    "val": {
+      "all": {
+        "n": 264,
+        "median_best_abs_dy": 0.006914294970666202,
+        "mean_best_abs_dy": 0.01478513008724483,
+        "median_mean_abs_dy_over_k": 0.028332778649183245,
+        "frac_best_within_eps": 0.9810606060606061,
+        "median_abs_dN": 5.0,
+        "mean_abs_dN": 4.8106060606060606,
+        "frac_abs_dN_le_2": 0.29545454545454547,
+        "frac_formula_match": 0.03787878787878788,
+        "median_comp_l1": 48.0,
+        "frac_near_copy_proxy": 0.03787878787878788
+      },
+      "unseen_parent": {
+        "n": 167,
+        "median_best_abs_dy": 0.006878132443730145,
+        "mean_best_abs_dy": 0.016083376912757522,
+        "median_mean_abs_dy_over_k": 0.028737403476684253,
+        "frac_best_within_eps": 0.9760479041916168,
+        "median_abs_dN": 4.0,
+        "mean_abs_dN": 4.610778443113772,
+        "frac_abs_dN_le_2": 0.3413173652694611,
+        "frac_formula_match": 0.05389221556886228,
+        "median_comp_l1": 45.0,
+        "frac_near_copy_proxy": 0.05389221556886228
+      },
+      "seen_parent": {
+        "n": 97,
+        "median_best_abs_dy": 0.007049881920763834,
+        "mean_best_abs_dy": 0.012550004109300295,
+        "median_mean_abs_dy_over_k": 0.027828985221348336,
+        "frac_best_within_eps": 0.9896907216494846,
+        "median_abs_dN": 5.0,
+        "mean_abs_dN": 5.154639175257732,
+        "frac_abs_dN_le_2": 0.21649484536082475,
+        "frac_formula_match": 0.010309278350515464,
+        "median_comp_l1": 57.0,
+        "frac_near_copy_proxy": 0.010309278350515464
+      },
+      "control_N_nearest": {
+        "n": 264,
+        "median_best_abs_dy": 0.17189609859298915,
+        "frac_best_within_eps": 0.3560606060606061
+      },
+      "recommendation": {
+        "headroom_for_flow_on_y": 0.0239520958083832,
+        "neighbour_not_near_copy": 0.9461077844311377,
+        "property_vs_N_retrieval_median_dy": [
+          0.006878132443730145,
+          0.17189609859298915
+        ],
+        "suggest_train_flow": false
+      }
+    },
+    "test": {
+      "all": {
+        "n": 285,
+        "median_best_abs_dy": 0.007683864003783514,
+        "mean_best_abs_dy": 0.01628266466036107,
+        "median_mean_abs_dy_over_k": 0.03159929499354919,
+        "frac_best_within_eps": 0.9894736842105263,
+        "median_abs_dN": 4.0,
+        "mean_abs_dN": 4.564912280701755,
+        "frac_abs_dN_le_2": 0.3192982456140351,
+        "frac_formula_match": 0.06666666666666667,
+        "median_comp_l1": 50.0,
+        "frac_near_copy_proxy": 0.07017543859649122
+      },
+      "unseen_parent": {
+        "n": 188,
+        "median_best_abs_dy": 0.007325799668285171,
+        "mean_best_abs_dy": 0.01583692420136661,
+        "median_mean_abs_dy_over_k": 0.030567819833789887,
+        "frac_best_within_eps": 0.9893617021276596,
+        "median_abs_dN": 4.0,
+        "mean_abs_dN": 4.5212765957446805,
+        "frac_abs_dN_le_2": 0.3351063829787234,
+        "frac_formula_match": 0.06914893617021277,
+        "median_comp_l1": 49.5,
+        "frac_near_copy_proxy": 0.07446808510638298
+      },
+      "seen_parent": {
+        "n": 97,
+        "median_best_abs_dy": 0.008278576345147282,
+        "mean_best_abs_dy": 0.01714657400356683,
+        "median_mean_abs_dy_over_k": 0.03196797584679638,
+        "frac_best_within_eps": 0.9896907216494846,
+        "median_abs_dN": 5.0,
+        "mean_abs_dN": 4.649484536082475,
+        "frac_abs_dN_le_2": 0.28865979381443296,
+        "frac_formula_match": 0.061855670103092786,
+        "median_comp_l1": 51.0,
+        "frac_near_copy_proxy": 0.061855670103092786
+      },
+      "control_N_nearest": {
+        "n": 285,
+        "median_best_abs_dy": 0.18923137512092536,
+        "frac_best_within_eps": 0.34385964912280703
+      },
+      "recommendation": {
+        "headroom_for_flow_on_y": 0.010638297872340385,
+        "neighbour_not_near_copy": 0.925531914893617,
+        "property_vs_N_retrieval_median_dy": [
+          0.007325799668285171,
+          0.18923137512092536
+        ],
+        "suggest_train_flow": false
+      }
+    }
+  },
+  "verdict_keys": {
+    "headroom": "1 - frac_best_within_eps on unseen_parent (room for flow to beat neighbour on y)",
+    "not_just_copy": "1 - frac_near_copy_proxy (neighbour differs in N/composition)",
+    "property_retrieval_helps": "property-nearest median|dy| << N-nearest control"
+  }
+}

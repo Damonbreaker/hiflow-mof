@@ -1,0 +1,33 @@
+#!/bin/bash
+#PBS -N odac_recon8
+#PBS -P ai4sus.spons
+#PBS -q standard_ext
+#PBS -l walltime=06:00:00
+#PBS -l select=1:ncpus=8:ngpus=1
+#PBS -j oe
+#PBS -o after_break/logs/odac_recon8.log
+#
+# Reconstruct 8 ODAC test crystals with the finished Part B checkpoint and
+# compare each one to itself. Does not overwrite generated_aggregate/.
+# qsub from the pipeline root.
+
+cd "${PBS_O_WORKDIR:-$PWD}"
+source pragya/common_env.sh
+source after_break/pragya/seq_env.sh
+
+RECON_N="${RECON_N:-8}"
+RECON_ODE="${RECON_ODE:-100}"
+OUT_DIR="${OUT_DIR:-$SEQ_PARTB_RUN_DIR/recon_n${RECON_N}}"
+
+test -d "$SEQ_PARTB_RUN_DIR" || { echo "Part B run dir missing: $SEQ_PARTB_RUN_DIR"; exit 1; }
+
+pbs_banner "Reconstruct $RECON_N test crystals (ODE $RECON_ODE)"
+"$JOINT_PYTHON" -u after_break/scripts/reconstruct_samples.py \
+    --run-dir "$SEQ_PARTB_RUN_DIR" \
+    --num-samples "$RECON_N" \
+    --ode-steps "$RECON_ODE" \
+    --split test \
+    --output-dir "$OUT_DIR"
+
+pbs_banner "Reconstruction done"
+echo "json: $OUT_DIR/recon.json"

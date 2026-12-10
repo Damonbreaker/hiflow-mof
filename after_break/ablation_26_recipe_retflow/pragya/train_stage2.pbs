@@ -1,0 +1,72 @@
+#!/bin/bash
+#PBS -N ab26_s2
+#PBS -P ai4sus.spons
+#PBS -q standard_ext
+#PBS -l walltime=48:00:00
+#PBS -l select=1:ncpus=16:ngpus=1
+#PBS -j oe
+#PBS -o after_break/ablation_26_recipe_retflow/logs/stage2_prop.log
+#
+# Property-conditioned Stage 2 (same as Ab20). Recipe retrieval is Stage 3 only.
+
+cd "${PBS_O_WORKDIR:-$PWD}"
+source pragya/common_env.sh
+source after_break/ablation_26_recipe_retflow/pragya/env.sh
+
+test -d "$ABL20_STAGE1_DIR" || { echo "Stage 1 dir missing: $ABL20_STAGE1_DIR"; exit 1; }
+STAGE1_CKPT="$(abl20_best_ckpt "$ABL20_STAGE1_DIR")"
+echo "Warm-start from Stage 1: $STAGE1_CKPT"
+test -f "$ABL20_STAGE1_DIR/latent_stats.pt" || {
+    echo "Missing $ABL20_STAGE1_DIR/latent_stats.pt — finish Stage 1 first"
+    exit 1
+}
+
+mkdir -p "$ABL20_STAGE2_DIR"
+if [ -f "$ABL20_STAGE2_DIR/last.ckpt" ]; then
+    unset JOINT_FORCE_NEW_RUN FORCE_NEW_RUN ABL1_LOAD_INIT
+    echo "Resuming Stage 2 from $ABL20_STAGE2_DIR/last.ckpt"
+else
+    export JOINT_FORCE_NEW_RUN=1
+    export ABL1_LOAD_INIT=1
+fi
+
+pbs_banner "Ablation-26 Stage 2 ($ABL20_TAG)"
+"$JOINT_PYTHON" -u diffcsp/run.py \
+  --config-dir "$SEQ_CONF_DIR" \
+  data=odac_nle150_prop \
+  model=ab20_stage2_prop \
+  model.n_min=1 \
+  model.n_max=150 \
+  "$(hydra_path_override model.init_ckpt "$STAGE1_CKPT")" \
+  model.freeze_n_head=true \
+  $(abl20_stats_overrides) \
+  data.datamodule.datasets.train._target_=after_break.property_cloud.TaggedCrystDataset \
+  data.datamodule.datasets.val.0._target_=after_break.property_cloud.TaggedCrystDataset \
+  data.datamodule.datasets.test.0._target_=after_break.property_cloud.TaggedCrystDataset \
+  expname="${ABL20_TAG}-stage2_prop" \
+  "$(hydra_path_override hydra.run.dir "$ABL20_STAGE2_DIR")" \
+  data.datamodule.batch_size.train=64 \
+  data.datamodule.batch_size.val=64 \
+  data.datamodule.batch_size.test=64 \
+  data.datamodule.num_workers.train=8 \
+  data.datamodule.num_workers.val=4 \
+  data.datamodule.num_workers.test=4 \
+  data.train_max_epochs="$ABL20_MAX_EPOCHS" \
+  data.early_stopping_patience="$ABL20_ES_PATIENCE" \
+  train.early_stopping.verbose=true \
+  train.model_checkpoints.save_last=true \
+  train.pl_trainer.devices=1 \
+  train.pl_trainer.max_epochs="$ABL20_MAX_EPOCHS" \
+  train.pl_trainer.gradient_clip_val=1.0 \
+  train.pl_trainer.gradient_clip_algorithm=norm \
+  data.preprocess_workers=16 \
+  'logging.epoch_summary.metrics=[loss,n_loss,n_nll,n_accuracy,lattice_loss,composition_loss,kld_loss,beta,composition_top1,composition_exact,lattice_mae_lengths,lattice_mae_angles]' \
+  logging.wandb.mode="$WANDB_MODE" \
+  logging.wandb.group="${ABL20_TAG}" \
+  logging.wandb.name=ab26-stage2
+status=$?
+[ $status -eq 0 ] || exit $status
+
+cp -f "$ABL20_STAGE1_DIR/latent_stats.pt" "$ABL20_STAGE2_DIR/latent_stats.pt"
+"$JOINT_PYTHON" -u after_break/scripts/fit_latent_stats.py --run-dir "$ABL20_STAGE2_DIR" || exit 1
+pbs_banner "Ablation-26 Stage 2 done"

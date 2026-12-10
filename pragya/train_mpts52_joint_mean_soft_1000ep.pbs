@@ -1,0 +1,55 @@
+#!/bin/bash
+#PBS -N mpts52_a3_mean_soft
+#PBS -P ai4sus.spons
+#PBS -q standard
+#PBS -l walltime=48:00:00
+#PBS -l select=1:ncpus=24:ngpus=1
+#PBS -j oe
+#PBS -o pragya/logs/mpts52_joint_mean_soft_1000ep.log
+#
+# Ablation A3: joint UMA + mean pool + bitwise N + soft-type CrystalFlow.
+# v5: soft logit clip + skip nonfinite/exploding steps + skip bad grads
+#     + gradient clip norm (after v4 NaN @ ep59).
+
+cd "${PBS_O_WORKDIR:-$PWD}"
+source pragya/common_env.sh
+
+JOINT_PYTHON="${JOINT_PYTHON:?Set JOINT_PYTHON in .env or common_env default}"
+if [ ! -x "$JOINT_PYTHON" ]; then
+    echo "JOINT_PYTHON is not executable: $JOINT_PYTHON"
+    exit 1
+fi
+
+UMA_EMBEDDINGS_ROOT="${UMA_EMBEDDINGS_ROOT:-$PIPELINE_ROOT/outputs/uma_embeddings}"
+export_joint_uma_embed_paths mpts_52
+for split in train val test; do
+    test -f "$UMA_EMBEDDINGS_ROOT/mpts_52/${split}_uma_l012.pt" || {
+        echo "Missing cached UMA embedding: $UMA_EMBEDDINGS_ROOT/mpts_52/${split}_uma_l012.pt"
+        exit 1
+    }
+done
+test -f "$PIPELINE_ROOT/data/mpts_52/train.csv" || {
+    echo "Missing $PIPELINE_ROOT/data/mpts_52/train.csv"
+    exit 1
+}
+
+export PROJECT_ROOT="$PIPELINE_ROOT"
+export PYTHONPATH="$PIPELINE_ROOT:${PYTHONPATH:-}"
+export HYDRA_FULL_ERROR=1
+# Do not resume the previous NaN checkpoint in the same expname dir.
+export JOINT_FORCE_NEW_RUN=1
+
+pbs_banner "A3 MPTS-52 joint mean-pool soft-type DNG (1000 ep, v5)"
+"$JOINT_PYTHON" -u diffcsp/run.py \
+  data=mpts_52_joint \
+  model=joint_uma_global_flow_mean_soft_dng \
+  expname=mpts52-joint-mean-soft-1000ep-v5 \
+  train.pl_trainer.max_epochs=1000 \
+  train.pl_trainer.gradient_clip_val=1.0 \
+  train.pl_trainer.gradient_clip_algorithm=norm \
+  data.preprocess_workers=24 \
+  logging.wandb.mode="$WANDB_MODE" \
+  logging.wandb.group=mpts52-mean-ablations \
+  logging.wandb.name=a3-joint-mean-soft-1000ep-v5
+
+pbs_banner "A3 done"

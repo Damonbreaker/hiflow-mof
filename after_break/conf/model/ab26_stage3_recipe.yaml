@@ -1,0 +1,11 @@
+# Ablation 26: property-conditioned RetFlow with **recipe-matched** neighbours
+# (topology / metal / linker), LEMO-style template retrieval.
+defaults:
+  - ab20_stage3_prop
+  - _self_
+
+retrieval_mode: recipe
+property_n_tol: 0
+require_same_topo: false
+property_exclude: parent
+cond_dropout: 0.15

@@ -1,0 +1,72 @@
+#!/bin/bash
+#PBS -N ms_asm_cpu
+#PBS -P ai4sus.spons
+#PBS -q standard_ext
+#PBS -l walltime=24:00:00
+#PBS -l select=1:ncpus=8:mem=64gb
+#PBS -j oe
+#PBS -o after_break/ablation_30_dual_enc_jepa/logs/ms_asm_cpu.log
+# CPU only. De novo-first assembly over the multi-candidate CSV, surrogate rerank (folds 0,1,2),
+# Ab31 (co2_wc, read-only) + clash relief ONLY on de novo PORMake CIFs, template fallbacks passed through
+# unrefined (no noise_scale=0.3 on already-relaxed ARC crystals).
+cd "${PBS_O_WORKDIR:-$PWD}"
+export PYTHONPATH="$PWD/after_break/ablation_30_dual_enc_jepa${PYTHONPATH:+:$PYTHONPATH}"
+source pragya/common_env.sh
+source after_break/ablation_30_dual_enc_jepa/pragya/env_staged.sh
+PY="${ABL30_PYTHON:-$JOINT_PYTHON}"
+A30=after_break/ablation_30_dual_enc_jepa
+A31=after_break/ablation_31_chunk_cfm
+
+CANDS="${MS_CANDS:?MS_CANDS unset}"
+OUT="${ABL30_ASSEMBLE_OUT:?ABL30_ASSEMBLE_OUT unset}"
+ARC_ZIP="${ABL30_ARC_ZIP:-$HOME/~scratch/Jatin/phd/obj1/ARCMOF_20230516.zip}"
+AB31_CKPT="${ABL30_AB31_CKPT:?ABL30_AB31_CKPT unset}"
+SUR="${ABL30_EVAL_PROP:-${ABL30_SURROGATE:-$ABL30_CKPT_DIR/arc_co2_wc_surrogate.joblib}}"
+NC="${NCPUS:-8}"
+SHARDS="${MS_REFINE_SHARDS:-4}"
+
+test -s "$CANDS" || { echo "FATAL: candidates CSV missing: $CANDS"; exit 1; }
+test -f "$ARC_ZIP" || { echo "FATAL: missing ARC zip: $ARC_ZIP"; exit 1; }
+case "$AB31_CKPT" in *co2_up*|*odac*|*ODAC*) echo "FATAL: forbidden Ab31 ckpt: $AB31_CKPT"; exit 1;; esac
+"$PY" $A31/check_ckpt_prop.py --ckpt "$AB31_CKPT" \
+  --cache-json "$PIPELINE_ROOT/$A31/clouds/chunks_train_co2_wc_mean_fd.json" \
+  --want-prop co2_wc_mean || { echo "FATAL: Ab31 ckpt failed co2_wc validation"; exit 1; }
+
+EXTRA=(--arc-zip "$ARC_ZIP" --dedup-recipes --clash-relief)
+PORMAKE_PY="${ABL30_PORMAKE_PY:-}"
+if [ -n "$PORMAKE_PY" ] && [ -x "$PORMAKE_PY" ]; then
+  EXTRA+=(--pormake-python "$PORMAKE_PY" --denovo-workers "$NC")
+else
+  echo "FATAL: ABL30_PORMAKE_PY '$PORMAKE_PY' not executable - a de novo run is meaningless without pormake"; exit 1
+fi
+[ -n "${MS_NO_PRECHECK:-}" ] && EXTRA+=(--no-precheck)
+# seed the building-block fragment cache from an earlier bridge (donor decomposition is the slow part of the
+# first PORMake call); donors of codes not in that cache are still decomposed on demand
+if [ -n "${MS_FRAG_CACHE:-}" ] && [ -s "$MS_FRAG_CACHE" ]; then
+  mkdir -p "$OUT/pormake_denovo"
+  [ -e "$OUT/pormake_denovo/bb_frag_cache.pkl" ] || cp "$MS_FRAG_CACHE" "$OUT/pormake_denovo/bb_frag_cache.pkl"
+  echo "seeded frag cache from $MS_FRAG_CACHE"
+fi
+if [ "${MS_RERANK:-1}" = "1" ]; then
+  test -s "$SUR" || { echo "FATAL: rerank surrogate missing: $SUR"; exit 1; }
+  EXTRA+=(--rerank-surrogate "$SUR" --rerank-models "${MS_RERANK_MODELS:-0,1,2}" --rerank-n "${MS_RERANK_N:-3}")
+fi
+
+pbs_banner "ms assemble+refine(de novo only) cands=$CANDS out=$OUT rerank=${MS_RERANK:-1} max_attempts=${MS_MAX_ATTEMPTS:-0} max_per_query=${MS_MAX_PER_QUERY:-4} denovo_max_rmsd=${MS_DENOVO_RMSD:-0.50} precheck=$([ -n "${MS_NO_PRECHECK:-}" ] && echo off || echo on)"
+export OMP_NUM_THREADS="$NC"
+"$PY" -u $A30/assemble_and_refine.py \
+  --pred-csv "$CANDS" --pool-mofid "$ABL30_TRAIN" --out-dir "$OUT" \
+  --assemble-mode auto --max-per-query "${MS_MAX_PER_QUERY:-4}" --max-attempts "${MS_MAX_ATTEMPTS:-0}" \
+  --denovo-max-rmsd "${MS_DENOVO_RMSD:-0.50}" "${EXTRA[@]}" \
+  --run-ab31 --refine-only-denovo --passthrough-templates --refine-shards "$SHARDS" \
+  --ab31-ckpt "$AB31_CKPT" --lattice-mode inherit \
+  --n-steps "${ABL30_AB31_STEPS:-50}" --device cpu
+RC=$?
+[ "$RC" -eq 0 ] || { echo "FATAL: assemble_and_refine rc=$RC"; exit "$RC"; }
+test -s "$OUT/ab31_refine/results.json" || { echo "FATAL: merged $OUT/ab31_refine/results.json missing"; exit 1; }
+pbs_banner "ms assemble done -> $OUT"
+"$PY" - "$OUT" <<'PYEOF'
+import json, sys
+d = json.load(open(sys.argv[1] + "/e2e_summary.json"))
+print(json.dumps({k: d.get(k) for k in ("candidate_selection", "refined_cif_source_counts", "pormake_denovo_rate", "frac_queries_ge1_novel_candidate", "frac_queries_ge1_denovo_built")}, indent=1, default=str)[:3000])
+PYEOF

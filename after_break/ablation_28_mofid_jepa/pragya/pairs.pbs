@@ -1,0 +1,19 @@
+#!/bin/bash
+#PBS -N ab28_pairs
+#PBS -P ai4sus.spons
+#PBS -q standard_ext
+#PBS -l walltime=02:00:00
+#PBS -l select=1:ncpus=4:mem=32gb
+#PBS -j oe
+#PBS -o after_break/ablation_28_mofid_jepa/logs/pairs.log
+cd "${PBS_O_WORKDIR:-$PWD}"
+source pragya/common_env.sh
+source after_break/ablation_28_mofid_jepa/pragya/env.sh
+PY="${ABL28_PYTHON:-$JOINT_PYTHON}"
+test -s "$ABL28_MOFID_TRAIN" || { echo "missing $ABL28_MOFID_TRAIN — run Ab27 mofid_prep"; exit 1; }
+"$PY" -u after_break/ablation_28_mofid_jepa/build_jepa_pairs.py \
+  --mofid-csv "$ABL28_MOFID_TRAIN" --out "$ABL28_PAIRS" --k "$ABL28_K"
+if [ -s "$ABL28_MOFID_VAL" ]; then
+  "$PY" -u after_break/ablation_28_mofid_jepa/build_jepa_pairs.py \
+    --mofid-csv "$ABL28_MOFID_VAL" --out "$ABL28_PAIRS_VAL" --k "$ABL28_K"
+fi

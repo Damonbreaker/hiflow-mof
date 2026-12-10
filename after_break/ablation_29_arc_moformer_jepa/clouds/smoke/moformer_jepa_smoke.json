@@ -1,0 +1,30 @@
+{
+  "out": "/media/user/New/Jatin/phd/uma_aligned_pipeline/uma_aligned_pipeline/after_break/ablation_29_arc_moformer_jepa/clouds/smoke/moformer_jepa_smoke.pt",
+  "best": 0.14217962473630905,
+  "n_pairs": 1000,
+  "vocab": {
+    "metal": 9,
+    "linker": 316,
+    "topo": 16
+  },
+  "history": [
+    {
+      "epoch": 1,
+      "train_loss": 5.041272422790527,
+      "val_jepa": 0.23158306777477264,
+      "val_exact": 0.0
+    },
+    {
+      "epoch": 2,
+      "train_loss": 4.1845673828125,
+      "val_jepa": 0.14217962473630905,
+      "val_exact": 0.0125
+    },
+    {
+      "epoch": 3,
+      "train_loss": 3.957504535675049,
+      "val_jepa": 0.14539292305707932,
+      "val_exact": 0.005
+    }
+  ]
+}

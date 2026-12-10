@@ -1,0 +1,49 @@
+#!/bin/bash
+#PBS -N ms_gen_gpu
+#PBS -P ai4sus.spons
+#PBS -q standard_ext
+#PBS -l walltime=04:00:00
+#PBS -l select=1:ncpus=4:ngpus=1:mem=48gb
+#PBS -j oe
+#PBS -o after_break/ablation_30_dual_enc_jepa/logs/ms_gen_gpu.log
+# GPU variant of ms_generate_cpu.pbs (launcher --gpu): ONE process, whole run on the GPU, batched
+# (query_batch x N rows per sample_z / decode). Same journal => resumable. Fails clearly on login / non-GPU nodes.
+# NOTE: Pragya GPU jobs have sometimes failed to start (Exit_status -3 / Hold_Types=s); if this job never runs,
+# qdel it and use the CPU launcher (default).
+cd "${PBS_O_WORKDIR:-$PWD}"
+case "$(hostname -s)" in login*) echo "FATAL: GPU job on login node $(hostname -s) - use qsub"; exit 2;; esac
+nvidia-smi -L >/dev/null 2>&1 || { echo "FATAL: no CUDA GPU on $(hostname -s)"; exit 2; }
+source pragya/common_env.sh
+source after_break/ablation_30_dual_enc_jepa/pragya/env_staged.sh
+PY="${ABL30_PYTHON:-$JOINT_PYTHON}"
+"$PY" -c "import torch,sys; sys.exit(0 if torch.cuda.is_available() else 3)" \
+  || { echo "FATAL: torch.cuda.is_available() is False on $(hostname -s)"; exit 3; }
+
+CKPT="${ABL30_GOAL1_CFM:-$ABL30_CKPT_DIR/goal1_cfm_noise.pt}"
+PRED_OUT="${MS_PRED:?MS_PRED unset}"
+NQ="${MS_N_QUERIES:-0}"
+test -f "$CKPT" || { echo "FATAL: missing $CKPT"; exit 1; }
+test -s "$ABL30_TEST" -a -s "$ABL30_TRAIN" || { echo "FATAL: missing queries/pool csv"; exit 1; }
+HEAD_ARGS=()
+if [ -n "${MS_HEAD:-}" ]; then
+  test -s "$MS_HEAD" || { echo "FATAL: recipe head missing: $MS_HEAD"; exit 1; }
+  HEAD_ARGS+=(--recipe-prop-head "$MS_HEAD")
+fi
+[ "${MS_MAX_NOVEL:-0}" -gt 0 ] && HEAD_ARGS+=(--max-novel-cands "$MS_MAX_NOVEL")
+[ "${MS_QUERY_BATCH:-0}" -gt 0 ] && HEAD_ARGS+=(--query-batch "$MS_QUERY_BATCH")
+export OMP_NUM_THREADS="${NCPUS:-4}"
+pbs_banner "multi-sample generate (GPU) ckpt=$CKPT N=${MS_N_SAMPLES:-32} cfg=${MS_CFG_SCALE:-1.5} T=${MS_TEMPERATURE:-0.0} head=${MS_HEAD:-none} limit=$NQ -> $PRED_OUT"
+nvidia-smi -L
+"$PY" -u after_break/ablation_30_dual_enc_jepa/generate_combined_ar.py \
+  --ckpt "$CKPT" --queries "$ABL30_TEST" --pool-mofid "$ABL30_TRAIN" \
+  --k 1 --mode ar \
+  --n-steps "${ABL30_CFM_STEPS:-25}" --cfg-scale "${MS_CFG_SCALE:-${ABL30_CFG_SCALE:-1.5}}" --start-mode noise \
+  --n-samples "${MS_N_SAMPLES:-32}" --temperature "${MS_TEMPERATURE:-0.0}" --prefer-novel \
+  ${HEAD_ARGS[@]+"${HEAD_ARGS[@]}"} \
+  --seed "${MS_SEED:-0}" --limit "$NQ" \
+  --out "$PRED_OUT" --device cuda
+RC=$?
+CANDS="${PRED_OUT%.csv}_candidates.csv"
+[ "$RC" -eq 0 ] && [ -s "$CANDS" ] || { echo "FATAL: generation failed rc=$RC (no $CANDS); resubmit to resume from the journal"; exit 1; }
+pbs_banner "generate done -> $CANDS"
+cat "${PRED_OUT%.csv}_gen_stats.json" 2>/dev/null || true

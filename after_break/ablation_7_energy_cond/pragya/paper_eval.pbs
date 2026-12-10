@@ -1,0 +1,133 @@
+#!/bin/bash
+#PBS -N ab7_paper
+#PBS -P ai4sus.spons
+#PBS -q standard_ext
+#PBS -l walltime=48:00:00
+#PBS -l select=1:ncpus=8:ngpus=1
+#PBS -j oe
+#PBS -o after_break/ablation_7_energy_cond/logs/paper_eval.log
+#
+# Evidence for the Ablation 7 paper. One query set (GEN_QUERIES test crystals,
+# k=5 energy neighbours each), seven variants, all scored the same way:
+#
+#   retrieval   neighbours written out unchanged (no prior, no flow)   <- baseline
+#   flow        Ablation 7 as published here (w=0.6, 100 Euler steps)
+#   steps20 / steps5           fewer Euler steps
+#   w0 / w03 / w10             neighbour blend weight 0 / 0.3 / 1.0
+#   shuffle                    flow conditioned on another query's energy
+#
+# Per variant: GenEval (SMACT and --ignore-smact) on all candidates, GenEval on
+# the closest-energy neighbour per query, and the unrelaxed UMA single-point error
+# against the query energy. retrieval and flow also get a UMA relaxation of the
+# closest-energy candidates (RELAX=0 skips). A random sample of REAL_N real test
+# crystals is scored with the same metrics as the data ceiling (REAL_REF=0 skips).
+# No true test crystal is used to pick anything.
+# Resubmit to resume; finished stages are skipped. ONLY="flow retrieval" limits variants.
+# qsub from the pipeline root.
+
+cd "${PBS_O_WORKDIR:-$PWD}"
+source pragya/common_env.sh
+source after_break/ablation_7_energy_cond/pragya/env.sh
+
+GEN_QUERIES="${GEN_QUERIES:-200}"
+QUERY_CSV="${QUERY_CSV:-$ODAC_DATA_ROOT/test.csv}"
+TRAIN_CSV="${TRAIN_CSV:-$ODAC_DATA_ROOT/train.csv}"
+PAPER_DIR="${PAPER_DIR:-$ABL7_STAGE3_DIR/paper_q${GEN_QUERIES}}"
+ONLY="${ONLY:-retrieval flow steps20 steps5 w0 w03 w10 shuffle}"
+mkdir -p "$PAPER_DIR" after_break/ablation_7_energy_cond/logs
+
+test -f "$ABL7_CLOUD" || { echo "Missing $ABL7_CLOUD"; exit 1; }
+compgen -G "$ABL7_STAGE3_DIR"'/epoch=*.ckpt' >/dev/null || { echo "No Stage-3 checkpoint"; exit 1; }
+test -f "$QUERY_CSV" || { echo "Missing $QUERY_CSV"; exit 1; }
+if [ -z "${UMA_CHECKPOINT:-}" ] || [ ! -f "$UMA_CHECKPOINT" ]; then
+    echo "UMA_CHECKPOINT must point at uma-s-1p2.pt"; exit 1
+fi
+
+CF_ROOT="$PIPELINE_ROOT/baselines/crystalflow"
+CF_PY=""
+for cand in "${METRICS_PYTHON:-}" "$HOME/.conda/envs/crystalflow/bin/python" \
+    "$HOME/~scratch/Jatin/Proj1/cdvae_reproduction/miniconda_cdvae_org/bin/python" \
+    "${CRYSTALFLOW_PYTHON:-}" "${JOINT_PYTHON:-}"; do
+    [ -n "$cand" ] && [ -x "$cand" ] || continue
+    if "$cand" -c "import matminer, pymatgen, smact, p_tqdm" 2>/dev/null; then CF_PY="$cand"; break; fi
+done
+test -n "$CF_PY" || { echo "No metrics python with matminer"; exit 1; }
+
+RELAX_PY=""
+for cand in "${RELAX_PYTHON:-}" "${JOINT_PYTHON:-}" \
+    "$HOME/~scratch/Jatin/Proj1/cdvae_reproduction/miniconda_cdvae_uma/bin/python" \
+    "$HOME/.conda/envs/crystalflow/bin/python" "${CRYSTALFLOW_PYTHON:-}"; do
+    [ -n "$cand" ] && [ -x "$cand" ] || continue
+    if "$cand" -c "import torch, ase, pymatgen, fairchem" 2>/dev/null; then RELAX_PY="$cand"; break; fi
+done
+RELAX="${RELAX:-1}"
+RELAX_VARIANTS="${RELAX_VARIANTS:-retrieval flow}"
+if [ "$RELAX" = 1 ] && [ -z "$RELAX_PY" ]; then
+    echo "No python with torch, ase, pymatgen, fairchem for relaxation; set RELAX=0 or RELAX_PYTHON"; exit 1
+fi
+
+metrics() {  # dir
+    local d="$1"
+    [ -f "$d/eval_metrics.json" ] || "$CF_PY" -u after_break/scripts/compute_gen_metrics.py \
+        --root-path "$d" --gt-file "$QUERY_CSV" --crystalflow-root "$CF_ROOT" \
+        --eval-model-name mp20 -j 8
+    [ -f "$d/eval_metrics_ignore_smact.json" ] || "$CF_PY" -u after_break/scripts/compute_gen_metrics.py \
+        --root-path "$d" --gt-file "$QUERY_CSV" --crystalflow-root "$CF_ROOT" \
+        --eval-model-name mp20 -j 8 --ignore-smact
+}
+
+run_variant() {  # name ode_steps neighbor_weight extra...
+    local name="$1" ode="$2" w="$3"; shift 3
+    local d="$PAPER_DIR/$name"
+    pbs_banner "paper variant: $name"
+    if [ ! -f "$d/eval_gen.pt" ]; then
+        "$JOINT_PYTHON" -u after_break/scripts/generate_property_cloud.py \
+            --run-dir "$ABL7_STAGE3_DIR" --cloud "$ABL7_CLOUD" \
+            --query-csv "$QUERY_CSV" --train-csv "$TRAIN_CSV" \
+            --num-queries "$GEN_QUERIES" --neighbors "$ABL7_NEIGHBORS" \
+            --neighbor-weight "$w" --ode-steps "$ode" --batch-size 4 \
+            --output-dir "$d" "$@"
+    fi
+    test -f "$d/eval_gen.pt" || { echo "generation failed: $name"; return 1; }
+    "$JOINT_PYTHON" after_break/scripts/select_energy_only.py --in "$d" --out "${d}_top1"
+    metrics "$d"
+    metrics "${d}_top1"
+    if [ ! -f "$d/uma_singlepoint.json" ]; then
+        "$JOINT_PYTHON" -u after_break/scripts/uma_singlepoint_eval.py \
+            --gen-dir "$d" --uma-checkpoint "$UMA_CHECKPOINT" --out "$d/uma_singlepoint.json"
+    fi
+    if [ "$RELAX" = 1 ] && [[ " $RELAX_VARIANTS " == *" $name "* ]]; then
+        "$RELAX_PY" -u after_break/scripts/relax_eval_gen.py \
+            --input "${d}_top1/eval_gen.pt" --output-dir "${d}_top1_uma" \
+            --checkpoint "$UMA_CHECKPOINT" --task odac --fmax 0.1 --steps 500
+    fi
+}
+
+if [ "${REAL_REF:-1}" = 1 ]; then
+    pbs_banner "real test crystals (data ceiling)"
+    if [ ! -f "$PAPER_DIR/real_test/eval_gen.pt" ]; then
+        "$CF_PY" -u after_break/scripts/build_real_reference.py \
+            --csv "$QUERY_CSV" --out-dir "$PAPER_DIR/real_test" --n "${REAL_N:-1000}"
+    fi
+    metrics "$PAPER_DIR/real_test"
+fi
+
+for v in $ONLY; do
+    case "$v" in
+        retrieval) run_variant retrieval 100 "$ABL7_NEIGHBOR_WEIGHT" --retrieval-only ;;
+        flow)      run_variant flow      100 "$ABL7_NEIGHBOR_WEIGHT" ;;
+        steps20)   run_variant steps20    20 "$ABL7_NEIGHBOR_WEIGHT" ;;
+        steps5)    run_variant steps5      5 "$ABL7_NEIGHBOR_WEIGHT" ;;
+        w0)        run_variant w0        100 0.0 ;;
+        w03)       run_variant w03       100 0.3 ;;
+        w10)       run_variant w10       100 1.0 ;;
+        shuffle)   run_variant shuffle   100 "$ABL7_NEIGHBOR_WEIGHT" --shuffle-condition ;;
+        *) echo "unknown variant $v" ;;
+    esac
+done
+
+pbs_banner "summarise"
+"$JOINT_PYTHON" after_break/scripts/paper_summarize_ab7.py \
+    --paper-dir "$PAPER_DIR" --test-csv "$QUERY_CSV" --train-csv "$TRAIN_CSV" \
+    --out "$PAPER_DIR/paper_numbers.json"
+echo "scp this file back: $PAPER_DIR/paper_numbers.json"

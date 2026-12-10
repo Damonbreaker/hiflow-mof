@@ -1,0 +1,21 @@
+#!/bin/bash
+#PBS -N ab30_diag
+#PBS -P ai4sus.spons
+#PBS -q standard_ext
+#PBS -l walltime=01:00:00
+#PBS -l select=1:ncpus=2:mem=8gb
+#PBS -j oe
+#PBS -o after_break/ablation_30_dual_enc_jepa/logs/diagnose.log
+# CPU-only: diagnose a Goal1→Goal2 pred CSV (copy_neighbour, linker_ok, uniqueness)
+cd "${PBS_O_WORKDIR:-$PWD}"
+source pragya/common_env.sh
+source after_break/ablation_30_dual_enc_jepa/pragya/env_staged.sh
+PY="${ABL30_PYTHON:-$JOINT_PYTHON}"
+
+PRED="${ABL30_PRED_CSV:-$ABL30_PRED}"
+test -s "$PRED" || { echo "FATAL: missing pred CSV $PRED"; exit 1; }
+OUTJ="${DIAG_OUT:-$ABL30_ROOT/results/diagnose_$(basename "$PRED" .csv).json}"
+
+"$PY" -u after_break/ablation_30_dual_enc_jepa/diagnose_pred_csv.py \
+  --pred-csv "$PRED" --out-json "$OUTJ" || { echo "FATAL: diagnose failed"; exit 1; }
+pbs_banner "diagnose done → $OUTJ"

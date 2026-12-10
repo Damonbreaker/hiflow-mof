@@ -1,0 +1,35 @@
+#!/bin/bash
+#PBS -N ab19d_pp
+#PBS -P ai4sus.spons
+#PBS -q standard_ext
+#PBS -l walltime=12:00:00
+#PBS -l select=1:ncpus=8:mem=64gb
+#PBS -j oe
+#PBS -o after_break/ablation_19d_atomflow/logs/prep.log
+#
+# Phase 1–2: MOFid BB index + energy join. qsub from pipeline root.
+
+cd "${PBS_O_WORKDIR:-$PWD}"
+source pragya/common_env.sh
+source after_break/ablation_7_energy_cond/pragya/env.sh
+source after_break/ablation_19d_atomflow/pragya/env.sh
+
+PY="${JOINT_PYTHON:-python}"
+test -f "$ABL19D_CLOUD" || { echo "Missing cloud $ABL19D_CLOUD"; exit 1; }
+test -f "$ABL19D_TRAIN_CSV" || { echo "Missing $ABL19D_TRAIN_CSV"; exit 1; }
+
+pbs_banner "Ablation-19d MOFid prep (train/val/test)"
+"$PY" -u after_break/scripts/prep_mofid_odac.py \
+    --train-csv "$ABL19D_TRAIN_CSV" \
+    --val-csv "$ABL19D_VAL_CSV" \
+    --test-csv "$ABL19D_QUERY_CSV" \
+    --out-dir "$ABL19D_RESULTS" \
+    --max-rows "${ABL19D_PREP_MAX_ROWS:-0}"
+
+pbs_banner "Ablation-19d BB+energy index"
+"$PY" -u after_break/scripts/build_bb_energy_index.py \
+    --cloud "$ABL19D_CLOUD" \
+    --bb-jsonl "$ABL19D_RESULTS/bb_index_train.jsonl" \
+    --out "$ABL19D_RESULTS/bb_energy_index.pt"
+
+pbs_banner "Ablation-19d prep done → $ABL19D_RESULTS"

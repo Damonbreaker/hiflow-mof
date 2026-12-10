@@ -1,0 +1,11 @@
+# Ablation 6 Stage 3. Same Part B flow as seq_uma_flow_dng_ft.
+# The t=0 source is a train crystal with close total energy, not a random start.
+# Stage 2 weights come from model.prior_run_dir (the existing composition/lattice run).
+defaults:
+  - seq_uma_flow_dng_ft
+  - _self_
+
+coord_init: property_cloud
+property_cloud_path: ???
+property_neighbors: 5
+neighbor_weight: 0.6

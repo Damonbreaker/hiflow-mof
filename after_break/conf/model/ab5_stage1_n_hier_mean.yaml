@@ -1,0 +1,37 @@
+# Stage 1 hierarchical, mean pool. Pooled nodes go straight into the bitwise head.
+_target_: after_break.seq_prior.UMAGlobalPrior
+
+latent_dim: 384
+node_feature_dim: 384
+hidden_dim: 384
+fc_num_layers: 1
+normalize_uma_input: false
+
+n_loss: bitwise
+n_min: ${data.n_min}
+n_max: ${data.max_atoms}
+
+n_arch: direct
+pool: mean
+n_cond: none
+n_hierarchy: true
+n_bin_width: 50
+cost_n_category: 5.0
+cost_natom: 10.0
+cost_lattice: 0.0
+cost_composition: 0.0
+beta: 0.0
+kl_warmup_epochs: 0
+normalize_bit_weights: true
+
+encode_num_atoms: false
+n_decode: sample
+init_ckpt: null
+freeze_n_head: false
+
+composition_metal_mode: sample
+composition_metal_topk: 3
+posterior_metal_mode: top1
+posterior_metal_topk: 1
+composition_min_quota: 1.5
+max_sane_loss: 1000.0

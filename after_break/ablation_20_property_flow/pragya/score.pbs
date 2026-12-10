@@ -1,0 +1,76 @@
+#!/bin/bash
+#PBS -N ab20_score
+#PBS -P ai4sus.spons
+#PBS -q standard_ext
+#PBS -l walltime=08:00:00
+#PBS -l select=1:ncpus=8:ngpus=1:mem=64gb
+#PBS -j oe
+#PBS -o after_break/ablation_20_property_flow/logs/score.log
+#
+# Score every gen_g*/ directory with the property critic (selector) and, if
+# ABL20_EVAL_BACKBONE is set and differs, a second critic as independent
+# evaluator. Then write the Ablation-20 results table.
+#   ABL20_CRITIC_BACKBONE=escn  ABL20_EVAL_BACKBONE=mace  qsub ... score.pbs
+
+cd "${PBS_O_WORKDIR:-$PWD}"
+source pragya/common_env.sh
+source after_break/ablation_20_property_flow/pragya/env.sh
+
+python_for() {
+    case "$1" in
+        escn|equiformer_v2) echo "${FAIRCHEM1_PYTHON:-$HOME/~scratch/Jatin/Proj1/cdvae_reproduction/miniconda_fairchem1/bin/python}" ;;
+        *) echo "$JOINT_PYTHON" ;;
+    esac
+}
+SEL="$ABL20_CRITIC_BACKBONE"
+SEL_DIR="$HYDRA_JOBS/singlerun/${ABL20_TAG}/critic_${SEL}"
+EVAL="${ABL20_EVAL_BACKBONE:-}"
+EXTRA=()
+if [ -n "$EVAL" ] && [ "$EVAL" != "$SEL" ]; then
+    EXTRA=(--eval-run-dir "$HYDRA_JOBS/singlerun/${ABL20_TAG}/critic_${EVAL}")
+    # One process holds both backbones: use the python that can load each.
+    if [ "$(python_for "$SEL")" != "$(python_for "$EVAL")" ]; then
+        echo "selector and evaluator need different pythons ($SEL / $EVAL); run them as two score jobs"
+        exit 1
+    fi
+fi
+PY="$(python_for "$SEL")"
+QUERY_SPLIT="${QUERY_SPLIT:-test}"
+QUERY_CSV="${QUERY_CSV:-$ABL20_DATA_ROOT/queries_${QUERY_SPLIT}.csv}"
+test -d "$SEL_DIR" || { echo "Missing critic run $SEL_DIR"; exit 1; }
+# Must match the cloud used at generation (property or DFT-energy).
+SCORE_CLOUD="${ABL20_RETRIEVAL_CLOUD:-$ABL20_CLOUD}"
+LABEL_ARGS=(--labels "$ABL20_LABELS" --property "$ABL20_PROP" --train-csv "$ABL20_DATA_ROOT/train.csv")
+
+# Only score dirs matching GEN_SUFFIX (default: all gen_g*). Avoids scoring
+# property_start dirs with a DFT cloud (and vice versa) after dual_beats.
+SUFFIX="${GEN_SUFFIX:-}"
+shopt -s nullglob
+for D in "$ABL20_STAGE3_DIR"/gen_g*"${SUFFIX}"; do
+    case "$D" in *_uma) continue ;; esac
+    [ -f "$D/eval_gen.pt" ] || continue
+    pbs_banner "score $(basename "$D") cloud=$(basename "$SCORE_CLOUD")"
+    "$PY" -u after_break/ablation_20_property_flow/score_generated.py \
+        --critic-run-dir "$SEL_DIR" "${EXTRA[@]}" \
+        --gen-dir "$D" --cloud "$SCORE_CLOUD" --query-csv "$QUERY_CSV" \
+        "${LABEL_ARGS[@]}" \
+        --out "$D/scores.json" || echo "scoring failed for $D"
+done
+"$JOINT_PYTHON" -u after_break/ablation_20_property_flow/summarize_ablation20.py \
+    --stage3-dir "$ABL20_STAGE3_DIR" \
+    --out "$ABL20_ROOT/results_${ABL20_NAME}.md"
+
+# Refresh BEATS JSON for this suffix when summarize_beats is available.
+EPS=0.1
+case "$ABL20_PROP" in eads_*) EPS=0.05 ;; esac
+if [ -n "$SUFFIX" ] && [ -f after_break/ablation_20_property_flow/summarize_beats.py ]; then
+    PROTO=energy_nearest_start
+    OUT_BEATS="$ABL20_ROOT/BEATS_NEIGHBOUR_${ABL20_NAME}.json"
+    case "$SUFFIX" in *property*) PROTO=property_nearest_start; OUT_BEATS="$ABL20_ROOT/BEATS_PROPERTY_${ABL20_NAME}.json" ;; esac
+    "$JOINT_PYTHON" -u after_break/ablation_20_property_flow/summarize_beats.py \
+        --stage3-dir "$ABL20_STAGE3_DIR" \
+        --gen-glob "gen_g*${SUFFIX}" \
+        --eps "$EPS" --protocol "$PROTO" --property "$ABL20_PROP" \
+        --out "$OUT_BEATS" || true
+fi
+pbs_banner "Ablation-20 score done"

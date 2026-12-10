@@ -1,0 +1,22 @@
+{
+  "csv": "baselines/crystalflow/data/odac_nle150/train.csv",
+  "labels": null,
+  "prop": "energy_total",
+  "n_cells_ok": 30,
+  "n_cells_fail": 0,
+  "n_chunks": 360,
+  "n_min": 3,
+  "n_max": 40,
+  "drop_guest": true,
+  "kind_counts": {
+    "0": 0,
+    "1": 360,
+    "2": 0
+  },
+  "size_mean": 11.333333333333334,
+  "size_p50": 14.0,
+  "size_p95": 14.0,
+  "y_mean": -1130.7583904116666,
+  "y_std": 2.374084219724788,
+  "y_n": 360
+}

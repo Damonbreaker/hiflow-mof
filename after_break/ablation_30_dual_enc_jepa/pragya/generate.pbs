@@ -1,0 +1,30 @@
+#!/bin/bash
+#PBS -N ab30_gen
+#PBS -P ai4sus.spons
+#PBS -q standard_ext
+#PBS -l walltime=12:00:00
+#PBS -l select=1:ncpus=4:ngpus=1:mem=48gb
+#PBS -j oe
+#PBS -o after_break/ablation_30_dual_enc_jepa/logs/generate.log
+cd "${PBS_O_WORKDIR:-$PWD}"
+source pragya/common_env.sh
+source after_break/ablation_30_dual_enc_jepa/pragya/env.sh
+PY="${ABL30_PYTHON:-$JOINT_PYTHON}"
+
+CKPT="$ABL30_CKPT"
+if [ ! -f "$CKPT" ] && [ -f "$ABL30_ROOT/clouds/dual_enc_${ABL30_PROP}.pt" ]; then
+  CKPT="$ABL30_ROOT/clouds/dual_enc_${ABL30_PROP}.pt"
+fi
+test -f "$CKPT" || { echo "missing ckpt"; exit 1; }
+
+pbs_banner "Ablation-30 generate (inv-path=direct)"
+"$PY" -u after_break/ablation_30_dual_enc_jepa/generate_dual.py \
+  --ckpt "$CKPT" \
+  --queries "$ABL30_TEST" \
+  --pool-mofid "$ABL30_TRAIN" \
+  --k "$ABL30_K" \
+  --inv-path direct \
+  --out "$ABL30_PRED" \
+  --device cuda
+
+pbs_banner "done → $ABL30_PRED"

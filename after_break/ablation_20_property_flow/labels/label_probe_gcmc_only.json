@@ -1,0 +1,50 @@
+{
+  "co2_up_20k": {
+    "n_labelled": 1210,
+    "comp": {
+      "ridge_lambda": 100.0,
+      "grouped_cv_r2": 0.24177164310142696,
+      "grouped_cv_mae": 0.7263063694524285,
+      "mean_predictor_mae": 0.8602148834984397,
+      "y_std": 1.2681308343255024,
+      "train_to_test_r2": 0.28872938612448695,
+      "train_to_test_mae": 0.7630075691980045
+    }
+  },
+  "co2_up_mean": {
+    "n_labelled": 1344,
+    "comp": {
+      "ridge_lambda": 100.0,
+      "grouped_cv_r2": 0.2714080074142008,
+      "grouped_cv_mae": 0.6651648962366815,
+      "mean_predictor_mae": 0.8025530485175972,
+      "y_std": 1.200403146881698,
+      "train_to_test_r2": 0.3161895817871777,
+      "train_to_test_mae": 0.6999874106811353
+    }
+  },
+  "h2o_up_mean": {
+    "n_labelled": 1373,
+    "comp": {
+      "ridge_lambda": 1000.0,
+      "grouped_cv_r2": 0.0426676336975208,
+      "grouped_cv_mae": 7.201876282097513,
+      "mean_predictor_mae": 7.417530721391489,
+      "y_std": 10.02691178809492,
+      "train_to_test_r2": 0.055632407354927915,
+      "train_to_test_mae": 7.318940918934762
+    }
+  },
+  "eads_co2_min": {
+    "n_labelled": 0
+  },
+  "eads_co2_mean": {
+    "n_labelled": 0
+  },
+  "eads_h2o_min": {
+    "n_labelled": 0
+  },
+  "eads_h2o_mean": {
+    "n_labelled": 0
+  }
+}

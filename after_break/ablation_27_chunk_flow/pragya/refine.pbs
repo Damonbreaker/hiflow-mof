@@ -1,0 +1,51 @@
+#!/bin/bash
+#PBS -N ab27_refine
+#PBS -P ai4sus.spons
+#PBS -q standard_ext
+#PBS -l walltime=12:00:00
+#PBS -l select=1:ncpus=8:ngpus=1:mem=64gb
+#PBS -j oe
+#PBS -o after_break/ablation_27_chunk_flow/logs/refine.log
+cd "${PBS_O_WORKDIR:-$PWD}"
+source pragya/common_env.sh
+source after_break/ablation_27_chunk_flow/pragya/env.sh
+
+test -s "$ABL27_CKPT" || { echo "missing $ABL27_CKPT"; exit 1; }
+PY="${ABL27_PYTHON:-$JOINT_PYTHON}"
+
+QUERIES="$ABL27_DATA_ROOT/queries_test.csv"
+[ -f "$QUERIES" ] || QUERIES="$ABL27_DATA_ROOT/test.csv"
+POOL="$ABL27_DATA_ROOT/train.csv"
+
+CLOUD_ARGS=()
+[ -n "${ABL27_CLOUD:-}" ] && [ -f "$ABL27_CLOUD" ] && CLOUD_ARGS=(--cloud "$ABL27_CLOUD")
+LAB_ARGS=()
+[ -f "$ABL27_LABELS" ] && LAB_ARGS=(--labels "$ABL27_LABELS")
+LIMIT_ARGS=()
+[ "${ABL27_LIMIT:-0}" != "0" ] && LIMIT_ARGS=(--limit "$ABL27_LIMIT")
+MOFID_ARGS=()
+if [ "$ABL27_RETRIEVE_BY" = "mofid" ]; then
+    test -s "$ABL27_MOFID_CKPT" || { echo "missing $ABL27_MOFID_CKPT; submit mofid_train first"; exit 1; }
+    MOFID_ARGS=(--mofid-ckpt "$ABL27_MOFID_CKPT")
+    [ -f "$ABL27_POOL_RECIPE" ] && MOFID_ARGS+=(--pool-recipe "$ABL27_POOL_RECIPE")
+fi
+
+# LEMO path writes under refine_*_mofid to avoid clobbering property runs
+OUT="$ABL27_OUT"
+[ "$ABL27_RETRIEVE_BY" = "mofid" ] && OUT="${ABL27_OUT}_mofid"
+
+pbs_banner "Ablation-27 refine retrieve_by=$ABL27_RETRIEVE_BY"
+"$PY" -u after_break/ablation_27_chunk_flow/refine.py \
+    --ckpt "$ABL27_CKPT" \
+    --queries "$QUERIES" \
+    --pool "$POOL" \
+    --prop "$ABL27_PROP" \
+    --out "$OUT" \
+    --retrieve-by "$ABL27_RETRIEVE_BY" \
+    --n-tol "$ABL27_N_TOL" \
+    --n-steps "$ABL27_N_STEPS" \
+    --noise-scale "$ABL27_NOISE" \
+    --freeze-frac "$ABL27_FREEZE" \
+    --device cuda \
+    "${LAB_ARGS[@]}" "${CLOUD_ARGS[@]}" "${LIMIT_ARGS[@]}" "${MOFID_ARGS[@]}"
+pbs_banner "Ablation-27 refine done"

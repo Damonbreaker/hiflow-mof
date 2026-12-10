@@ -1,0 +1,10 @@
+# Ablation 7 Stage 3 with random starts from an energy pool (same N).
+# The true crystal may be drawn when it sits in the train cloud
+# (property_pool_include_self). Warm-start prior from ablation_7 Stage 2.
+defaults:
+  - ab7_stage3_energy
+  - _self_
+
+property_sample: pool_random
+property_pool_size: 50
+property_pool_include_self: true

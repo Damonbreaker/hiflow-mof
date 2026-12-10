@@ -1,0 +1,34 @@
+# Ablation-1 Stage 1: learn p(N|z) only (no N leak into the encoder).
+# encode_num_atoms=false so z is structure-derived; N head carries the z↔N link.
+# Lattice / composition costs are zero — early stopping tracks N (+ KL).
+_target_: after_break.seq_prior.UMAGlobalPrior
+
+latent_dim: 384
+node_feature_dim: 384
+hidden_dim: 384
+fc_num_layers: 1
+normalize_uma_input: false
+
+n_loss: bitwise
+n_min: ${data.n_min}
+n_max: ${data.max_atoms}
+
+cost_natom: 10.0
+cost_lattice: 0.0
+cost_composition: 0.0
+beta: 0.01
+kl_warmup_epochs: 10
+normalize_bit_weights: true
+
+encode_num_atoms: false
+# Gen-time: draw N ~ p(N|z) over [n_min, n_max] (not MAP).
+n_decode: sample
+init_ckpt: null
+freeze_n_head: false
+
+composition_metal_mode: sample
+composition_metal_topk: 3
+posterior_metal_mode: top1
+posterior_metal_topk: 1
+composition_min_quota: 1.5
+max_sane_loss: 1000.0

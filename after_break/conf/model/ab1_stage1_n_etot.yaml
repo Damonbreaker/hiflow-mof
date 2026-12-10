@@ -1,0 +1,36 @@
+# Stage 1 flat, mean pool. N head input is [z, standardized energy_total].
+_target_: after_break.seq_prior.UMAGlobalPrior
+
+latent_dim: 384
+node_feature_dim: 384
+hidden_dim: 384
+fc_num_layers: 1
+normalize_uma_input: false
+
+n_loss: bitwise
+n_min: ${data.n_min}
+n_max: ${data.max_atoms}
+
+pool: mean
+n_cond: energy_total
+energy_total_mean: -710.1373047201959
+energy_total_std: 222.73313439663238
+
+cost_natom: 10.0
+cost_lattice: 0.0
+cost_composition: 0.0
+beta: 0.01
+kl_warmup_epochs: 10
+normalize_bit_weights: true
+
+encode_num_atoms: false
+n_decode: sample
+init_ckpt: null
+freeze_n_head: false
+
+composition_metal_mode: sample
+composition_metal_topk: 3
+posterior_metal_mode: top1
+posterior_metal_topk: 1
+composition_min_quota: 1.5
+max_sane_loss: 1000.0

@@ -1,0 +1,81 @@
+#!/bin/bash
+#PBS -N ab7mp_s3
+#PBS -P ai4sus.spons
+#PBS -q standard_ext
+#PBS -l walltime=48:00:00
+#PBS -l select=1:ncpus=16:ngpus=1
+#PBS -j oe
+#PBS -o after_break/ablation_7_mp20/logs/stage3_flow.log
+#
+# Ablation 7 Stage 3 on MP-20. One GPU. Submit after Stage 2 has epoch=*.ckpt.
+# MP-20 has no ODAC DFT total energy; the conditioned property is
+# formation_energy_per_atom * N (total formation energy). TaggedCrystDataset
+# puts that scalar on every batch as energy_total.
+# qsub from the pipeline root. Resubmit to resume from last.ckpt.
+
+cd "${PBS_O_WORKDIR:-$PWD}"
+source pragya/common_env.sh
+source after_break/ablation_7_mp20/pragya/env.sh
+export_joint_uma_embed_paths mp_20
+
+test -f "$ABL7MP_STAGE2_DIR/hparams.yaml" && test -f "$ABL7MP_STAGE2_DIR/lattice_scaler.pt" || {
+    echo "Stage 2 incomplete: $ABL7MP_STAGE2_DIR"
+    exit 1
+}
+compgen -G "$ABL7MP_STAGE2_DIR"'/epoch=*.ckpt' >/dev/null || {
+    echo "No Stage-2 epoch=*.ckpt in $ABL7MP_STAGE2_DIR"
+    exit 1
+}
+if [ ! -f "$ABL7MP_CLOUD" ]; then
+    pbs_banner "Build MP-20 property cloud (formation_energy_per_atom * N)"
+    "$JOINT_PYTHON" -u after_break/scripts/build_property_cloud.py \
+        --train-cache "$ABL7MP_DATA/train.pt" \
+        --prop-key formation_energy_per_atom \
+        --output "$ABL7MP_CLOUD"
+fi
+test -f "$ABL7MP_CLOUD" || { echo "Missing $ABL7MP_CLOUD"; exit 1; }
+
+mkdir -p "$ABL7MP_STAGE3_DIR"
+unset JOINT_FORCE_NEW_RUN FORCE_NEW_RUN ABL1_LOAD_INIT
+if [ ! -f "$ABL7MP_STAGE3_DIR/last.ckpt" ]; then
+    export JOINT_FORCE_NEW_RUN=1
+fi
+
+BATCH="${ABL7MP_BATCH:-32}"
+pbs_banner "Ablation-7 MP-20 Stage 3 (prop=formation_energy_per_atom * N)"
+"$JOINT_PYTHON" -u diffcsp/run.py \
+  --config-dir "$SEQ_CONF_DIR" \
+  data=mp_20_joint \
+  model=ab7_stage3_energy \
+  data.datamodule.datasets.train._target_=after_break.property_cloud.TaggedCrystDataset \
+  data.datamodule.datasets.val.0._target_=after_break.property_cloud.TaggedCrystDataset \
+  data.datamodule.datasets.test.0._target_=after_break.property_cloud.TaggedCrystDataset \
+  "$(hydra_path_override model.prior_run_dir "$ABL7MP_STAGE2_DIR")" \
+  "$(hydra_path_override model.property_cloud_path "$ABL7MP_CLOUD")" \
+  model.property_neighbors="$ABL7MP_NEIGHBORS" \
+  model.neighbor_weight="$ABL7MP_NEIGHBOR_WEIGHT" \
+  model.flow.decoder.uma_trainable_blocks="${PARTB_UMA_BLOCKS:-2}" \
+  expname="${ABL7MP_TAG}-stage3_flow" \
+  "$(hydra_path_override hydra.run.dir "$ABL7MP_STAGE3_DIR")" \
+  data.datamodule.batch_size.train="$BATCH" \
+  data.datamodule.batch_size.val="$BATCH" \
+  data.datamodule.batch_size.test="$BATCH" \
+  data.train_max_epochs="$ABL7MP_MAX_EPOCHS" \
+  data.early_stopping_patience="$ABL7MP_ES_PATIENCE" \
+  train.early_stopping.verbose=true \
+  train.model_checkpoints.save_last=true \
+  train.pl_trainer.devices=1 \
+  train.pl_trainer.max_epochs="$ABL7MP_MAX_EPOCHS" \
+  train.pl_trainer.gradient_clip_val=1.0 \
+  train.pl_trainer.gradient_clip_algorithm=norm \
+  data.preprocess_workers=16 \
+  'logging.epoch_summary.metrics=[loss,flow_lattice_loss,flow_coord_loss,flow_type_loss,source_type_mismatch,cloud_neighbor_used,cloud_energy_gap,nonfinite_skipped]' \
+  logging.wandb.mode="$WANDB_MODE" \
+  logging.wandb.group="${ABL7MP_TAG}" \
+  logging.wandb.name=ab7mp-stage3
+status=$?
+if [ $status -ne 0 ]; then
+    echo "Stage 3 exited $status"
+    exit $status
+fi
+pbs_banner "Ablation-7 MP-20 Stage 3 done"

@@ -1,0 +1,84 @@
+#!/bin/bash
+#PBS -N ab8_s2_energy
+#PBS -P ai4sus.spons
+#PBS -q standard_ext
+#PBS -l walltime=48:00:00
+#PBS -l select=1:ncpus=16:ngpus=1
+#PBS -j oe
+#PBS -o after_break/ablation_8_gt150/logs/stage2_energy.log
+#
+# Ablation 8 Stage 2. Same energy-conditioned prior as ablation 7, trained
+# from scratch on the N>150 set. Total-energy mean and std are this set's
+# training statistics, not the N<=150 ones. The atom-count head is frozen
+# and its cost is 0. qsub from the pipeline root. Resubmit to resume.
+
+cd "${PBS_O_WORKDIR:-$PWD}"
+source pragya/common_env.sh
+source after_break/ablation_8_gt150/pragya/env.sh
+
+for split in train val test; do
+    test -f "$ABL8_EMBED/${split}_uma_l012.pt.done" || {
+        echo "Missing packed embeddings for $split. Finish prepare first."
+        exit 1
+    }
+    test -f "$ABL8_DATA/${split}.csv" || { echo "Missing $ABL8_DATA/${split}.csv"; exit 1; }
+done
+
+E_MEAN="$(abl8_energy_stat energy_total_mean_train)"
+E_STD="$(abl8_energy_stat energy_total_std_train)"
+echo "Train energy_total mean=$E_MEAN std=$E_STD"
+
+mkdir -p "$ABL8_STAGE2_DIR"
+if [ -f "$ABL8_STAGE2_DIR/last.ckpt" ]; then
+    unset JOINT_FORCE_NEW_RUN FORCE_NEW_RUN ABL1_LOAD_INIT
+    echo "Resuming Stage 2 from $ABL8_STAGE2_DIR/last.ckpt"
+else
+    export JOINT_FORCE_NEW_RUN=1
+    unset ABL1_LOAD_INIT
+    echo "Fresh Stage 2 (no checkpoint warm-start)"
+fi
+
+pbs_banner "Ablation-8 Stage 2 (N>150 energy condition)"
+"$JOINT_PYTHON" -u diffcsp/run.py \
+  --config-dir "$PIPELINE_ROOT/after_break/conf" \
+  data=odac_gt150_joint \
+  model=ab7_stage2_energy \
+  model.n_min=1 \
+  model.n_max=794 \
+  model.freeze_n_head=true \
+  "+model.energy_total_mean=${E_MEAN}" \
+  "+model.energy_total_std=${E_STD}" \
+  data.datamodule.datasets.train._target_=after_break.property_cloud.TaggedCrystDataset \
+  data.datamodule.datasets.val.0._target_=after_break.property_cloud.TaggedCrystDataset \
+  data.datamodule.datasets.test.0._target_=after_break.property_cloud.TaggedCrystDataset \
+  expname="${ABL8_TAG}-stage2_energy" \
+  "$(hydra_path_override hydra.run.dir "$ABL8_STAGE2_DIR")" \
+  data.datamodule.batch_size.train=16 \
+  data.datamodule.batch_size.val=16 \
+  data.datamodule.batch_size.test=16 \
+  data.datamodule.num_workers.train=4 \
+  data.datamodule.num_workers.val=2 \
+  data.datamodule.num_workers.test=2 \
+  data.train_max_epochs="$ABL8_MAX_EPOCHS" \
+  data.early_stopping_patience="$ABL8_ES_PATIENCE" \
+  train.early_stopping.verbose=true \
+  train.model_checkpoints.save_last=true \
+  train.pl_trainer.devices=1 \
+  train.pl_trainer.max_epochs="$ABL8_MAX_EPOCHS" \
+  train.pl_trainer.gradient_clip_val=1.0 \
+  train.pl_trainer.gradient_clip_algorithm=norm \
+  data.preprocess_workers=8 \
+  'logging.epoch_summary.metrics=[loss,n_loss,n_nll,n_accuracy,lattice_loss,composition_loss,kld_loss,beta,composition_top1,composition_exact,lattice_mae_lengths,lattice_mae_angles]' \
+  logging.wandb.mode="$WANDB_MODE" \
+  logging.wandb.group="${ABL8_TAG}" \
+  logging.wandb.name=ab8-stage2-es${ABL8_ES_PATIENCE}
+status=$?
+if [ $status -ne 0 ]; then
+    echo "Stage 2 exited $status — resubmit to resume from last.ckpt"
+    exit $status
+fi
+
+pbs_banner "Stage 2: refit latent_stats.pt"
+"$JOINT_PYTHON" -u after_break/scripts/fit_latent_stats.py --run-dir "$ABL8_STAGE2_DIR" || exit 1
+pbs_banner "Ablation-8 Stage 2 done"
+ls -lt "$ABL8_STAGE2_DIR" | head

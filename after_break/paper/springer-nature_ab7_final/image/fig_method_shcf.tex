@@ -1,0 +1,88 @@
+% Methods schematic: Sequential Halo Chunk Flow (SHCF)
+\documentclass[border=6pt]{standalone}
+\usepackage[T1]{fontenc}
+\usepackage[scaled=0.92]{helvet}
+\renewcommand{\familydefault}{\sfdefault}
+\usepackage{amsmath,amssymb}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,calc}
+
+\definecolor{navy}{HTML}{1B365D}
+\definecolor{teal}{HTML}{0F766E}
+\definecolor{amber}{HTML}{C26D1F}
+\definecolor{panelbd}{HTML}{CBD5E1}
+\definecolor{slate}{HTML}{64748B}
+\definecolor{soft}{HTML}{F8FAFC}
+
+\newcommand{\fs}{\fontsize{7.2}{8.4}\selectfont}
+\newcommand{\fsm}{\fontsize{6.4}{7.5}\selectfont}
+\newcommand{\fss}{\fontsize{5.6}{6.6}\selectfont}
+
+\tikzset{
+  >={Stealth[length=3pt,width=2.6pt]},
+  every node/.append style={font=\fs, align=center},
+  card/.style={rounded corners=3pt, fill=soft, draw=panelbd, line width=0.8pt},
+  hdr/.style={rounded corners=2pt, fill=navy, text=white, font=\fontsize{7.6}{9}\selectfont\bfseries,
+              inner sep=3pt, text width=#1, align=center},
+  arr/.style={->, line width=0.9pt, draw=navy},
+}
+
+\begin{document}
+\begin{tikzpicture}[x=1cm,y=1cm]
+\useasboundingbox (-0.1,-0.2) rectangle (24.2,7.4);
+
+\node[font=\fontsize{9}{11}\selectfont\bfseries, text=navy] at (12.0,7.05)
+  {Sequential Halo Chunk Flow (SHCF): geometry-only atomic refinement};
+
+% ===== Panel (a) =====
+\draw[card] (0.15,0.2) rectangle (7.7,6.55);
+\node[hdr=7.1cm] at (3.925,6.15) {(a) Periodic minimum-image halo ($3.5$\,\AA)};
+% central SBU
+\shade[ball color=orange!90!yellow] (3.9,3.5) circle (0.28);
+\foreach \a in {40,160,280} {
+  \fill[blue!40, draw=blue!60] ($(3.9,3.5)+(\a:0.45)$) circle (0.12);
+  \draw[blue!55, line width=0.7pt] (3.9,3.5) -- ($(3.9,3.5)+(\a:0.45)$);
+}
+\draw[navy!50, densely dashed, line width=0.9pt] (3.9,3.5) circle (1.55);
+\node[font=\fsm\bfseries, text=navy] at (5.7,4.9) {$3.5$\,\AA{} halo};
+\foreach \a in {10,70,130,190,250,310} {
+  \fill[slate!45] ($(3.9,3.5)+(\a:1.35)$) circle (0.09);
+}
+\node[font=\fss, text=slate, text width=6.8cm] at (3.9,1.35)
+  {Active chunk trainable; halo atoms pinned ($v_{\mathrm{halo}}=0$).\\
+   Periodic minimum-image halo atoms only.};
+
+% ===== Panel (b) =====
+\draw[card] (8.0,0.2) rectangle (15.9,6.55);
+\node[hdr=7.5cm] at (11.95,6.15) {(b) Two-stage sequential coupling};
+% stage 1
+\node[rounded corners=2pt, fill=amber!12, draw=amber!50, text width=6.6cm, inner sep=3pt] at (11.95,4.85)
+  {\textbf{Stage 1 --- Metal SBU ODE} ($t\!:\!0\!\rightarrow\!1$)\\
+   {\fss gold SBU moves inside pinned halo}};
+\draw[arr] (11.95,4.25) -- (11.95,3.75);
+\node[rounded corners=2pt, fill=navy!10, draw=navy!40, font=\fsm\bfseries, inner sep=2.5pt] at (11.95,3.45)
+  {Write back \& recompute halo};
+\draw[arr] (11.95,3.15) -- (11.95,2.65);
+\node[rounded corners=2pt, fill=teal!12, draw=teal!50, text width=6.6cm, inner sep=3pt] at (11.95,1.85)
+  {\textbf{Stage 2 --- Linker ODE} ($t\!:\!0\!\rightarrow\!1$)\\
+   {\fss close metal--linker junctions; metals fixed}};
+\node[font=\fss, text=slate, text width=6.8cm] at (11.95,0.7)
+  {Fixed lattice \& element types; zero property steering.};
+
+% ===== Panel (c) =====
+\draw[card] (16.2,0.2) rectangle (24.0,6.55);
+\node[hdr=7.4cm] at (20.1,6.15) {(c) $t^{2}$-weighted physics schedule};
+% axes
+\draw[->, slate] (17.2,1.3) -- (23.2,1.3) node[right, font=\fss] {$t$};
+\draw[->, slate] (17.2,1.3) -- (17.2,5.4) node[above, font=\fss] {weight};
+\draw[amber, line width=1.4pt, domain=0:1, samples=60]
+  plot (\x*5.5+17.2, {\x*\x*3.6+1.3});
+\node[font=\fsm\bfseries, text=amber!80!black] at (21.6,4.6) {$w(t)\propto t^{2}$};
+\node[font=\fss, text=slate, text width=6.8cm, align=left] at (20.1,0.75)
+  {Bond preservation \& steric repulsion ramp near $t\!\to\!1$.\\
+   Local prior $\sigma\le 0.12$\,\AA{} avoids rigid-body overshoot.\\
+   EMA + cosine LR + early stopping.};
+
+\end{tikzpicture}
+\end{document}

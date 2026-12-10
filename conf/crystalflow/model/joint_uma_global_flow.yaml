@@ -1,0 +1,85 @@
+_target_: aligned_pipeline.joint_model.JointUMAGlobalFlow
+
+# Frozen UMA: l=0 + ||l=1|| + ||l=2|| → [N,384] per atom (128+128+128).
+# Attention-VAE (default) or mean-VAE compresses [N,384] → z [384]; z feeds
+# global heads + flow cemb.
+latent_dim: 384
+hidden_dim: 384
+fc_num_layers: 1
+normalize_uma_input: false
+# attention (default) | mean — paper CDVAE uses mean scatter.
+pool: attention
+
+n_loss: bitwise
+n_min: ${data.n_min}
+n_max: ${data.max_atoms}
+
+# Global-head objective.
+cost_natom: 1.0
+cost_lattice: 10.0
+cost_composition: 1.0
+beta: 0.01
+
+# One optimizer minimizes L_global + lambda_flow * L_flow from epoch 0.
+lambda_flow: 1.0
+
+encoder:
+  _target_: cdvae.pl_modules.encoder_uma.UMAEncoderWrap
+  num_targets: ${model.latent_dim}
+  model_name: uma-s-1p2
+  task_name: odac
+  freeze: true
+  node_dim: 128            # UMA channels within each l irrep
+  representation: l0_l1_l2 # l=0 scalar + l=1/l=2 channelwise norms
+  node_feature_dim: 384    # raw l0+l1+l2 invariant stack (no down-projection)
+  readout: mean
+  device: cuda
+
+flow:
+  _target_: diffcsp.pl_modules.flow.CSPFlow
+  time_dim: 256
+  latent_dim: 0
+  # VAE reparameterized z feeds CSPNet cemb (same path as property conditioning).
+  latent_cemb_dim: ${model.latent_dim}
+  cost_type: 0.0
+  cost_coord: 10.0
+  cost_lattice: 1.0
+  max_neighbors: 20
+  radius: 7.0
+  timesteps: 1000
+  source_mode: live
+  lattice_polar: true
+  lattice_polar_sigma: 0.1
+  type_encoding: null
+  ot: false
+
+  decoder:
+    _target_: diffcsp.pl_modules.cspnet.CSPNet
+    hidden_dim: 512
+    latent_dim: 0
+    lattice_dim: 6
+    max_atoms: 100
+    num_layers: 6
+    act_fn: silu
+    dis_emb: sin
+    num_freqs: 128
+    rec_emb: none
+    num_millers: 5
+    edge_style: fc
+    max_neighbors: ${model.flow.max_neighbors}
+    cutoff: ${model.flow.radius}
+    ln: true
+    ip: false
+    pred_type: false
+    smooth: false
+
+  beta_scheduler:
+    _target_: diffcsp.pl_modules.diff_utils.BetaScheduler
+    timesteps: ${model.flow.timesteps}
+    scheduler_mode: cosine
+
+  sigma_scheduler:
+    _target_: diffcsp.pl_modules.diff_utils.SigmaScheduler
+    timesteps: ${model.flow.timesteps}
+    sigma_begin: 0.005
+    sigma_end: 0.5

@@ -1,0 +1,10 @@
+defaults:
+  - ab9_jepa_delta
+  - _self_
+
+# CDVAE coefficients: λc = 1, λL = 10, λN = 1, β = 0.01.
+# ΔN is a 61-way softmax on −30…+30.
+n_loss: categorical
+cost_natom: 1.0
+cost_composition: 1.0
+cost_lattice: 10.0

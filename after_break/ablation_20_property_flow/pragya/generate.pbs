@@ -1,0 +1,86 @@
+#!/bin/bash
+#PBS -N ab20_gen
+#PBS -P ai4sus.spons
+#PBS -q standard_ext
+#PBS -l walltime=24:00:00
+#PBS -l select=1:ncpus=8:ngpus=1
+#PBS -j oe
+#PBS -o after_break/ablation_20_property_flow/logs/generate.log
+#
+# Query = (property y, atom budget N) from queries_{test,val}.csv.
+# Default neighbours: k nearest-y train crystals (property cloud).
+# Energy-start "beats neighbour" mode:
+#   ABL20_RETRIEVAL_CLOUD=<DFT energy cloud.pt>  GEN_SUFFIX=_energy_start
+#   Queries must carry retrieval_energy (DFT E); flow still conditions on y.
+# One generation per guidance scale gamma in ABL20_GAMMAS.
+# QUERY_SPLIT=val|test (default test); GEN_QUERIES=0 means every query row.
+
+cd "${PBS_O_WORKDIR:-$PWD}"
+source pragya/common_env.sh
+source after_break/ablation_20_property_flow/pragya/env.sh
+
+QUERY_SPLIT="${QUERY_SPLIT:-test}"
+QUERY_CSV="${QUERY_CSV:-$ABL20_DATA_ROOT/queries_${QUERY_SPLIT}.csv}"
+GEN_QUERIES="${GEN_QUERIES:-0}"
+GEN_ODE="${GEN_ODE:-100}"
+RETRIEVAL_CLOUD="${ABL20_RETRIEVAL_CLOUD:-$ABL20_CLOUD}"
+test -f "$RETRIEVAL_CLOUD" || { echo "Missing retrieval cloud $RETRIEVAL_CLOUD"; exit 1; }
+test -f "$QUERY_CSV" || { echo "Missing $QUERY_CSV"; exit 1; }
+echo "retrieval cloud: $RETRIEVAL_CLOUD  (property cloud for train was $ABL20_CLOUD)"
+compgen -G "$ABL20_STAGE3_DIR"'/epoch=*.ckpt' >/dev/null || {
+    echo "No Stage-3 epoch=*.ckpt in $ABL20_STAGE3_DIR"; exit 1; }
+if [ "$GEN_QUERIES" = "0" ]; then
+    GEN_QUERIES=$(( $(wc -l < "$QUERY_CSV") - 1 ))
+fi
+echo "queries: $GEN_QUERIES from $QUERY_CSV"
+
+CF_ROOT="$PIPELINE_ROOT/baselines/crystalflow"
+CF_PY=""
+for cand in \
+    "${METRICS_PYTHON:-}" \
+    "$HOME/.conda/envs/crystalflow/bin/python" \
+    "$HOME/~scratch/Jatin/Proj1/cdvae_reproduction/miniconda_cdvae_org/bin/python" \
+    "${CRYSTALFLOW_PYTHON:-}" \
+    "${JOINT_PYTHON:-}"
+do
+    [ -n "$cand" ] && [ -x "$cand" ] || continue
+    if "$cand" -c "import matminer, pymatgen, smact, p_tqdm" 2>/dev/null; then
+        CF_PY="$cand"
+        break
+    fi
+done
+test -n "$CF_PY" || { echo "No metrics python with matminer"; exit 1; }
+
+for GAMMA in $ABL20_GAMMAS; do
+    OUT_DIR="$ABL20_STAGE3_DIR/gen_g${GAMMA}${GEN_SUFFIX:-}"
+    if [ -f "$OUT_DIR/eval_gen.pt" ] && [ "${FORCE:-0}" != "1" ]; then
+        echo "skip gamma=$GAMMA (exists: $OUT_DIR)"
+    else
+        pbs_banner "Ablation-20 generate gamma=$GAMMA ($GEN_QUERIES queries x $ABL20_NEIGHBORS)"
+        "$JOINT_PYTHON" -u after_break/scripts/generate_property_cloud.py \
+            --run-dir "$ABL20_STAGE3_DIR" \
+            --cloud "$RETRIEVAL_CLOUD" \
+            --query-csv "$QUERY_CSV" \
+            --train-csv "$ABL20_DATA_ROOT/train.csv" \
+            --exclude-same-parent \
+            --n-tol "$ABL20_N_TOL" \
+            --guidance-scale "$GAMMA" \
+            --num-queries "$GEN_QUERIES" \
+            --neighbors "$ABL20_NEIGHBORS" \
+            --neighbor-weight "$ABL20_NEIGHBOR_WEIGHT" \
+            --ode-steps "$GEN_ODE" \
+            --batch-size 4 \
+            --output-dir "$OUT_DIR" || { echo "generation failed at gamma=$GAMMA"; exit 1; }
+    fi
+    test -f "$OUT_DIR/eval_gen.pt" || { echo "Missing $OUT_DIR/eval_gen.pt"; exit 1; }
+    pbs_banner "Ablation-20 metrics gamma=$GAMMA"
+    for extra in "" "--ignore-smact"; do
+        "$CF_PY" -u after_break/scripts/compute_gen_metrics.py \
+            --root-path "$OUT_DIR" \
+            --gt-file "$ABL20_DATA_ROOT/test.csv" \
+            --crystalflow-root "$CF_ROOT" \
+            --eval-model-name mp20 \
+            -j 8 $extra || echo "metrics ($extra) failed for gamma=$GAMMA"
+    done
+done
+pbs_banner "Ablation-20 generate done"

@@ -1,0 +1,36 @@
+# log frequency
+val_check_interval: 1
+progress_bar_refresh_rate: 0
+
+wandb:
+  project: uma-crystal-generation
+  name: ${expname}
+  entity: null
+  log_model: false
+  mode: ${oc.env:WANDB_MODE,offline}
+  group: ${expname}
+
+lr_monitor:
+  logging_interval: "epoch"
+  log_momentum: False
+
+# Suppress per-step Lightning/TQDM metric dumps.  The callback writes exactly
+# one TRAIN and one VAL loss line per epoch to stdout and metrics.log.
+epoch_summary:
+  enabled: true
+  metrics:
+    - loss
+    - global_loss
+    - flow_loss
+    - n_loss
+    - lattice_loss
+    - composition_loss
+    - kld_loss
+    - flow_lattice_loss
+    - flow_coord_loss
+    - flow_type_loss
+    - flow_type_class_loss
+    - flow_type_accuracy
+    - source_type_accuracy
+    - source_formula_accuracy
+    - n_accuracy

@@ -1,0 +1,36 @@
+# Shared fields for the four ablation-14 objectives. Each variant yaml
+# selects one objective, one pool, and one latent distance.
+_target_: after_break.split_objectives.SplitObjectivePrior
+
+latent_dim: 384
+node_feature_dim: 384
+hidden_dim: 384
+fc_num_layers: 1
+normalize_uma_input: false
+pool: mean
+
+objective: ascent
+pool_kind: mean
+distance: cosine
+n_loss: categorical
+delta_min: -30
+delta_max: 30
+absolute_n_max: 150
+ascent_steps: 4
+cost_latent: 1.0
+energy_n_basis: 50
+max_sane_loss: 10000.0
+
+neighbor_table_path: null
+train_embeddings_path: null
+train_crystal_path: null
+
+encode_num_atoms: false
+n_decode: sample
+init_ckpt: null
+freeze_n_head: false
+n_min: 1
+n_max: 150
+beta: 0.01
+kl_warmup_epochs: 10
+normalize_bit_weights: true

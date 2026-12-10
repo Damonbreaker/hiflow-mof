@@ -1,0 +1,38 @@
+# Ablation 7 Stage 2. Same composition + lattice objective as ablation 1,
+# with CrystalFlow's property condition: 50 fixed Gaussians of standardized
+# total energy, concatenated with z. The atom-count head stays on z only.
+# Warm-start is ablation-1 Stage 1 (N head + compressor). The lattice and
+# composition first layers are new because their input grew from 384 to 434.
+_target_: after_break.seq_prior.UMAGlobalPrior
+
+latent_dim: 384
+node_feature_dim: 384
+hidden_dim: 384
+fc_num_layers: 1
+normalize_uma_input: false
+
+n_loss: bitwise
+n_min: ${data.n_min}
+n_max: ${data.max_atoms}
+n_cond: none
+prop_cond: energy_total
+energy_n_basis: 50
+
+cost_natom: 0.0
+cost_composition: 1.0
+cost_lattice: 0.3
+beta: 0.01
+kl_warmup_epochs: 10
+normalize_bit_weights: true
+
+encode_num_atoms: false
+n_decode: sample
+init_ckpt: null
+freeze_n_head: true
+
+composition_metal_mode: sample
+composition_metal_topk: 3
+posterior_metal_mode: top1
+posterior_metal_topk: 1
+composition_min_quota: 1.5
+max_sane_loss: 1000.0

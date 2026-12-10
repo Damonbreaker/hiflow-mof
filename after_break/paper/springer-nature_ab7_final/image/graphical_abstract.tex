@@ -1,0 +1,266 @@
+% Inference-only graphical abstract (Nature / ICML style).
+% Standalone TikZ; no training loop, no GCMC, no guests.
+% Build: tectonic graphical_abstract.tex
+\documentclass[border=7pt]{standalone}
+\usepackage[T1]{fontenc}
+\usepackage[scaled=0.92]{helvet}
+\renewcommand{\familydefault}{\sfdefault}
+\usepackage{amsmath,amssymb}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,calc,positioning,shapes.geometric,backgrounds}
+
+\definecolor{navy}{HTML}{1B365D}
+\definecolor{teal}{HTML}{0F766E}
+\definecolor{amber}{HTML}{C26D1F}
+\definecolor{panelbg}{HTML}{F8FAFC}
+\definecolor{panelbd}{HTML}{CBD5E1}
+\definecolor{slate}{HTML}{475569}
+\definecolor{softblu}{HTML}{E8EEF6}
+\definecolor{softteal}{HTML}{E6F4F1}
+\definecolor{softorn}{HTML}{F8EDE0}
+
+% ---- Beamer glyph library (slides 13--14) ----
+\newcommand{\gMetal}{\shade[ball color=orange!90!yellow] (0,0) circle (0.13);}
+\newcommand{\gLinker}{%
+  \draw[blue!55!black, line width=0.7pt] (-0.3,0)--(-0.13,0) (0.13,0)--(0.3,0);
+  \draw[blue!55!black, fill=blue!12, line width=0.6pt]
+    (0:0.13)--(60:0.13)--(120:0.13)--(180:0.13)--(240:0.13)--(300:0.13)--cycle;
+  \draw[blue!55!black, line width=0.4pt] (0,0) circle (0.07);}
+\newcommand{\gTopo}{%
+  \draw[teal!60!black, dashed, line width=0.35pt] (-0.16,-0.16)--(-0.06,-0.06)--(0.16,-0.06) (-0.06,-0.06)--(-0.06,0.16);
+  \draw[teal!60!black, line width=0.55pt] (-0.16,-0.16) rectangle (0.06,0.06)
+    (-0.16,0.06)--(-0.06,0.16)--(0.16,0.16)--(0.06,0.06) (0.06,-0.16)--(0.16,-0.06)--(0.16,0.16);
+  \foreach \x/\y in {-0.16/-0.16,0.06/-0.16,0.06/0.06,-0.16/0.06,-0.06/0.16,0.16/0.16,0.16/-0.06}
+    \fill[teal!70!black] (\x,\y) circle (0.028);}
+\newcommand{\gCluster}{%
+  \foreach \a in {30,150,270}{
+    \draw[blue!55!black, line width=0.6pt] (0,0)--(\a:0.25);
+    \fill[blue!30, draw=blue!55!black, line width=0.4pt] (\a:0.25) circle (0.055);}
+  \shade[ball color=orange!90!yellow] (0,0) circle (0.1);}
+\newcommand{\mofcell}[1]{%
+  \coordinate (va) at (#1,-#1);       \coordinate (vb) at (1,#1);
+  \coordinate (vc) at (1-#1,1+#1);    \coordinate (vd) at (-#1,1-#1);
+  \coordinate (ve) at (0.4-#1,0.32+#1); \coordinate (vf) at (1.4+#1,0.32);
+  \coordinate (vg) at (1.4,1.32-#1);  \coordinate (vh) at (0.4+#1,1.32+#1);
+  \foreach \p/\q in {a/e,e/f,e/h}{
+    \draw[blue!35, dashed, line width=0.4pt] (v\p)--(v\q);
+    \fill[blue!20] ($(v\p)!.5!(v\q)$) circle (0.05);}
+  \fill[orange!45] (ve) circle (0.075);
+  \foreach \p/\q in {a/b,b/c,c/d,d/a,b/f,c/g,d/h,f/g,g/h}{
+    \draw[blue!55!black, line width=0.9pt] (v\p)--(v\q);
+    \fill[blue!25, draw=blue!55!black, line width=0.4pt] ($(v\p)!.5!(v\q)$) circle (0.065);}
+  \foreach \p in {a,b,c,d,f,g,h}{\shade[ball color=orange!90!yellow] (v\p) circle (0.1);}}
+
+\newcommand{\fs}{\fontsize{6.8}{8.0}\selectfont}
+\newcommand{\fsm}{\fontsize{6.0}{7.1}\selectfont}
+\newcommand{\fss}{\fontsize{5.4}{6.4}\selectfont}
+\newcommand{\fst}{\fontsize{7.4}{8.8}\selectfont\bfseries}
+
+\tikzset{
+  >={Stealth[length=3.0pt,width=2.6pt]},
+  every node/.append style={font=\fs, align=center},
+  card/.style={rounded corners=3.5pt, fill=panelbg, draw=panelbd, line width=0.85pt},
+  hdr/.style={rounded corners=2.5pt, fill=navy, text=white, font=\fst,
+              minimum height=0.62cm, inner sep=2.5pt, text width=#1, align=center},
+  role/.style={rounded corners=2pt, fill=#1!12, draw=#1!45, font=\fss\bfseries,
+               text=#1!80!black, inner sep=1.8pt},
+  pill/.style={rounded corners=2pt, fill=#1, text=white, font=\fss\bfseries, inner sep=1.8pt},
+  chip/.style={rounded corners=2pt, fill=#1!12, draw=#1!50, font=\fss\bfseries,
+               text=#1!75!black, inner sep=2pt},
+  boxw/.style={rounded corners=2.2pt, fill=white, draw=panelbd, line width=0.55pt,
+               inner sep=2.5pt, align=center, font=\fsm},
+  arrn/.style={->, line width=0.95pt, draw=navy!85},
+  arrs/.style={->, line width=0.65pt, draw=slate!65},
+  bigarr/.style={-{Stealth[length=3.8pt,width=3.2pt]}, line width=1.7pt, draw=navy},
+  flab/.style={font=\fss\bfseries, text=navy, align=center, fill=white, inner sep=1pt},
+  gacap/.style={font=\fsm, text=slate, align=center},
+  tile/.style={rounded corners=2.5pt, fill=white, draw=#1!50, line width=0.65pt,
+               minimum width=1.35cm, minimum height=1.15cm},
+}
+
+\begin{document}
+\begin{tikzpicture}[x=1cm,y=1cm]
+% Landscape ~16:8.5
+\useasboundingbox (-0.15,-0.35) rectangle (28.85,15.15);
+
+% ===================== TITLE =====================
+\node[rounded corners=3pt, fill=navy, text=white, text width=28.2cm, align=center,
+      inner sep=4.2pt, font=\fontsize{8.2}{9.6}\selectfont\bfseries] at (14.2,14.65)
+  {End-to-End Inference: Hierarchical Latent-to-Atomic Flow Matching for De Novo MOF Inverse Design};
+
+% ===================== INPUT STUB =====================
+\draw[card] (0.1,1.0) rectangle (2.55,13.85);
+\node[font=\fst, text=navy] at (1.325,13.45) {Input};
+\node[pill=amber, text width=2.05cm, align=center] at (1.325,12.35)
+  {Target $\mathrm{CO}_2$-WC\\[-1pt]{\fss $y^{\star}$ (e.g.\ 2.8 mmol/g)}};
+\node[pill=navy, text width=2.05cm, align=center] at (1.325,10.55)
+  {Gaussian Noise\\[-1pt]{\fss $N{=}64$ draws}\\[-1pt]{\fss $z_0\sim\mathcal{N}(\mu,\mathrm{diag}(\sigma^{2}))$}};
+\node[font=\fss, text=slate, text width=2.15cm, align=center] at (1.325,8.85)
+  {Direct de novo inference\\ from $y^{\star}$ + noise};
+\draw[bigarr] (2.55,9.8) -- (3.15,9.8);
+
+% ===================== STAGE 1 =====================
+\draw[card] (3.15,1.0) rectangle (9.55,13.85);
+\node[hdr=6.0cm] at (6.35,13.35) {1.\ Latent Recipe Flow (LRF)};
+\node[role=amber] at (6.35,12.65) {Role: Property-Conditioned Design};
+
+% Latent scatter visual
+\node[boxw, minimum width=5.7cm, minimum height=3.55cm, fill=softblu] (lat) at (6.35,10.45) {};
+\node[font=\fss\bfseries, text=navy] at (6.35,11.95) {JEPA-aligned latent space (512-d)};
+\begin{scope}
+  \clip (3.65,8.75) rectangle (9.05,11.75);
+  % training dots
+  \foreach \x/\y in {4.2/9.3,4.5/9.7,4.8/9.2,5.0/9.9,5.3/9.4,5.1/9.6,4.6/9.5,
+      4.4/10.1,5.4/10.0,4.9/10.3,5.2/9.1,4.3/9.9,5.5/9.6,4.7/10.2} {
+    \fill[slate!40] (\x,\y) circle (0.045);}
+  % z0 dashed cluster
+  \draw[navy!50, densely dashed, line width=0.55pt] (4.85,9.55) circle (0.42);
+  \node[font=\fss, text=navy!70] at (4.55,9.05) {$z_0$};
+  % flow arrow to hat z
+  \draw[amber, line width=1.15pt, -{Stealth[length=2.4pt]}]
+    (5.25,9.7) .. controls (6.2,10.5) and (7.1,10.85) .. (7.85,10.75);
+  \node[font=\fss\bfseries, text=amber!80!black] at (6.55,11.15) {Flow ODE (25 steps, CFG$=$2.5)};
+  % hat z star
+  \fill[amber] (7.85,10.75) circle (0.09);
+  \node[font=\fsm\bfseries, text=amber!75!black] at (8.35,10.75) {$\hat z$};
+  \node[font=\fss, text=slate] at (8.2,10.35) {unseen};
+\end{scope}
+
+% ARD + chips
+\draw[arrn] (6.35,8.65) -- (6.35,8.25);
+\node[boxw, text width=5.5cm, fill=white] (g2) at (6.35,7.75)
+  {\textbf{ARD} decoder\quad {\fss greedy $T{=}0.0$}};
+\node[chip=amber] at (4.55,6.85) {[Metal]};
+\node[chip=navy] at (6.35,6.85) {[Linker]};
+\node[chip=teal] at (8.15,6.85) {[Net]};
+\node[font=\fss, text=slate] at (6.35,6.15) {Deduplicate \& remove train recipes};
+\node[pill=teal] at (6.35,5.45) {\textbf{99.92\%} valid recipes (320k draws)};
+\node[font=\fss, text=slate, text width=5.6cm] at (6.35,2.0)
+  {Property-conditioned design};
+
+% ===================== ARROW 1->2 =====================
+\draw[bigarr] (9.55,7.5) -- (10.25,7.5);
+\node[flab] at (9.9,8.0) {Novel\\ Recipes};
+
+% ===================== STAGE 2 =====================
+\draw[card] (10.25,1.0) rectangle (17.35,13.85);
+\node[hdr=6.7cm] at (13.8,13.35) {2.\ Buildability Screen \& 3D Assembly};
+\node[role=teal] at (13.8,12.65) {Role: Screening \& Target Selection};
+
+% Icon tiles
+\node[tile=amber] (tm) at (11.55,11.55) {};
+\node[tile=navy] (tl) at (13.8,11.55) {};
+\node[tile=teal] (tt) at (16.05,11.55) {};
+\begin{scope}[shift={(11.55,11.65)}, scale=1.4]\gMetal\end{scope}
+\begin{scope}[shift={(13.8,11.65)}, scale=1.15]\gLinker\end{scope}
+\begin{scope}[shift={(16.05,11.65)}, scale=1.4]\gTopo\end{scope}
+\node[font=\fss\bfseries, text=amber!75!black] at (11.55,10.95) {Metal};
+\node[font=\fss\bfseries, text=navy] at (13.8,10.95) {Linker};
+\node[font=\fss\bfseries, text=teal] at (16.05,10.95) {Topology};
+
+% Funnel
+\draw[arrs] (11.55,10.7) -- (12.7,10.25);
+\draw[arrs] (13.8,10.7) -- (13.8,10.25);
+\draw[arrs] (16.05,10.7) -- (14.9,10.25);
+\fill[teal!10, draw=teal!50, line width=0.7pt]
+  (11.2,10.15) -- (16.4,10.15) -- (15.35,8.55) -- (12.25,8.55) -- cycle;
+\node[font=\fsm\bfseries, text=teal!70!black] at (13.8,9.75) {Deterministic Buildability Pre-Check};
+\node[font=\fss, text=slate] at (13.8,9.35) {fragment consensus, coordination, RMSD $\le 0.50$\,\AA};
+\node[pill=teal] at (13.8,8.85) {\textbf{97.9\%} build ($5{,}034\!\rightarrow\!2{,}278$)};
+\node[font=\fss, text=amber!75!black, align=center,
+      rounded corners=1.5pt, fill=softorn, inner sep=1.5pt] at (16.85,9.55)
+  {$-2{,}756$ unbuildable};
+
+% PORMake cube
+\draw[arrn] (13.8,8.55) -- (13.8,8.15);
+\node[boxw, minimum width=6.5cm, minimum height=2.55cm] (por) at (13.8,6.65) {};
+\node[font=\fsm\bfseries, text=teal!70!black] at (13.8,7.65) {PORMake 3D Assembly};
+\begin{scope}[shift={(12.55,5.95)}, scale=0.78]
+  \mofcell{0.03}
+\end{scope}
+\node[font=\fss, text=slate, anchor=west, align=left, text width=2.6cm] at (14.35,6.55)
+  {up to 4 builds/query};
+\node[pill=teal, anchor=west] at (14.35,5.95) {\textbf{86.6\%} de novo};
+
+% OOF box
+\draw[arrn] (13.8,5.35) -- (13.8,4.95);
+\node[boxw, text width=6.3cm, fill=navy!6, draw=navy!30] (oof) at (13.8,4.15)
+  {\textbf{Disjoint-Fold OOF Surrogate}\\[1pt]
+   {\fss folds $\{0,1,2\}$ select closest to $y^{\star}$; $\{3,4\}$ held out}};
+\node[pill=navy] at (13.8,3.15) {Selected PORMake CIF ($x_0$)};
+\node[font=\fss, text=slate, text width=6.4cm] at (13.8,2.0)
+  {Deterministic screening \& OOF ranking};
+
+% ===================== ARROW 2->3 =====================
+\draw[bigarr] (17.35,7.5) -- (18.05,7.5);
+\node[flab] at (17.7,8.0) {Raw 3D\\ Cell $x_0$};
+
+% ===================== STAGE 3 =====================
+\draw[card] (18.05,1.0) rectangle (24.15,13.85);
+\node[hdr=5.7cm] at (21.1,13.35) {3.\ Sequential Halo Chunk Flow (SHCF)};
+\node[role=navy] at (21.1,12.65) {Role: Physics-Informed Geometry Repair};
+\node[font=\fss, text=slate, text width=5.5cm] at (21.1,12.15)
+  {$E(3)$ ChunkFlowNet $\mid$ 50 ODE steps $\mid$ Fixed lattice \& elements};
+
+% Pass 1
+\node[font=\fsm\bfseries, text=amber!80!black] at (21.1,11.55) {Pass 1 --- Metal SBU Flow};
+\node[boxw, minimum width=5.5cm, minimum height=2.35cm, fill=softorn!60] (p1) at (21.1,10.15) {};
+\draw[navy!45, densely dashed, line width=0.7pt] (21.1,10.2) circle (0.85);
+\node[font=\fss, text=navy!55] at (22.35,10.85) {$3.5$\,\AA};
+\foreach \a in {25,85,145,205,265,325} {
+  \fill[slate!45] ($(21.1,10.2)+(\a:0.70)$) circle (0.055);}
+\begin{scope}[shift={(21.1,10.2)}, scale=0.95]\gCluster\end{scope}
+\foreach \a in {40,160,280} {
+  \draw[amber, line width=0.85pt, -{Stealth[length=1.8pt]}]
+    ($(21.1,10.2)+(\a:0.20)$) -- ($(21.1,10.2)+(\a:0.42)$);}
+\node[font=\fss, text=slate] at (21.1,9.15) {halo pinned ($v{=}0$); SBU moves};
+
+% Write back
+\draw[arrn] (21.1,8.95) -- (21.1,8.55);
+\node[pill=navy] at (22.55,8.75) {Write back \& update cell};
+
+% Pass 2
+\node[font=\fsm\bfseries, text=teal!70!black] at (21.1,8.15) {Pass 2 --- Organic Linker Flow};
+\node[boxw, minimum width=5.5cm, minimum height=2.25cm, fill=softteal!70] (p2) at (21.1,6.80) {};
+\draw[teal!50, densely dashed, line width=0.7pt] (21.1,6.85) circle (0.82);
+\foreach \a in {45,135,225,315} {
+  \shade[ball color=orange!85!yellow] ($(21.1,6.85)+(\a:0.68)$) circle (0.07);}
+\foreach \a in {0,90,180,270} {
+  \fill[slate!40] ($(21.1,6.85)+(\a:0.68)$) circle (0.05);}
+\begin{scope}[shift={(21.1,6.85)}, scale=1.25]\gLinker\end{scope}
+\foreach \a in {45,135,225,315} {
+  \draw[amber, line width=0.8pt, -{Stealth[length=1.7pt]}]
+    ($(21.1,6.85)+(\a:0.22)$) -- ($(21.1,6.85)+(\a:0.48)$);}
+\node[font=\fss, text=slate] at (21.1,5.85) {close metal--linker bonds};
+
+\node[pill=slate, text width=5.5cm, align=center] at (21.1,5.15)
+  {Local prior + $t^{2}$ bond/repulsion + EMA $\mid$ Zero clash relief};
+\node[font=\fss, text=navy!80, text width=5.5cm] at (21.1,2.0)
+  {Coordinate-only geometry repair (fixed lattice \& elements; no property steering)};
+
+% ===================== ARROW 3->OUT =====================
+\draw[bigarr] (24.15,7.5) -- (24.85,7.5);
+\node[flab] at (24.5,8.0) {Refined\\ $x_1$};
+
+% ===================== OUTPUT / AUDIT =====================
+\draw[card] (24.85,1.0) rectangle (28.35,13.85);
+\node[font=\fst, text=navy] at (26.6,13.35) {Output \& Audit};
+
+\node[boxw, minimum width=3.1cm, minimum height=3.3cm] (out) at (26.6,11.15) {};
+\begin{scope}[shift={(25.75,10.55)}, scale=0.72]
+  \mofcell{0}
+\end{scope}
+\node[font=\fsm\bfseries, text=teal!70!black, text width=3.0cm] at (26.6,9.55)
+  {De Novo MOF (.cif)};
+
+\node[rounded corners=3pt, fill=navy, text=white, text width=3.15cm, align=left,
+      inner sep=3.5pt, font=\fss] at (26.6,5.55)
+  {\textbf{Independent Audit}\\[-1pt]{\fss (5{,}000 Test Queries)}\\[3pt]
+   \textbf{Novelty:} \textbf{524} strict full-ARC-novel ($33.6\%$ queries)\\[2pt]
+   \textbf{Property:} OOF MAE \textbf{0.658}, $r{=}\mathbf{0.525}$ (vs.\ 0.996 random)\\[2pt]
+   \textbf{Physics:} UMA-$s$-$1p2$ $F_0$: \textbf{12.34}$\!\rightarrow\!$\textbf{10.30}\,eV/\AA, \textbf{37/60} wins ($p{=}0.0066$); {+}HardFlow \textbf{96.7\%} conv.\\[3pt]
+   {\fontsize{4.8}{5.6}\selectfont\itshape Evaluated via disjoint OOF surrogates \& UMA relaxation (no GCMC).}};
+
+\end{tikzpicture}
+\end{document}

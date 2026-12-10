@@ -1,0 +1,27 @@
+{
+  "pormake": {
+    "importable": true,
+    "version": "?",
+    "topo_pcu": true,
+    "arc_code_is_bb": false,
+    "decomposer": true
+  },
+  "n_jobs": 61452,
+  "n_ok": 7931,
+  "ok_rate": 0.12906007941157327,
+  "fail_reasons": {
+    "cn_mismatch_metal": 12051,
+    "linker_no_consensus": 11441,
+    "code_unused": 6654,
+    "no_metal_frag": 6542,
+    "rmsd": 5890,
+    "cn_mismatch_node": 5608,
+    "linker_ambiguous": 2739,
+    "topo_missing": 2500,
+    "too_large": 59,
+    "linker_no_donor_frag": 37
+  },
+  "mean_min_dist_ok": null,
+  "sec": 318.4,
+  "precheck": true
+}

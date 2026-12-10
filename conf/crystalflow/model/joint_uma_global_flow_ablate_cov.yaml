@@ -1,0 +1,28 @@
+# Ablation: CoV-Weighting + composition→DNG hard type bridge.
+# Warm-start prior = original joint costs including flow cost_type=1:
+#   n=1, lattice=10, composition=1, kld=0.01,
+#   flow_coord=10, flow_lattice=1, flow_type=1
+defaults:
+  - joint_uma_global_flow
+  - _self_
+
+loss_weighting: cov
+cov_warmup_steps: 200
+cov_decay: null
+
+type_bridge: hard
+
+cost_natom: 1.0
+cost_lattice: 10.0
+cost_composition: 1.0
+beta: 0.01
+lambda_flow: 1.0
+
+flow:
+  cost_type: 1.0
+  cost_coord: 10.0
+  cost_lattice: 1.0
+  type_encoding: table
+  decoder:
+    pred_type: true
+    smooth: true

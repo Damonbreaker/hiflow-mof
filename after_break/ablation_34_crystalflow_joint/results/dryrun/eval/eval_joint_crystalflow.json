@@ -1,0 +1,187 @@
+{
+  "panel_n": 6,
+  "arms": {
+    "as_assembled": 6,
+    "joint": 6,
+    "joint_unconstrained": 6
+  },
+  "stage1_chemical": {
+    "per_arm": {
+      "as_assembled": {
+        "n": 6,
+        "n_errors": 0,
+        "clash_free_rate": 0.8333333333333334,
+        "d_min_median": 1.079107981851988,
+        "valence_viol_frac_mean": 0.0,
+        "structures_with_valence_viol": 0.0,
+        "metal_cn_viol_frac_mean": 0.0,
+        "isolated_atoms_total": 0
+      },
+      "joint": {
+        "n": 6,
+        "n_errors": 0,
+        "clash_free_rate": 0.8333333333333334,
+        "d_min_median": 1.0587034358481198,
+        "valence_viol_frac_mean": 0.0,
+        "structures_with_valence_viol": 0.0,
+        "metal_cn_viol_frac_mean": 0.0,
+        "isolated_atoms_total": 0,
+        "mutation": {
+          "n_structures": 6,
+          "frac_atoms_mutated_mean": 0.0,
+          "frac_structures_any_mutation": 0.0,
+          "mutated_atoms_total": 0,
+          "by_class_n": {
+            "metal": 0,
+            "organic_backbone": 0,
+            "terminal_H_halogen_on_C": 0,
+            "terminal_on_heteroatom": 0
+          },
+          "by_class_frac_of_class_mean": {
+            "metal": 0.0,
+            "organic_backbone": 0.0,
+            "terminal_H_halogen_on_C": 0.0,
+            "terminal_on_heteroatom": 0.0
+          },
+          "illegal_mutations_total": 0,
+          "substituent_geom_ok_rate": null,
+          "n_atoms_preserved_all": true,
+          "composition_changed_structures": 0
+        }
+      },
+      "joint_unconstrained": {
+        "n": 6,
+        "n_errors": 0,
+        "clash_free_rate": 0.8333333333333334,
+        "d_min_median": 1.0589838758342678,
+        "valence_viol_frac_mean": 0.0,
+        "structures_with_valence_viol": 0.0,
+        "metal_cn_viol_frac_mean": 0.0,
+        "isolated_atoms_total": 0,
+        "mutation": {
+          "n_structures": 6,
+          "frac_atoms_mutated_mean": 0.0,
+          "frac_structures_any_mutation": 0.0,
+          "mutated_atoms_total": 0,
+          "by_class_n": {
+            "metal": 0,
+            "organic_backbone": 0,
+            "terminal_H_halogen_on_C": 0,
+            "terminal_on_heteroatom": 0
+          },
+          "by_class_frac_of_class_mean": {
+            "metal": 0.0,
+            "organic_backbone": 0.0,
+            "terminal_H_halogen_on_C": 0.0,
+            "terminal_on_heteroatom": 0.0
+          },
+          "illegal_mutations_total": 0,
+          "substituent_geom_ok_rate": null,
+          "n_atoms_preserved_all": true,
+          "composition_changed_structures": 0
+        }
+      }
+    }
+  },
+  "stage2_uma": {
+    "status": "skipped"
+  },
+  "stage3_oof_property": {
+    "status": "unavailable",
+    "reason": "surrogate joblib not found (None); set --surrogate / ABL30_SURROGATE (PRAGYA)"
+  },
+  "go_no_go": {
+    "joint": {
+      "gates": {
+        "C1_chemical_integrity": {
+          "pass": true,
+          "clash_free": [
+            0.8333333333333334,
+            0.8333333333333334
+          ],
+          "valence_viol": [
+            0.0,
+            0.0
+          ],
+          "metal_cn_viol": [
+            0.0,
+            0.0
+          ]
+        },
+        "C2_mutation_legality": {
+          "pass": true,
+          "illegal_total": 0,
+          "backbone_or_hetero_mutations": 0,
+          "substituent_geom_ok_rate": null,
+          "frac_atoms_mutated": 0.0
+        },
+        "U1_beats_pormake": {
+          "pass": null,
+          "reason": "UMA stage not run / unavailable"
+        },
+        "U2_vs_shcf": {
+          "pass": null,
+          "reason": "UMA stage not run / unavailable"
+        },
+        "U3_bonds_and_convergence": {
+          "pass": null,
+          "reason": "UMA stage not run / unavailable"
+        },
+        "P1_oof_property": {
+          "pass": null,
+          "reason": "surrogate joblib not found (None); set --surrogate / ABL30_SURROGATE (PRAGYA)"
+        }
+      },
+      "verdict": "INCONCLUSIVE (UMA / property stages unavailable or incomplete)"
+    },
+    "joint_unconstrained": {
+      "gates": {
+        "C1_chemical_integrity": {
+          "pass": true,
+          "clash_free": [
+            0.8333333333333334,
+            0.8333333333333334
+          ],
+          "valence_viol": [
+            0.0,
+            0.0
+          ],
+          "metal_cn_viol": [
+            0.0,
+            0.0
+          ]
+        },
+        "C2_mutation_legality": {
+          "pass": true,
+          "note": "unconstrained arm: legality violations reported, not gated",
+          "backbone_or_hetero_mutations": 0,
+          "illegal_total": 0,
+          "frac_atoms_mutated": 0.0
+        },
+        "U1_beats_pormake": {
+          "pass": null,
+          "reason": "UMA stage not run / unavailable"
+        },
+        "U2_vs_shcf": {
+          "pass": null,
+          "reason": "UMA stage not run / unavailable"
+        },
+        "U3_bonds_and_convergence": {
+          "pass": null,
+          "reason": "UMA stage not run / unavailable"
+        },
+        "P1_oof_property": {
+          "pass": null,
+          "reason": "surrogate joblib not found (None); set --surrogate / ABL30_SURROGATE (PRAGYA)"
+        }
+      },
+      "verdict": "INCONCLUSIVE (UMA / property stages unavailable or incomplete)"
+    }
+  },
+  "protected_files_check": {
+    "n_protected": 8,
+    "n_present": 8,
+    "changed": [],
+    "ok": true
+  }
+}

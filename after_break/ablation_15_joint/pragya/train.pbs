@@ -1,0 +1,147 @@
+#!/bin/bash
+#PBS -N ab15j_escn
+#PBS -P ai4sus.spons
+#PBS -q standard_ext
+#PBS -l walltime=48:00:00
+#PBS -l select=1:ncpus=8:ngpus=1:mem=128gb
+#PBS -j oe
+#PBS -o after_break/ablation_15_joint/logs/joint_escn.log
+#
+# Joint Stage2+Stage3 with trainable MPNN prior (default eSCN) + UMA flow.
+# One process: JOINT_PYTHON (fairchem2/UMA) + fairchem1 eSCN via dual bootstrap.
+# 1 GPU, batch 1. Does NOT overwrite ablation_7_joint or escn stage2 dirs.
+# qsub from the pipeline root. Resubmit to resume from last.ckpt.
+
+cd "${PBS_O_WORKDIR:-$PWD}"
+source pragya/common_env.sh
+source after_break/ablation_15_joint/pragya/env.sh
+
+BACKBONE="${ABL15J_BACKBONE:-escn}"
+# Always train joint under JOINT_PYTHON so the UMA flow decoder imports.
+# eSCN/EquiformerV2 are loaded from the fairchem1 tree via FAIRCHEM1_SITE.
+TRAIN_PYTHON="$JOINT_PYTHON"
+BATCH="${PARTB_BATCH:-1}"
+case "$BACKBONE" in
+    escn|equiformer_v2|mace|uma|lora_uma) ;;
+    *)
+        echo "Unknown ABL15J_BACKBONE=$BACKBONE"
+        exit 1
+        ;;
+esac
+test -x "$TRAIN_PYTHON" || { echo "bad TRAIN_PYTHON=$TRAIN_PYTHON"; exit 1; }
+
+FAIRCHEM1_PY="${FAIRCHEM1_PYTHON:-$HOME/~scratch/Jatin/Proj1/cdvae_reproduction/miniconda_fairchem1/bin/python}"
+if [ "$BACKBONE" = "escn" ] || [ "$BACKBONE" = "equiformer_v2" ]; then
+    test -x "$FAIRCHEM1_PY" || {
+        echo "Missing fairchem1 python: $FAIRCHEM1_PY"
+        echo "Run after_break/ablation_15_trainable_mpnn/pragya/install_fairchem1.sh"
+        exit 1
+    }
+    export FAIRCHEM1_PYTHON="$FAIRCHEM1_PY"
+    # site-packages next to that interpreter
+    FC1_SITE=$(dirname "$(dirname "$FAIRCHEM1_PY")")/lib
+    FC1_SITE=$(ls -d "$FC1_SITE"/python*/site-packages 2>/dev/null | tail -1)
+    test -d "$FC1_SITE" || { echo "No fairchem1 site-packages under $FAIRCHEM1_PY"; exit 1; }
+    export FAIRCHEM1_SITE="$FC1_SITE"
+    pbs_banner "Dual-stack preflight (UMA fairchem2 + eSCN fairchem1)"
+    echo "JOINT_PYTHON=$TRAIN_PYTHON"
+    echo "FAIRCHEM1_SITE=$FAIRCHEM1_SITE"
+    "$TRAIN_PYTHON" -u -m after_break.fairchem_v1_bootstrap || {
+        echo "Dual-stack preflight failed."
+        echo "Fallback same-env joints: ABL15J_BACKBONE=mace  or  bash after_break/ablation_16_joint/pragya/submit.sh"
+        exit 1
+    }
+fi
+
+test -f "$ABL15J_STAGE2_DIR/hparams.yaml" && test -f "$ABL15J_STAGE2_DIR/lattice_scaler.pt" || {
+    echo "Stage 2 incomplete: $ABL15J_STAGE2_DIR"
+    exit 1
+}
+compgen -G "$ABL15J_STAGE2_DIR"'/epoch=*.ckpt' >/dev/null \
+  || test -f "$ABL15J_STAGE2_DIR/last.ckpt" || {
+    echo "No Stage-2 ckpt in $ABL15J_STAGE2_DIR"
+    exit 1
+}
+
+if [ ! -f "$ABL15J_CLOUD" ]; then
+    pbs_banner "Build train property cloud"
+    "$JOINT_PYTHON" -u after_break/scripts/build_property_cloud.py \
+        --train-cache "$ODAC_DATA_ROOT/train.pt" \
+        --output "$ABL15J_CLOUD"
+fi
+test -f "$ABL15J_CLOUD" || { echo "Missing $ABL15J_CLOUD"; exit 1; }
+
+mkdir -p "$ABL15J_RUN_DIR" "$ABL15J_ROOT/logs"
+unset JOINT_FORCE_NEW_RUN FORCE_NEW_RUN ABL1_LOAD_INIT
+if [ ! -f "$ABL15J_RUN_DIR/last.ckpt" ]; then
+    export JOINT_FORCE_NEW_RUN=1
+fi
+
+echo "Python: $TRAIN_PYTHON"
+echo "Part A prior ($BACKBONE stage2):"
+ls -lt "$ABL15J_STAGE2_DIR"/*.ckpt 2>/dev/null | head
+ls -lt "$ABL15J_RUN_DIR"/*.ckpt 2>/dev/null | head || echo "(no joint ckpt yet)"
+
+NGPUS="${NGPUS:-1}"
+DDP_ARGS=(train.pl_trainer.devices="$NGPUS")
+if [ "$NGPUS" -gt 1 ]; then
+    DDP_ARGS+=(+train.pl_trainer.strategy=ddp_find_unused_parameters_true)
+    export NCCL_P2P_DISABLE="${NCCL_P2P_DISABLE:-1}"
+fi
+
+TRAIN_N_HEAD_FLAG=false
+if [ "${ABL15J_TRAIN_N_HEAD}" = "true" ] || [ "${ABL15J_TRAIN_N_HEAD}" = "1" ]; then
+    TRAIN_N_HEAD_FLAG=true
+fi
+
+MODEL_CFG=ab15_joint_escn
+
+pbs_banner "Ablation-15 joint $BACKBONE ($NGPUS GPU, batch $BATCH, pool=$ABL15J_PRIOR_POOL)"
+"$TRAIN_PYTHON" -u diffcsp/run.py \
+  --config-dir "$SEQ_CONF_DIR" \
+  data=odac_nle150_joint \
+  model="$MODEL_CFG" \
+  data.datamodule.datasets.train._target_=after_break.property_cloud.TaggedCrystDataset \
+  data.datamodule.datasets.val.0._target_=after_break.property_cloud.TaggedCrystDataset \
+  data.datamodule.datasets.test.0._target_=after_break.property_cloud.TaggedCrystDataset \
+  "$(hydra_path_override model.prior_run_dir "$ABL15J_STAGE2_DIR")" \
+  "$(hydra_path_override model.property_cloud_path "$ABL15J_CLOUD")" \
+  model.property_neighbors="$ABL15J_NEIGHBORS" \
+  model.neighbor_weight="$ABL15J_NEIGHBOR_WEIGHT" \
+  model.joint_prior=true \
+  model.prior_loss_weight="$ABL15J_PRIOR_LOSS_WEIGHT" \
+  model.prior_lr="$ABL15J_PRIOR_LR" \
+  model.prior_encoder_lr="$ABL15J_PRIOR_ENCODER_LR" \
+  model.prior_pool="$ABL15J_PRIOR_POOL" \
+  model.joint_train_n_head="$TRAIN_N_HEAD_FLAG" \
+  model.flow.decoder.uma_trainable_blocks="${PARTB_UMA_BLOCKS:-2}" \
+  expname="${ABL15J_TAG}-${BACKBONE}_joint" \
+  "$(hydra_path_override hydra.run.dir "$ABL15J_RUN_DIR")" \
+  data.datamodule.batch_size.train="$BATCH" \
+  data.datamodule.batch_size.val="$BATCH" \
+  data.datamodule.batch_size.test="$BATCH" \
+  data.datamodule.num_workers.train=4 \
+  data.datamodule.num_workers.val=2 \
+  data.datamodule.num_workers.test=2 \
+  data.train_max_epochs="$ABL15J_MAX_EPOCHS" \
+  data.early_stopping_patience="$ABL15J_ES_PATIENCE" \
+  train.early_stopping.verbose=true \
+  train.model_checkpoints.save_last=true \
+  "${DDP_ARGS[@]}" \
+  train.pl_trainer.max_epochs="$ABL15J_MAX_EPOCHS" \
+  train.pl_trainer.gradient_clip_val=1.0 \
+  train.pl_trainer.gradient_clip_algorithm=norm \
+  data.preprocess_workers=8 \
+  'logging.epoch_summary.metrics=[loss,flow_loss,prior_loss,flow_lattice_loss,flow_coord_loss,flow_type_loss,prior_composition_loss,prior_lattice_loss,prior_kld_loss,source_type_mismatch,cloud_neighbor_used,cloud_energy_gap,nonfinite_skipped,repa_loss]' \
+  logging.wandb.mode="$WANDB_MODE" \
+  logging.wandb.group="${ABL15J_TAG}" \
+  logging.wandb.name="ab15j-${BACKBONE}-pool${ABL15J_PRIOR_POOL}"
+status=$?
+if [ $status -ne 0 ]; then
+    echo "Joint exited $status — resubmit to resume from last.ckpt"
+    exit $status
+fi
+if [ -f "$ABL15J_STAGE2_DIR/latent_stats.pt" ]; then
+    cp -f "$ABL15J_STAGE2_DIR/latent_stats.pt" "$ABL15J_RUN_DIR/latent_stats.pt"
+fi
+pbs_banner "Ablation-15 joint $BACKBONE done"

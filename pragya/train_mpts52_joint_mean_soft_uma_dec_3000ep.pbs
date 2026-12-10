@@ -1,0 +1,72 @@
+#!/bin/bash
+#PBS -N mpts52_a3s_uma
+#PBS -P ai4sus.spons
+#PBS -q standard
+#PBS -l walltime=48:00:00
+#PBS -l select=1:ncpus=24:ngpus=1
+#PBS -j oe
+#PBS -o pragya/logs/mpts52_joint_mean_soft_uma_dec_3000ep.log
+#
+# A3-soft-UMA-dec: joint mean + soft type bridge + UMA velocity decoder.
+# Max 3000 epochs; early-stop patience 50 on val_loss; save_last for resume.
+
+cd "${PBS_O_WORKDIR:-$PWD}"
+source pragya/common_env.sh
+
+JOINT_PYTHON="${JOINT_PYTHON:?Set JOINT_PYTHON in .env or common_env default}"
+if [ ! -x "$JOINT_PYTHON" ]; then
+    echo "JOINT_PYTHON is not executable: $JOINT_PYTHON"
+    exit 1
+fi
+
+UMA_EMBEDDINGS_ROOT="${UMA_EMBEDDINGS_ROOT:-$PIPELINE_ROOT/outputs/uma_embeddings}"
+export_joint_uma_embed_paths mpts_52
+for split in train val test; do
+    test -f "$UMA_EMBEDDINGS_ROOT/mpts_52/${split}_uma_l012.pt" || {
+        echo "Missing cached UMA embedding: $UMA_EMBEDDINGS_ROOT/mpts_52/${split}_uma_l012.pt"
+        exit 1
+    }
+done
+test -f "$PIPELINE_ROOT/data/mpts_52/train.csv" || {
+    echo "Missing $PIPELINE_ROOT/data/mpts_52/train.csv"
+    exit 1
+}
+
+export PROJECT_ROOT="$PIPELINE_ROOT"
+export PYTHONPATH="$PIPELINE_ROOT:${PYTHONPATH:-}"
+export HYDRA_FULL_ERROR=1
+unset JOINT_FORCE_NEW_RUN FORCE_NEW_RUN
+
+EXPNAME=mpts52-joint-mean-soft-uma-dec-3000ep
+RUN_DIR="${A3_SOFT_UMA_DEC_RUN_DIR:-$HYDRA_JOBS/singlerun/$EXPNAME}"
+mkdir -p "$RUN_DIR"
+# Resume if ckpts already exist (walltime requeue); else start fresh in RUN_DIR.
+if ! compgen -G "$RUN_DIR"'/*.ckpt' >/dev/null; then
+    # Prefer legacy literal \$PROJECT_ROOT hydra path if someone moved ckpts there.
+    ALT="$PIPELINE_ROOT/\$PROJECT_ROOT/hydra/singlerun/$EXPNAME"
+    if [ -d "$ALT" ] && compgen -G "$ALT"'/*.ckpt' >/dev/null; then
+        RUN_DIR="$ALT"
+    fi
+fi
+echo "A3-soft-UMA-dec RUN_DIR=$RUN_DIR"
+ls -lt "$RUN_DIR"/*.ckpt 2>/dev/null | head || echo "(no ckpt yet — fresh run)"
+
+pbs_banner "A3-soft-UMA-dec MPTS-52 (3000 ep, ES patience=50)"
+"$JOINT_PYTHON" -u diffcsp/run.py \
+  data=mpts_52_joint \
+  model=joint_uma_global_flow_mean_soft_uma_dec_dng \
+  expname="$EXPNAME" \
+  "$(hydra_path_override hydra.run.dir "$RUN_DIR")" \
+  data.train_max_epochs=3000 \
+  data.early_stopping_patience=50 \
+  train.early_stopping.verbose=true \
+  train.model_checkpoints.save_last=true \
+  train.pl_trainer.max_epochs=3000 \
+  train.pl_trainer.gradient_clip_val=1.0 \
+  train.pl_trainer.gradient_clip_algorithm=norm \
+  data.preprocess_workers=24 \
+  logging.wandb.mode="$WANDB_MODE" \
+  logging.wandb.group=mpts52-mean-ablations \
+  logging.wandb.name=a3-soft-uma-dec-3000ep-es50
+
+pbs_banner "A3-soft-UMA-dec done"

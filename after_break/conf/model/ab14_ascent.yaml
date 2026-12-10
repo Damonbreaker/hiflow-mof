@@ -1,0 +1,9 @@
+defaults:
+  - ab14_objective
+  - _self_
+
+# Mean pool. Cosine ascent of the neighbor code toward the true code.
+objective: ascent
+pool_kind: mean
+distance: cosine
+cost_latent: 0.1

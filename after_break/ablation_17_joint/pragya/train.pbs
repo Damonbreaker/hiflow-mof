@@ -1,0 +1,107 @@
+#!/bin/bash
+#PBS -N ab17j_neq
+#PBS -P ai4sus.spons
+#PBS -q standard_ext
+#PBS -l walltime=48:00:00
+#PBS -l select=1:ncpus=8:ngpus=1:mem=128gb
+#PBS -j oe
+#PBS -o after_break/ablation_17_joint/logs/joint_nequip.log
+#
+# Joint Stage2+Stage3 with NequIP/radial prior (ablation_17 stage2 warm-start).
+# 1 GPU. Does NOT overwrite Stage 2 or other joint dirs.
+# qsub from the pipeline root. Resubmit to resume from last.ckpt.
+
+cd "${PBS_O_WORKDIR:-$PWD}"
+source pragya/common_env.sh
+source after_break/ablation_17_joint/pragya/env.sh
+
+test -f "$ABL17J_STAGE2_DIR/hparams.yaml" && test -f "$ABL17J_STAGE2_DIR/lattice_scaler.pt" || {
+    echo "Ablation-17 Stage 2 incomplete: $ABL17J_STAGE2_DIR"
+    exit 1
+}
+compgen -G "$ABL17J_STAGE2_DIR"'/epoch=*.ckpt' >/dev/null \
+  || test -f "$ABL17J_STAGE2_DIR/last.ckpt" || {
+    echo "No Stage-2 ckpt in $ABL17J_STAGE2_DIR"
+    exit 1
+}
+
+if [ ! -f "$ABL17J_CLOUD" ]; then
+    pbs_banner "Build train property cloud"
+    "$JOINT_PYTHON" -u after_break/scripts/build_property_cloud.py \
+        --train-cache "$ODAC_DATA_ROOT/train.pt" \
+        --output "$ABL17J_CLOUD"
+fi
+test -f "$ABL17J_CLOUD" || { echo "Missing $ABL17J_CLOUD"; exit 1; }
+
+mkdir -p "$ABL17J_RUN_DIR" "$ABL17J_ROOT/logs"
+unset JOINT_FORCE_NEW_RUN FORCE_NEW_RUN ABL1_LOAD_INIT
+if [ ! -f "$ABL17J_RUN_DIR/last.ckpt" ]; then
+    export JOINT_FORCE_NEW_RUN=1
+fi
+
+echo "Part A prior (ablation-17 NequIP Stage 2):"
+ls -lt "$ABL17J_STAGE2_DIR"/*.ckpt 2>/dev/null | head
+ls -lt "$ABL17J_RUN_DIR"/*.ckpt 2>/dev/null | head || echo "(no joint ckpt yet)"
+
+BATCH="${PARTB_BATCH:-${ABL17_BATCH:-2}}"
+NGPUS="${NGPUS:-1}"
+DDP_ARGS=(train.pl_trainer.devices="$NGPUS")
+if [ "$NGPUS" -gt 1 ]; then
+    DDP_ARGS+=(+train.pl_trainer.strategy=ddp_find_unused_parameters_true)
+    export NCCL_P2P_DISABLE="${NCCL_P2P_DISABLE:-1}"
+fi
+
+TRAIN_N_HEAD_FLAG=false
+if [ "${ABL17J_TRAIN_N_HEAD}" = "true" ] || [ "${ABL17J_TRAIN_N_HEAD}" = "1" ]; then
+    TRAIN_N_HEAD_FLAG=true
+fi
+
+pbs_banner "Ablation-17 joint NequIP ($NGPUS GPU, batch $BATCH)"
+"$JOINT_PYTHON" -u diffcsp/run.py \
+  --config-dir "$SEQ_CONF_DIR" \
+  data=odac_nle150_joint \
+  model=ab17_joint_nequip \
+  data.datamodule.datasets.train._target_=after_break.property_cloud.TaggedCrystDataset \
+  data.datamodule.datasets.val.0._target_=after_break.property_cloud.TaggedCrystDataset \
+  data.datamodule.datasets.test.0._target_=after_break.property_cloud.TaggedCrystDataset \
+  "$(hydra_path_override model.prior_run_dir "$ABL17J_STAGE2_DIR")" \
+  "$(hydra_path_override model.property_cloud_path "$ABL17J_CLOUD")" \
+  model.property_neighbors="$ABL17J_NEIGHBORS" \
+  model.neighbor_weight="$ABL17J_NEIGHBOR_WEIGHT" \
+  model.joint_prior=true \
+  model.prior_loss_weight="$ABL17J_PRIOR_LOSS_WEIGHT" \
+  model.prior_lr="$ABL17J_PRIOR_LR" \
+  model.prior_encoder_lr="$ABL17J_PRIOR_ENCODER_LR" \
+  model.prior_pool="$ABL17J_PRIOR_POOL" \
+  model.joint_train_n_head="$TRAIN_N_HEAD_FLAG" \
+  model.flow.decoder.uma_trainable_blocks="${PARTB_UMA_BLOCKS:-2}" \
+  expname="${ABL17J_TAG}-nequip_joint" \
+  "$(hydra_path_override hydra.run.dir "$ABL17J_RUN_DIR")" \
+  data.datamodule.batch_size.train="$BATCH" \
+  data.datamodule.batch_size.val="$BATCH" \
+  data.datamodule.batch_size.test="$BATCH" \
+  data.datamodule.num_workers.train=4 \
+  data.datamodule.num_workers.val=2 \
+  data.datamodule.num_workers.test=2 \
+  data.train_max_epochs="$ABL17J_MAX_EPOCHS" \
+  data.early_stopping_patience="$ABL17J_ES_PATIENCE" \
+  train.early_stopping.verbose=true \
+  train.model_checkpoints.save_last=true \
+  "${DDP_ARGS[@]}" \
+  train.pl_trainer.max_epochs="$ABL17J_MAX_EPOCHS" \
+  train.pl_trainer.gradient_clip_val=1.0 \
+  train.pl_trainer.gradient_clip_algorithm=norm \
+  data.preprocess_workers=8 \
+  'logging.epoch_summary.metrics=[loss,flow_loss,prior_loss,flow_lattice_loss,flow_coord_loss,flow_type_loss,prior_composition_loss,prior_lattice_loss,prior_kld_loss,source_type_mismatch,cloud_neighbor_used,cloud_energy_gap,nonfinite_skipped,repa_loss]' \
+  logging.wandb.mode="$WANDB_MODE" \
+  logging.wandb.group="${ABL17J_TAG}" \
+  logging.wandb.name="ab17j-nequip-pool${ABL17J_PRIOR_POOL}"
+status=$?
+if [ $status -ne 0 ]; then
+    echo "Joint exited $status — resubmit to resume from last.ckpt"
+    exit $status
+fi
+if [ -f "$ABL17J_STAGE2_DIR/latent_stats.pt" ]; then
+    cp -f "$ABL17J_STAGE2_DIR/latent_stats.pt" "$ABL17J_RUN_DIR/latent_stats.pt"
+fi
+pbs_banner "Ablation-17 joint NequIP done"

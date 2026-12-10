@@ -1,0 +1,8 @@
+defaults:
+  - ab14_objective
+  - _self_
+
+objective: delta_n
+pool_kind: attn
+distance: l1
+n_loss: bitwise

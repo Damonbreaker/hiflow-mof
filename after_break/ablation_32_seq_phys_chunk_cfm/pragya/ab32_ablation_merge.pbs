@@ -1,0 +1,15 @@
+#!/bin/bash
+#PBS -N a32_merge
+#PBS -P ai4sus.spons
+#PBS -q standard_ext
+#PBS -l walltime=00:30:00
+#PBS -l select=1:ncpus=2:mem=8gb
+#PBS -j oe
+#PBS -m n
+#PBS -o after_break/ablation_32_seq_phys_chunk_cfm/logs/ab32_abl_merge.log
+cd "${PBS_O_WORKDIR:-$PWD}"
+source pragya/common_env.sh
+PY="${AB32_PYTHON:-${JOINT_PYTHON}}"
+A32=after_break/ablation_32_seq_phys_chunk_cfm
+"$PY" -u "$A32/merge_ab32_ablation_table.py" --bridge-dir "${AB32_BRIDGE:?}"
+ls -lh "${AB32_BRIDGE}/ab32_ablation_table.md" "${AB32_BRIDGE}/ab32_ablation_table.tex"

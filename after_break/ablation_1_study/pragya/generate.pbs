@@ -1,0 +1,33 @@
+#!/bin/bash
+#PBS -N ab1_gen
+#PBS -P ai4sus.spons
+#PBS -q standard_ext
+#PBS -l walltime=12:00:00
+#PBS -l select=1:ncpus=8:ngpus=1
+#PBS -j oe
+#PBS -o after_break/ablation_1_study/logs/generate.log
+#
+# De-novo gen from Ablation-1 Stage 3. Part A n_decode=sample → N ~ p(N|z).
+# qsub from the pipeline root.
+
+cd "${PBS_O_WORKDIR:-$PWD}"
+source pragya/common_env.sh
+source after_break/ablation_1_study/pragya/env.sh
+
+GEN_NUM="${GEN_NUM:-1000}"
+GEN_BATCH="${GEN_BATCH:-4}"
+GEN_ODE="${GEN_ODE:-100}"
+GEN_PRIOR="${GEN_PRIOR:-aggregate}"
+
+test -d "$ABL1_STAGE3_DIR" || { echo "Stage 3 missing: $ABL1_STAGE3_DIR"; exit 1; }
+
+pbs_banner "Ablation-1 generate ($GEN_NUM samples, prior=$GEN_PRIOR)"
+"$JOINT_PYTHON" -u after_break/scripts/generate.py \
+  --run-dir "$ABL1_STAGE3_DIR" \
+  --num-samples "$GEN_NUM" \
+  --batch-size "$GEN_BATCH" \
+  --ode-steps "$GEN_ODE" \
+  --prior "$GEN_PRIOR" \
+  ${GEN_EXTRA:-}
+pbs_banner "Ablation-1 generate done"
+echo "Output under $ABL1_STAGE3_DIR/generated_${GEN_PRIOR}/"

@@ -1,0 +1,57 @@
+{
+  "out": "after_break/ablation_30_dual_enc_jepa/clouds/smoke_staged/goal1_complete.pt",
+  "verdict": "PASS",
+  "best_val_cos": 0.509684153397878,
+  "best_val_jepa": 0.40551907976468404,
+  "train_val_cos_gap": 0.08438950220743813,
+  "refine": {
+    "val_jepa": 0.40551907976468404,
+    "val_cos": 0.509684153397878,
+    "val_jepa_refine": 0.4055190587043762,
+    "val_cos_refine": 0.5096832124392191
+  },
+  "criteria": {
+    "val_cos>=0.35": true,
+    "train_val_cos_gap<=0.25": true,
+    "refine_not_hurt": true
+  },
+  "hparams": {
+    "epochs": 2,
+    "batch_size": 32,
+    "lr": 0.0001,
+    "lr_ctx": 3e-05,
+    "w_prop": 0.25,
+    "y_noise": 0.08,
+    "ema_start": 0.996,
+    "ema_end": 1.0,
+    "refine_steps": 5
+  },
+  "history": [
+    {
+      "epoch": 1,
+      "train_loss": 0.7896200942993165,
+      "train_jepa": 0.41881191690762837,
+      "train_cos": 0.1584493241334955,
+      "train_prop_mae": 0.7659640081723531,
+      "val_loss": 0.7500167155265808,
+      "val_jepa": 0.4134539675712585,
+      "val_cos": 0.3645621116956075,
+      "val_prop_mae": 0.7086121861139933,
+      "ema": 0.997945945945946,
+      "sec": 10.247519969940186
+    },
+    {
+      "epoch": 2,
+      "train_loss": 0.6845377612113953,
+      "train_jepa": 0.4076749622821808,
+      "train_cos": 0.42529465119043985,
+      "train_prop_mae": 0.7757656574249268,
+      "val_loss": 0.6881047129631043,
+      "val_jepa": 0.40551907976468404,
+      "val_cos": 0.509684153397878,
+      "val_prop_mae": 0.6992805377642314,
+      "ema": 1.0,
+      "sec": 9.019320011138916
+    }
+  ]
+}

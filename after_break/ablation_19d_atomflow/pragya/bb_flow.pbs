@@ -1,0 +1,78 @@
+#!/bin/bash
+#PBS -N ab19d_fl
+#PBS -P ai4sus.spons
+#PBS -q standard_ext
+#PBS -l walltime=24:00:00
+#PBS -l select=1:ncpus=8:ngpus=1:mem=128gb
+#PBS -j oe
+#PBS -o after_break/ablation_19d_atomflow/logs/bb_flow.log
+#
+# Phase 3a→climax: BB+energy neighbor starts → Ablation-7 Stage-3 atomistic flow.
+# This is the runnable AtomMOF-inspired atom-flow path on OUR decoder.
+# qsub from pipeline root.
+
+cd "${PBS_O_WORKDIR:-$PWD}"
+source pragya/common_env.sh
+source after_break/ablation_7_energy_cond/pragya/env.sh
+source after_break/ablation_19d_atomflow/pragya/env.sh
+
+PY="${JOINT_PYTHON:-python}"
+INDEX="$ABL19D_RESULTS/bb_energy_index.pt"
+test -f "$INDEX" || { echo "Missing $INDEX — rebuild index first"; exit 1; }
+test -f "$ABL19D_CLOUD" || { echo "Missing cloud"; exit 1; }
+compgen -G "$ABL7_STAGE3_DIR"'/epoch=*.ckpt' >/dev/null \
+  || test -f "$ABL7_STAGE3_DIR/last.ckpt" || {
+    echo "No Ablation-7 Stage-3 ckpt in $ABL7_STAGE3_DIR"
+    exit 1
+}
+
+# Gate: refuse empty index (the earlier n=0 footgun).
+N_IDX=$("$PY" - <<PY
+import torch
+d=torch.load("$INDEX", map_location="cpu", weights_only=False)
+print(len(d["energy"]))
+PY
+)
+if [ "${N_IDX:-0}" -lt 100 ]; then
+    echo "bb_energy_index n=$N_IDX too small — rebuild before flow"
+    exit 1
+fi
+
+OUT="$ABL19D_RESULTS/bb_flow_k${ABL19D_K}_q${ABL19D_MAX_QUERIES}"
+pbs_banner "Ablation-19d BB+energy → Stage-3 atom flow (n_index=$N_IDX)"
+"$PY" -u after_break/scripts/generate_bb_energy_flow.py \
+    --run-dir "$ABL7_STAGE3_DIR" \
+    --cloud "$ABL19D_CLOUD" \
+    --bb-energy-index "$INDEX" \
+    --query-csv "$ABL19D_QUERY_CSV" \
+    --num-queries "$ABL19D_MAX_QUERIES" \
+    --neighbors "$ABL19D_K" \
+    --pool "${ABL19D_POOL:-32}" \
+    --neighbor-weight "$ABL7_NEIGHBOR_WEIGHT" \
+    --ode-steps "${ABL19D_ODE:-100}" \
+    --batch-size "${ABL19D_BATCH:-4}" \
+    --same-n \
+    --output-dir "$OUT"
+test -f "$OUT/eval_gen.pt" || { echo "Missing $OUT/eval_gen.pt"; exit 1; }
+"$PY" - <<PY
+import torch
+from pathlib import Path
+p = Path("$OUT/eval_gen.pt")
+d = torch.load(p, map_location="cpu", weights_only=False)
+n = int(d["num_atoms"].numel())
+expect = int("$ABL19D_K") * int("$ABL19D_MAX_QUERIES")
+rule = d.get("eval_setting", {}).get("rule")
+jac = d.get("eval_setting", {}).get("mean_bb_jaccard")
+print(f"eval_gen crystals={n} expect={expect} rule={rule} mean_bb_jaccard={jac}")
+if n < 1:
+    raise SystemExit("eval_gen empty")
+if rule != "bb_energy_flow":
+    raise SystemExit(f"unexpected rule={rule}")
+if n != expect:
+    print(f"WARN: crystal count {n} != {expect} (some queries had fewer BB neighbors)")
+# require at least 80% of planned crystals so GenEval is meaningful
+if n < int(0.8 * expect):
+    raise SystemExit(f"too few crystals ({n} < 80% of {expect})")
+PY
+pbs_banner "Ablation-19d BB-flow done → $OUT"
+echo "Next: bash after_break/ablation_19d_atomflow/pragya/submit.sh geneval flow"

@@ -1,0 +1,142 @@
+#!/bin/bash
+#PBS -N recon_spotcheck
+#PBS -P ai4sus.spons
+#PBS -q standard
+#PBS -l walltime=02:00:00
+#PBS -l select=1:ncpus=8:ngpus=1
+#PBS -j oe
+#PBS -o pragya/logs/recon_spotcheck_perov5.log
+
+# 5-point RecEval spot-check: joint / CrystalFlow DNG / CDVAE on Perov-5.
+# Do NOT run this on the login node — Torch import + UMA + ODE need a GPU node.
+#
+# Submit from pipeline root:
+#   qsub pragya/recon_spotcheck_perov5.pbs
+#
+# Optional overrides (set before qsub, or edit below):
+#   JOINT_RUN, CF_RUN, CDVAE_RUN, INDICES
+
+cd "${PBS_O_WORKDIR:-$PWD}"
+# shellcheck disable=SC1091
+source pragya/common_env.sh
+
+export PROJECT_ROOT="$PIPELINE_ROOT"
+export PYTHONPATH="$PIPELINE_ROOT:${PYTHONPATH:-}"
+export_joint_uma_embed_paths perov_5
+
+INDICES="${INDICES:-0,100,500,1000,2000}"
+OUT="${OUT:-$PIPELINE_ROOT/outputs/spotcheck/perov5}"
+DATA_ROOT="${DATA_ROOT:-$PIPELINE_ROOT/data/perov_5}"
+
+# Absolute run dirs (Hydra may also write under literal $PROJECT_ROOT/)
+if [[ -z "${JOINT_RUN:-}" ]]; then
+  if [[ -d "$PIPELINE_ROOT/hydra/singlerun/joint-perov5-100ep-ablate-comp-dng" ]]; then
+    JOINT_RUN="$PIPELINE_ROOT/hydra/singlerun/joint-perov5-100ep-ablate-comp-dng"
+  elif [[ -d "$PIPELINE_ROOT/\$PROJECT_ROOT/hydra/singlerun/joint-perov5-100ep-ablate-comp-dng" ]]; then
+    JOINT_RUN="$PIPELINE_ROOT/\$PROJECT_ROOT/hydra/singlerun/joint-perov5-100ep-ablate-comp-dng"
+  elif [[ -d "$PIPELINE_ROOT/\$PROJECT_ROOT/hydra/singlerun/joint-perov5-100ep" ]]; then
+    JOINT_RUN="$PIPELINE_ROOT/\$PROJECT_ROOT/hydra/singlerun/joint-perov5-100ep"
+  else
+    JOINT_RUN="$PIPELINE_ROOT/hydra/singlerun/joint-perov5-100ep"
+  fi
+fi
+if [[ -z "${CF_RUN:-}" ]]; then
+  if [[ -d "$PIPELINE_ROOT/hydra/singlerun/crystalflow-perov5-100ep-dng" ]]; then
+    CF_RUN="$PIPELINE_ROOT/hydra/singlerun/crystalflow-perov5-100ep-dng"
+  else
+    CF_RUN="$PIPELINE_ROOT/hydra/singlerun/crystalflow-perov5-100ep"
+  fi
+fi
+CDVAE_RUN="${CDVAE_RUN:-$PIPELINE_ROOT/hydra/singlerun/2026-08-03/cdvae-perov5-100ep}"
+
+# Resolve relative overrides against PIPELINE_ROOT
+[[ "$JOINT_RUN" != /* ]] && JOINT_RUN="$PIPELINE_ROOT/$JOINT_RUN"
+[[ "$CF_RUN" != /* ]] && CF_RUN="$PIPELINE_ROOT/$CF_RUN"
+[[ "$CDVAE_RUN" != /* ]] && CDVAE_RUN="$PIPELINE_ROOT/$CDVAE_RUN"
+
+for d in "$JOINT_RUN" "$CF_RUN" "$CDVAE_RUN"; do
+  if [[ ! -d "$d" ]]; then
+    echo "ERROR: run dir missing: $d" >&2
+    ls -la "$(dirname "$d")" >&2 || true
+    exit 1
+  fi
+  ls "$d"/*.ckpt >/dev/null 2>&1 || {
+    echo "ERROR: no .ckpt in $d" >&2
+    exit 1
+  }
+done
+
+UMA_TEST="${JOINT_UMA_EMBED_TEST:-$UMA_EMBEDDINGS_ROOT/perov_5/test_uma_l012.pt}"
+test -f "$UMA_TEST" || {
+  echo "ERROR: missing UMA test embeddings: $UMA_TEST" >&2
+  exit 1
+}
+
+mkdir -p "$OUT"/{joint,crystalflow,cdvae} pragya/logs
+pbs_banner "recon spotcheck Perov-5 (5 test indices)"
+echo "JOINT_RUN=$JOINT_RUN"
+echo "CF_RUN=$CF_RUN"
+echo "CDVAE_RUN=$CDVAE_RUN"
+echo "INDICES=$INDICES"
+echo "OUT=$OUT"
+echo "UMA_TEST=$UMA_TEST"
+nvidia-smi || true
+
+echo "=== joint ==="
+if [[ -f "$OUT/joint/results.json" && "${FORCE:-0}" != "1" ]]; then
+  echo "skip joint (found $OUT/joint/results.json); set FORCE=1 to redo"
+else
+"$JOINT_PYTHON" -u scripts/validation/recon_spotcheck.py \
+  --backend joint \
+  --run-dir "$JOINT_RUN" \
+  --data-root "$DATA_ROOT" \
+  --indices "$INDICES" \
+  --ode-steps 100 \
+  --device cuda \
+  --uma-embeddings-path "$UMA_TEST" \
+  --output-dir "$OUT/joint"
+fi
+
+echo "=== crystalflow ==="
+if [[ -f "$OUT/crystalflow/results.json" && "${FORCE:-0}" != "1" ]]; then
+  echo "skip crystalflow (found $OUT/crystalflow/results.json); set FORCE=1 to redo"
+else
+"$CRYSTALFLOW_PYTHON" -u scripts/validation/recon_spotcheck.py \
+  --backend crystalflow \
+  --run-dir "$CF_RUN" \
+  --data-root "$DATA_ROOT" \
+  --indices "$INDICES" \
+  --ode-steps 100 \
+  --anneal-coords \
+  --anneal-slope 5 \
+  --device cuda \
+  --output-dir "$OUT/crystalflow"
+fi
+
+echo "=== cdvae ==="
+if [[ -f "$OUT/cdvae/results.json" && "${FORCE:-0}" != "1" ]]; then
+  echo "skip cdvae (found $OUT/cdvae/results.json); set FORCE=1 to redo"
+else
+# GemNet scale JSON is resolved via ${PROJECT_ROOT}/cdvae/pl_modules/gemnet/gemnet-dT.json
+export PROJECT_ROOT="$PIPELINE_ROOT/baselines/cdvae"
+export PYTHONPATH="$PROJECT_ROOT:${PYTHONPATH:-}"
+"$CDVAE_PYTHON" -u scripts/validation/recon_spotcheck.py \
+  --backend cdvae \
+  --run-dir "$CDVAE_RUN" \
+  --data-root "$DATA_ROOT" \
+  --indices "$INDICES" \
+  --device cuda \
+  --n-step-each 50 \
+  --output-dir "$OUT/cdvae"
+# Restore pipeline root for anything after CDVAE.
+export PROJECT_ROOT="$PIPELINE_ROOT"
+export PYTHONPATH="$PIPELINE_ROOT:${PYTHONPATH:-}"
+fi
+
+"$JOINT_PYTHON" -u scripts/validation/summarize_recon_spotcheck.py \
+  "$OUT/joint/results.json" \
+  "$OUT/crystalflow/results.json" \
+  "$OUT/cdvae/results.json" | tee "$OUT/summary.txt"
+
+echo "Done. CIFs + JSON under $OUT"
+echo "Summary: $OUT/summary.txt"

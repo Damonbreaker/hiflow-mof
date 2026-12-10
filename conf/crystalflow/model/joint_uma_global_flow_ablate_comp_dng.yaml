@@ -1,0 +1,27 @@
+# Ablation: composition head → CrystalFlow type source (hard), then DNG denoise.
+# t=0 types = largest-remainder atom types from composition (NOT random).
+# t=1 types = GT atom_types. pred_type velocity MSE corrects composition errors.
+#
+# Global / outer weights match default joint_uma_global_flow:
+#   cost_natom=1, cost_lattice=10, cost_composition=1, beta=0.01, lambda_flow=1
+# Flow gains cost_type=1 (was 0); coord/lattice flow costs stay 10 / 1.
+defaults:
+  - joint_uma_global_flow
+  - _self_
+
+type_bridge: hard
+
+cost_natom: 1.0
+cost_lattice: 10.0
+cost_composition: 1.0
+beta: 0.01
+lambda_flow: 1.0
+
+flow:
+  cost_type: 1.0
+  cost_coord: 10.0
+  cost_lattice: 1.0
+  type_encoding: table
+  decoder:
+    pred_type: true
+    smooth: true

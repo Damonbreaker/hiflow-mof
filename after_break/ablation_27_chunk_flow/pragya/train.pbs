@@ -1,0 +1,29 @@
+#!/bin/bash
+#PBS -N ab27_train
+#PBS -P ai4sus.spons
+#PBS -q standard_ext
+#PBS -l walltime=24:00:00
+#PBS -l select=1:ncpus=8:ngpus=1:mem=64gb
+#PBS -j oe
+#PBS -o after_break/ablation_27_chunk_flow/logs/train.log
+cd "${PBS_O_WORKDIR:-$PWD}"
+source pragya/common_env.sh
+source after_break/ablation_27_chunk_flow/pragya/env.sh
+
+test -s "$ABL27_TRAIN_CACHE" || { echo "missing $ABL27_TRAIN_CACHE; submit cache first"; exit 1; }
+PY="${ABL27_PYTHON:-$JOINT_PYTHON}"
+VAL_ARGS=()
+[ -s "$ABL27_VAL_CACHE" ] && VAL_ARGS=(--val "$ABL27_VAL_CACHE")
+
+pbs_banner "Ablation-27 train ChunkFlow"
+"$PY" -u after_break/ablation_27_chunk_flow/train_chunk_flow.py \
+    --train "$ABL27_TRAIN_CACHE" \
+    "${VAL_ARGS[@]}" \
+    --out "$ABL27_CKPT" \
+    --epochs "$ABL27_EPOCHS" \
+    --batch-size "$ABL27_BATCH" \
+    --hidden "$ABL27_HIDDEN" \
+    --layers "$ABL27_LAYERS" \
+    --freeze-frac "$ABL27_FREEZE" \
+    --device cuda
+pbs_banner "Ablation-27 train done"

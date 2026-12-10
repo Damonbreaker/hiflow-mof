@@ -1,0 +1,209 @@
+\documentclass[10pt]{beamer}
+
+\usepackage{caption}
+\setbeamertemplate{caption}[numbered]
+\usetheme{Frankfurt}
+\usepackage{booktabs}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning}
+\usepackage{amsmath,bm}
+\usepackage[style=chem-acs,backend=biber,articletitle=true]{biblatex}
+\addbibresource{references.bib}
+
+\addtobeamertemplate{navigation symbols}{}{%
+    \usebeamerfont{footline}%
+    \usebeamercolor[fg]{footline}%
+    \hspace{1em}%
+    \insertframenumber
+}
+\setbeamercolor{footline}{fg=black}
+\setbeamerfont{footline}{series=\bfseries}
+
+\graphicspath{{Images/}{../structure_gallery/}{../paper/springer-nature/image/}}
+
+\titlegraphic{%
+    \includegraphics[scale=0.020]{iitd_logo.png}%
+    \qquad
+    \includegraphics[scale=0.05]{Logo new.png}%
+}
+\title{\textbf{Neighbor-conditioned generation of ODAC crystals}}
+\author{\textbf{\large Jatin Pratap Singh}\\[0.1cm]
+\normalsize{2025CHZ8281}\\[0.1cm]
+\textbf{\normalsize Supervisors: Dr.\ Hariprasad Kodamana and Dr.\ Manojkumar Ramteke}}
+\institute{\normalsize CAPS Lab, Department of Chemical Engineering, IIT Delhi}
+\date{\today}
+
+\tikzset{
+  box/.style={rectangle, rounded corners, draw=black, align=center,
+              minimum height=0.85cm, text width=2.7cm, font=\small},
+  arr/.style={-{Stealth}, thick}
+}
+
+\begin{document}
+
+\begin{frame}
+    \titlepage
+\end{frame}
+
+\begin{frame}{Contents}
+    \begin{enumerate}
+        \item Energy-conditioned neighbor model
+        \item Generation results on ODAC, \(N\le 150\)
+        \item Why the neighbor atom count is the bottleneck
+        \item Neighbor-code corrector now in training
+    \end{enumerate}
+\end{frame}
+
+\section{Current model}
+
+\begin{frame}{What the finished model does}
+    A query is a total energy. The generator does not draw a crystal from noise.
+    \begin{enumerate}
+        \item Retrieve the five training crystals whose total energy is closest to the query. Atom count is not fixed.
+        \item Take the neighbor's UMA mean-pool code, its coordinates, and its atom count.
+        \item Blend lattice and element features: 60\% neighbor, 40\% the property head.
+        \item Run the conditional flow from that neighbor. The condition is the neighbor code joined to 50 Gaussian features of the \emph{query} energy.
+    \end{enumerate}
+    \vspace{0.4em}
+    The flow loss at the best checkpoint is \(0.643\). Coordinates are about 95\% of that loss, so the step away from the neighbor stays small.
+\end{frame}
+
+\begin{frame}{Generation results, 1000 crystals}
+    \footnotesize
+    Same ODAC test split and the same GenEval cutoffs. Lower Wasserstein distance is closer to the test set.
+    \vspace{0.4em}
+    \begin{tabular}{@{}lrrrrrr@{}}
+        \toprule
+        Run & Struct. & Both & Dens. & Elem. & COV-R & COV-P \\
+        \midrule
+        CDVAE, first 1000 & 0.854 & 0.115 & 0.353 & 0.682 & 0.999 & 0.914 \\
+        Earlier predicted \(N\) & 0.574 & 0.165 & 0.103 & 0.602 & 0.896 & 1.000 \\
+        Neighbor model, all 1000 & 1.000 & 0.367 & 0.514 & 0.319 & 0.922 & 1.000 \\
+        Neighbor model, best of 5 & 1.000 & 0.373 & 0.403 & 0.241 & 0.963 & 1.000 \\
+        \bottomrule
+    \end{tabular}
+    \vspace{0.5em}
+    \scriptsize
+    Struct.: structure validity. Both: structure and composition valid.
+    Dens.\ and Elem.: Wasserstein-1 on density and element counts.
+    The ``all 1000'' row is 200 test energies with all five neighbors kept.
+    Best of 5 keeps, for each of 1000 test crystals, the candidate closest to that true crystal. The true geometry is used only after generation.
+\end{frame}
+
+\begin{frame}{What those numbers say}
+    \begin{itemize}
+        \item Structure validity is 1 because every sample starts on a real training crystal. The check is a minimum distance of \(0.5\,\text{\AA}\) and a positive volume.
+        \item Joint validity is \(0.367\), against \(0.115\) for CDVAE and \(0.165\) for the earlier predicted-count flow.
+        \item Element-count distance improves (\(0.319\) and \(0.241\), against \(0.682\) for CDVAE).
+        \item Density distance is worse than both CDVAE (\(0.353\)) and the earlier flow (\(0.103\)).
+        \item Coverage recall remains short of CDVAE (\(0.999\)).
+    \end{itemize}
+    Neither model wins every column. Best of 5 is an oracle ranking, so \(0.373\) is not the same experiment as CDVAE's unconditional \(0.115\).
+\end{frame}
+
+\begin{frame}{Rendered cells}
+    These sheets are the earlier flow, where the true atom count was supplied, and the CDVAE samples on the same set. An ablation-7 contact sheet has not been rendered yet.
+    \vspace{0.3em}
+    \begin{columns}[T]
+        \begin{column}{0.49\textwidth}
+            \centering
+            \includegraphics[width=\linewidth]{samples_ours.png}\\
+            {\scriptsize Earlier flow, true \(N\) given}
+        \end{column}
+        \begin{column}{0.49\textwidth}
+            \centering
+            \includegraphics[width=\linewidth]{samples_cdvae.png}\\
+            {\scriptsize CDVAE}
+        \end{column}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Where the neighbor misses the true crystal}
+    On 1000 test crystals \(\times\) 5 neighbors, the candidate closest to the true crystal matches it for \textbf{173 of 1000}. The median RMS of those matches is \(0.046\,\text{\AA}\).
+    \vspace{0.5em}
+    Of the other 827:
+    \begin{itemize}
+        \item 655 have a different atom count. A periodic match is then impossible.
+        \item Only 91 have the same composition.
+        \item Median length error \(2.3\,\text{\AA}\), median angle error \(12^\circ\).
+    \end{itemize}
+    \vspace{0.4em}
+    Across all 5000 neighbors, \(\text{neighbor count} - \text{true count}\) runs from \(-26\) to \(+19\). Only 381 of 1000 queries have any neighbor with the same count.
+\end{frame}
+
+\section{Corrector}
+
+\begin{frame}{Neighbor-code corrector}
+    Training uses one neighbor: the other training crystal with the closest total energy. Five neighbors stay a generation choice.
+    \vspace{0.6em}
+    \centering
+    \begin{tikzpicture}[node distance=0.55cm]
+        \node[box] (nb) {Neighbor\\UMA mean pool};
+        \node[box, right=1.1cm of nb] (pred) {\(z_n + g(z_n, e)\)\\\(\hat z\)};
+        \node[box, right=1.1cm of pred] (heads) {\(\Delta N\), lattice,\\composition};
+        \node[box, below=0.7cm of nb] (tr) {True crystal\\UMA mean pool};
+        \draw[arr] (nb) -- (pred);
+        \draw[arr] (pred) -- (heads);
+        \draw[arr] (tr.east) -- node[above, font=\scriptsize] {stop-grad target} (pred.south west);
+    \end{tikzpicture}
+    \vspace{0.7em}
+    \begin{itemize}
+        \item Both crystals share one mean-pool VAE. The true code is a training target. Generation never sees it.
+        \item \(\Delta N\in[-30,30]\) is added to the neighbor count.
+        \item Element edits are the difference of two count vectors, so a net \(+5\) can still remove another element.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Stage 2 loss}
+    The four running jobs minimize only this Stage 2 objective.
+    \[
+    \begin{aligned}
+    L = {} & \lambda_c\big(L_c(\hat z)+L_c(\mu_{\mathrm{true}})\big)
+      + \lambda_L\big(L_L(\hat z)+L_L(\mu_{\mathrm{true}})\big) \\
+      & + \lambda_N L_N + \beta L_{KL} + \|\hat z - \mathrm{sg}(\mu_{\mathrm{true}})\|^2
+    \end{aligned}
+    \]
+    \begin{itemize}
+        \item \(L_c\): composition cross-entropy against the true atoms.
+        \item \(L_L\): mean squared error of the six lattice numbers.
+        \item \(L_N\): \(\Delta N\) loss. Two jobs use a 61-way softmax. Two use the unsigned bitwise code of \(\Delta N+30\).
+        \item \(L_{KL}\): average of the neighbor and true-crystal KL terms.
+    \end{itemize}
+    \vspace{0.2em}
+    All four use \(\lambda_c=1\), \(\lambda_N=1\), \(\beta=0.01\), and weight 1 on the alignment term.
+    Two use the CDVAE lattice weight \(\lambda_L=10\). Two use the previous weight \(\lambda_L=0.3\).
+\end{frame}
+
+\begin{frame}{How \(+\) and \(-\) enter \(\Delta N\)}
+    The stored label is \(\Delta N+30\). Then \(-30\) is class 0, no change is class 30, and \(+30\) is class 60.
+    \vspace{0.5em}
+    \begin{itemize}
+        \item Softmax: \(+5\) and \(-5\) are two different classes, 35 and 25.
+        \item Bitwise: the same shift, then the usual unsigned bits of that label. Six bits cover 0 through 60. There is no extra sign bit.
+        \item The count passed downstream is the neighbor count plus the decoded \(\Delta N\).
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{After Stage 2}
+    Stage 3 is not submitted. The flow network can stay as it is. Two inputs change.
+    \begin{enumerate}
+        \item The condition is \(\hat z\) joined to the query-energy features.
+        \item The start is the neighbor after the element-count edit: add the positive entries of \(\Delta c\), remove the least-coordinated atoms for the negative entries, then keep the 60/40 lattice and type blend.
+    \end{enumerate}
+    \vspace{0.4em}
+    Training resizes with the true \(\Delta N\), so the coordinate loss can pair atoms. Generation resizes with the predicted \(\Delta N\).
+    \vspace{0.4em}
+    The four Stage 2 runs are new jobs. The finished neighbor-model checkpoints are unchanged.
+\end{frame}
+
+\begin{frame}{References}
+    \printbibliography
+\end{frame}
+
+\begin{frame}
+    \begin{center}
+        {\fontsize{30}{36}\selectfont\textbf{Thank you!}}
+    \end{center}
+\end{frame}
+
+\end{document}

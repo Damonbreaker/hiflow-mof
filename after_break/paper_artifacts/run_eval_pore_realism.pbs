@@ -1,0 +1,50 @@
+#!/bin/bash
+#PBS -N pore_realism
+#PBS -P ai4sus.spons
+#PBS -q standard
+#PBS -l walltime=00:30:00
+#PBS -l select=1:ncpus=16:mem=32gb
+#PBS -j oe
+#PBS -m n
+#PBS -o after_break/paper_artifacts/logs/eval_pore_realism.log
+# Sprint 2 pore/crystal realism audit (CPU-only).
+# Read-only: does NOT modify Flagship checkpoints or assemble_bridge_* folders.
+cd "${PBS_O_WORKDIR:-$PWD}"
+case "$(hostname -s)" in login*) echo "FATAL: login node"; exit 2;; esac
+source pragya/common_env.sh
+source after_break/ablation_30_dual_enc_jepa/pragya/env_staged.sh
+A30=after_break/ablation_30_dual_enc_jepa
+PA=after_break/paper_artifacts
+export PYTHONPATH="$PWD/$A30:$PWD/$PA${PYTHONPATH:+:$PYTHONPATH}"
+PY="${PAPER_PYTHON:-${ABL30_PYTHON:-$JOINT_PYTHON}}"
+BRIDGE="${PAPER_BRIDGE_MS3ALL:-$PWD/$A30/results/assemble_bridge_co2_wc_ms3all_n64}"
+ARC_ZIP="${PAPER_ARC_ZIP:-${ABL30_ARC_ZIP:-}}"
+OUT_JSON="$PWD/$PA/icml_baselines/eval_pore_realism.json"
+OUT_MD="$PWD/$PA/icml_baselines/eval_pore_realism.md"
+OUT_FIG="$PWD/$PA/icml_baselines/figures/fig_pore_realism_audit.pdf"
+mkdir -p "$PA/logs" "$PWD/$PA/icml_baselines/figures"
+
+test -x "$PY" || { echo "FATAL: bad python $PY"; exit 1; }
+test -d "$BRIDGE" || { echo "FATAL: bridge $BRIDGE"; exit 1; }
+test -f "$ARC_ZIP" || { echo "FATAL: ARC zip $ARC_ZIP (set ABL30_ARC_ZIP / PAPER_ARC_ZIP)"; exit 1; }
+"$PY" -c "import ase,numpy,scipy; import pymatgen" || {
+  echo "FATAL: need pymatgen+ase+numpy+scipy in $PY"; exit 1;
+}
+
+export OMP_NUM_THREADS=1 MKL_NUM_THREADS=1
+NWORK="${PORE_WORKERS:-16}"
+pbs_banner "Sprint2 pore realism workers=$NWORK bridge=$BRIDGE"
+"$PY" -u "$PA/eval_pore_realism.py" \
+  --bridge-dir "$BRIDGE" \
+  --arc-zip "$ARC_ZIP" \
+  --n-arc 500 \
+  --n-samples 2000 \
+  --workers "$NWORK" \
+  --seed 0 \
+  --out-json "$OUT_JSON" \
+  --out-md "$OUT_MD" \
+  --out-fig "$OUT_FIG" || exit $?
+
+test -s "$OUT_JSON" || { echo "FATAL: missing $OUT_JSON"; exit 1; }
+pbs_banner "done -> $OUT_JSON"
+ls -lh "$OUT_JSON" "$OUT_MD" "$OUT_FIG"

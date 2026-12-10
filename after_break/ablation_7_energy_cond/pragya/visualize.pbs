@@ -1,0 +1,58 @@
+#!/bin/bash
+#PBS -N ab7_view
+#PBS -P ai4sus.spons
+#PBS -q standard
+#PBS -l walltime=08:00:00
+#PBS -l select=1:ncpus=4:mem=32gb
+#PBS -j oe
+#PBS -o after_break/ablation_7_energy_cond/logs/visualize.log
+#
+# Draw all 1000 kept crystals. Each PNG has five panels on one shared
+# angstrom window: Ab7 before / after / CDVAE / CrystalFlow DNG / true.
+# Reads the existing files. Does not generate, relax, or overwrite them.
+
+cd "${PBS_O_WORKDIR:-$PWD}"
+# common_env.sh exits if nvidia-smi fails. This job only draws PNGs.
+nvidia-smi() { command nvidia-smi "$@" || true; }
+source pragya/common_env.sh
+unset -f nvidia-smi
+source after_break/ablation_7_energy_cond/pragya/env.sh
+
+BEFORE_DIR="${BEFORE_DIR:-$ABL7_STAGE3_DIR/generated_property_k5_q1000_best}"
+AFTER_DIR="${AFTER_DIR:-${BEFORE_DIR}_uma}"
+CDVAE_GEN="${CDVAE_GEN:-$HOME/~scratch/Jatin/Proj1/odac25_uma/cdvae_mp20_paper/outputs/hydra_jobs/singlerun/2026-09-01/odac_nle150_max150/eval_gen.pt}"
+CF_PT="${CF_PT:-$PIPELINE_ROOT/baselines/crystalflow/hydra/singlerun/DNG-odac_nle150/eval_gen_dng_odac_nle150_best1595_10k.pt}"
+QUERY_CSV="${QUERY_CSV:-$ODAC_DATA_ROOT/test.csv}"
+OUT_DIR="${OUT_DIR:-$ABL7_ROOT/structure_views/aligned_with_cf}"
+
+test -f "$BEFORE_DIR/eval_gen.pt" || { echo "Missing $BEFORE_DIR/eval_gen.pt"; exit 1; }
+test -f "$BEFORE_DIR/selection.json" || { echo "Missing $BEFORE_DIR/selection.json"; exit 1; }
+test -f "$AFTER_DIR/eval_gen.pt" || { echo "Missing $AFTER_DIR/eval_gen.pt"; exit 1; }
+test -f "$CDVAE_GEN" || { echo "Missing $CDVAE_GEN"; exit 1; }
+test -f "$CF_PT" || { echo "Missing $CF_PT"; exit 1; }
+test -f "$QUERY_CSV" || { echo "Missing $QUERY_CSV"; exit 1; }
+mkdir -p "$OUT_DIR" after_break/ablation_7_energy_cond/logs
+
+pbs_banner "Ablation-7 structure view (+ CrystalFlow DNG)"
+echo "before: $BEFORE_DIR/eval_gen.pt"
+echo "after:  $AFTER_DIR/eval_gen.pt"
+echo "cdvae:  $CDVAE_GEN"
+echo "cf:     $CF_PT"
+echo "true:   $QUERY_CSV"
+echo "out:    $OUT_DIR"
+"$JOINT_PYTHON" -u after_break/scripts/visualize_ablation7_structures.py \
+    --before "$BEFORE_DIR/eval_gen.pt" \
+    --after "$AFTER_DIR/eval_gen.pt" \
+    --cdvae "$CDVAE_GEN" \
+    --crystalflow "$CF_PT" \
+    --query-csv "$QUERY_CSV" \
+    --output-dir "$OUT_DIR" \
+    --all
+status=$?
+if [ $status -ne 0 ]; then
+    echo "view exited $status"
+    exit $status
+fi
+pbs_banner "Ablation-7 structure view done"
+ls -lt "$OUT_DIR" | head || true
+date

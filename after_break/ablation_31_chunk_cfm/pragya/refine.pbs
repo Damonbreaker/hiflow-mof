@@ -1,0 +1,63 @@
+#!/bin/bash
+#PBS -N ab31_refine
+#PBS -P ai4sus.spons
+#PBS -q standard_ext
+#PBS -l walltime=12:00:00
+#PBS -l select=1:ncpus=8:ngpus=1:mem=64gb
+#PBS -j oe
+#PBS -o after_break/ablation_31_chunk_cfm/logs/refine.log
+cd "${PBS_O_WORKDIR:-$PWD}"
+# GPU guard: refuse to run on login/CPU nodes
+case "$(hostname -s)" in login*) echo "FATAL: GPU job on login node $(hostname -s) — use qsub"; exit 2;; esac
+nvidia-smi -L >/dev/null 2>&1 || { echo "FATAL: no CUDA GPU on $(hostname -s)"; exit 2; }
+source pragya/common_env.sh
+# env.sh prepends PIPELINE_ROOT to PYTHONPATH (after_break.property_cloud)
+source after_break/ablation_31_chunk_cfm/pragya/env.sh
+PY="${ABL31_PYTHON:-${ABL27_PYTHON:-$JOINT_PYTHON}}"
+"$PY" -c "from after_break.property_cloud import recipe_distance; print('property_cloud OK', recipe_distance)" || {
+  echo "FATAL: after_break.property_cloud import failed — re-run after_break/ablation_31_chunk_cfm/pragya/sync_to_pragya.sh"
+  echo "  need: after_break/property_cloud.py + type_align.py + PYTHONPATH=\$PIPELINE_ROOT"
+  ls -la after_break/property_cloud.py aligned_pipeline/lattice_bridge.py 2>&1 || true
+  exit 1
+}
+
+test -s "$ABL31_CHUNK_CKPT" || { echo "missing chunk ckpt $ABL31_CHUNK_CKPT"; exit 1; }
+
+MODE="${ABL31_LATTICE_MODE:-inherit}"
+if [ "$MODE" = "predict" ]; then
+  OUT="$ABL31_OUT_PREDICT"
+  LAT_ARGS=(--lattice-mode predict --lattice-ckpt "$ABL31_LATTICE_CKPT")
+  test -s "$ABL31_LATTICE_CKPT" || { echo "missing lattice ckpt"; exit 1; }
+else
+  OUT="$ABL31_OUT_INHERIT"
+  LAT_ARGS=(--lattice-mode inherit)
+fi
+
+CLOUD_ARGS=()
+[ -n "${ABL31_CLOUD:-}" ] && [ -f "$ABL31_CLOUD" ] && CLOUD_ARGS=(--cloud "$ABL31_CLOUD")
+LIMIT_ARGS=()
+[ "${ABL31_LIMIT:-0}" != "0" ] && LIMIT_ARGS=(--limit "$ABL31_LIMIT")
+
+QUERIES="$ABL31_DATA_ROOT/queries_test.csv"
+[ -f "$QUERIES" ] || QUERIES="$ABL31_DATA_ROOT/test.csv"
+
+pbs_banner "Ab31 refine lattice_mode=$MODE start=$ABL31_START_MODE"
+"$PY" -u after_break/ablation_31_chunk_cfm/refine.py \
+  --ckpt "$ABL31_CHUNK_CKPT" \
+  --queries "$QUERIES" \
+  --pool "$ABL31_DATA_ROOT/train.csv" \
+  --labels "$ABL31_LABELS" \
+  --prop "$ABL31_PROP" \
+  --out "$OUT" \
+  --retrieve-by "$ABL31_RETRIEVE_BY" \
+  --start-mode "$ABL31_START_MODE" \
+  --n-steps "$ABL31_N_STEPS" \
+  --noise-scale "$ABL31_NOISE" \
+  --freeze-frac "$ABL31_FREEZE" \
+  --n-tol "$ABL31_N_TOL" \
+  --device cuda \
+  "${LAT_ARGS[@]}" \
+  "${CLOUD_ARGS[@]}" \
+  "${LIMIT_ARGS[@]}"
+
+pbs_banner "Ab31 refine done → $OUT"

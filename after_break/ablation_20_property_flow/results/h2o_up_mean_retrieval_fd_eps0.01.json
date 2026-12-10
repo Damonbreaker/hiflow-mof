@@ -1,0 +1,112 @@
+{
+  "property": "h2o_up_mean",
+  "retrieve_by": "property",
+  "transform": "log1p",
+  "units_note": "all |dy| in log1p(mmol/g) for uptake labels",
+  "k": 5,
+  "n_tol": 10,
+  "eps": 0.01,
+  "family_disjoint_train": true,
+  "n_train_mofs": 597,
+  "comp_ridge_train_r2": 0.17047693334690428,
+  "splits": {
+    "val": {
+      "all": {
+        "n": 264,
+        "median_best_abs_dy": 0.00994295592712735,
+        "mean_best_abs_dy": 0.0213650318936418,
+        "median_mean_abs_dy_over_k": 0.038654958527263014,
+        "frac_best_within_eps": 0.5,
+        "median_abs_dN": 4.0,
+        "mean_abs_dN": 4.6856060606060606,
+        "frac_abs_dN_le_2": 0.3181818181818182,
+        "frac_formula_match": 0.041666666666666664,
+        "median_comp_l1": 48.0,
+        "frac_near_copy_proxy": 0.045454545454545456
+      },
+      "unseen_parent": {
+        "n": 264,
+        "median_best_abs_dy": 0.00994295592712735,
+        "mean_best_abs_dy": 0.0213650318936418,
+        "median_mean_abs_dy_over_k": 0.038654958527263014,
+        "frac_best_within_eps": 0.5,
+        "median_abs_dN": 4.0,
+        "mean_abs_dN": 4.6856060606060606,
+        "frac_abs_dN_le_2": 0.3181818181818182,
+        "frac_formula_match": 0.041666666666666664,
+        "median_comp_l1": 48.0,
+        "frac_near_copy_proxy": 0.045454545454545456
+      },
+      "seen_parent": {
+        "n": 0
+      },
+      "control_N_nearest": {
+        "n": 264,
+        "median_best_abs_dy": 0.14556733701053326,
+        "frac_best_within_eps": 0.041666666666666664
+      },
+      "recommendation": {
+        "headroom_for_flow_on_y": 0.5,
+        "neighbour_not_near_copy": 0.9545454545454546,
+        "property_vs_N_retrieval_median_dy": [
+          0.00994295592712735,
+          0.14556733701053326
+        ],
+        "suggest_train_flow": true,
+        "note": "enough misses for flow to beat property-nearest neighbour on y."
+      }
+    },
+    "test": {
+      "all": {
+        "n": 285,
+        "median_best_abs_dy": 0.009769883437026783,
+        "mean_best_abs_dy": 0.023403451881339445,
+        "median_mean_abs_dy_over_k": 0.04172293969382448,
+        "frac_best_within_eps": 0.5052631578947369,
+        "median_abs_dN": 5.0,
+        "mean_abs_dN": 4.849122807017544,
+        "frac_abs_dN_le_2": 0.2807017543859649,
+        "frac_formula_match": 0.0456140350877193,
+        "median_comp_l1": 51.0,
+        "frac_near_copy_proxy": 0.0456140350877193
+      },
+      "unseen_parent": {
+        "n": 285,
+        "median_best_abs_dy": 0.009769883437026783,
+        "mean_best_abs_dy": 0.023403451881339445,
+        "median_mean_abs_dy_over_k": 0.04172293969382448,
+        "frac_best_within_eps": 0.5052631578947369,
+        "median_abs_dN": 5.0,
+        "mean_abs_dN": 4.849122807017544,
+        "frac_abs_dN_le_2": 0.2807017543859649,
+        "frac_formula_match": 0.0456140350877193,
+        "median_comp_l1": 51.0,
+        "frac_near_copy_proxy": 0.0456140350877193
+      },
+      "seen_parent": {
+        "n": 0
+      },
+      "control_N_nearest": {
+        "n": 285,
+        "median_best_abs_dy": 0.16059619224757293,
+        "frac_best_within_eps": 0.06315789473684211
+      },
+      "recommendation": {
+        "headroom_for_flow_on_y": 0.49473684210526314,
+        "neighbour_not_near_copy": 0.9543859649122807,
+        "property_vs_N_retrieval_median_dy": [
+          0.009769883437026783,
+          0.16059619224757293
+        ],
+        "suggest_train_flow": true,
+        "note": "enough misses for flow to beat property-nearest neighbour on y."
+      }
+    }
+  },
+  "verdict_keys": {
+    "headroom": "1 - frac_best_within_eps on unseen_parent (room for flow to beat neighbour on y)",
+    "not_just_copy": "1 - frac_near_copy_proxy (neighbour differs in N/composition)",
+    "property_retrieval_helps": "property-nearest median|dy| << N-nearest control",
+    "flow_setting": "retrieve_by=energy + condition flow on y: neighbour is energy-matched but usually far in y \u2192 flow can beat neighbour on the uptake property"
+  }
+}

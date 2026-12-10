@@ -1,0 +1,24 @@
+# DNG atom-type bridge with a fully soft composition source.
+# Epoch 0: canonical CrystalFlow DNG Gaussian type features.
+# Later epochs / sampling: softmax(composition_logits) @ type_table for every
+# atom slot. No largest-remainder atom-type allocation is used by the flow.
+defaults:
+  - joint_uma_global_flow
+  - _self_
+
+type_bridge: soft
+
+cost_natom: 0.5
+cost_lattice: 1.0
+cost_composition: 1.0
+beta: 0.1
+lambda_flow: 1.0
+
+flow:
+  cost_type: 1.0
+  cost_coord: 10.0
+  cost_lattice: 0.5
+  type_encoding: table
+  decoder:
+    pred_type: true
+    smooth: true

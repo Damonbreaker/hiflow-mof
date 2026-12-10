@@ -1,0 +1,63 @@
+#!/bin/bash
+#PBS -N ab19_st
+#PBS -P ai4sus.spons
+#PBS -q standard_ext
+#PBS -l walltime=24:00:00
+#PBS -l select=1:ncpus=8:ngpus=1:mem=128gb
+#PBS -j oe
+#PBS -o after_break/ablation_19_atommof_bb/logs/steer.log
+#
+# 19b energy-guided steer from neighbors. Optional Ablation-18 critic.
+# qsub from pipeline root.
+
+cd "${PBS_O_WORKDIR:-$PWD}"
+source pragya/common_env.sh
+source after_break/ablation_19_atommof_bb/pragya/env.sh
+
+test -f "$ABL19_CLOUD" || { echo "Missing cloud $ABL19_CLOUD"; exit 1; }
+test -f "$ABL19_QUERY_CSV" || { echo "Missing $ABL19_QUERY_CSV"; exit 1; }
+
+PY="${JOINT_PYTHON:-python}"
+# Prefer fairchem1 python if critic is eSCN.
+if [ -f "${ABL19_CRITIC_DIR}/hparams.yaml" ]; then
+    if grep -q 'escn\|equiformer' "${ABL19_CRITIC_DIR}/hparams.yaml" 2>/dev/null; then
+        PY="${FAIRCHEM1_PYTHON:-$PY}"
+    fi
+fi
+
+OUT="$ABL19_RESULTS/steered_k${ABL19_K}_q${ABL19_MAX_QUERIES}"
+CRITIC_ARGS=()
+if [ -f "${ABL19_CRITIC_DIR}/hparams.yaml" ]; then
+    CRITIC_ARGS=(--critic-run-dir "$ABL19_CRITIC_DIR")
+    echo "Using critic $ABL19_CRITIC_DIR"
+else
+    echo "No Ablation-18 critic yet — using N+volume energy proxy"
+fi
+SAME_N_FLAG=()
+if [ "${ABL19_SAME_N:-1}" = "1" ]; then
+    SAME_N_FLAG=(--same-n)
+fi
+
+pbs_banner "Ablation-19b energy-guided steer"
+"$PY" -u after_break/scripts/steer_neighbor_to_energy.py \
+    --cloud "$ABL19_CLOUD" \
+    --query-csv "$ABL19_QUERY_CSV" \
+    --output-dir "$OUT" \
+    --k "$ABL19_K" \
+    --max-queries "$ABL19_MAX_QUERIES" \
+    --steps "${ABL19_STEER_STEPS:-40}" \
+    "${CRITIC_ARGS[@]}" \
+    "${SAME_N_FLAG[@]}"
+
+# 19c: rank by critic if available
+if [ -f "${ABL19_CRITIC_DIR}/hparams.yaml" ] && [ -f "$OUT/eval_gen.pt" ]; then
+    RANKED="${OUT}_ranked"
+    pbs_banner "Ablation-19c critic rank |yhat - e|"
+    "$PY" -u after_break/scripts/rank_by_property_critic.py \
+        --run-dir "$ABL19_CRITIC_DIR" \
+        --gen-dir "$OUT" \
+        --query-csv "$ABL19_QUERY_CSV" \
+        --output-dir "$RANKED"
+    echo "Ranked dir: $RANKED"
+fi
+pbs_banner "Ablation-19b/c done → $OUT"

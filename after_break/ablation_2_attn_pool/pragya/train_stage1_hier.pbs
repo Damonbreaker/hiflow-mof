@@ -1,0 +1,60 @@
+#!/bin/bash
+#PBS -N ab2_s1_hier
+#PBS -P ai4sus.spons
+#PBS -q standard_ext
+#PBS -l walltime=48:00:00
+#PBS -l select=1:ncpus=16:ngpus=1
+#PBS -j oe
+#PBS -o after_break/ablation_2_attn_pool/logs/stage1_n_hier_attn.log
+#
+# Ablation-2 Stage 1 hierarchical N with attention pooling.
+# qsub from the pipeline root. Separate dir from flat and from ablation_1.
+
+cd "${PBS_O_WORKDIR:-$PWD}"
+source pragya/common_env.sh
+source after_break/ablation_2_attn_pool/pragya/env.sh
+
+RUN_DIR="$ABL2_STAGE1_HIER_DIR"
+mkdir -p "$RUN_DIR"
+ls -lt "$RUN_DIR"/*.ckpt 2>/dev/null | head || echo "(no ckpt yet — fresh run)"
+
+pbs_banner "Ablation-2 Stage 1 hier attn (max $ABL2_MAX_EPOCHS ep, ES $ABL2_ES_PATIENCE)"
+"$JOINT_PYTHON" -u diffcsp/run.py \
+  --config-dir "$SEQ_CONF_DIR" \
+  data=odac_nle150_joint \
+  model=ab1_stage1_n_hier_attn \
+  model.n_min=1 \
+  model.n_max=150 \
+  model.pool=attn \
+  expname="${ABL2_TAG}-stage1_n_hier_attn" \
+  "$(hydra_path_override hydra.run.dir "$RUN_DIR")" \
+  data.datamodule.batch_size.train=64 \
+  data.datamodule.batch_size.val=64 \
+  data.datamodule.batch_size.test=64 \
+  data.datamodule.num_workers.train=8 \
+  data.datamodule.num_workers.val=4 \
+  data.datamodule.num_workers.test=4 \
+  data.train_max_epochs="$ABL2_MAX_EPOCHS" \
+  data.early_stopping_patience="$ABL2_ES_PATIENCE" \
+  train.early_stopping.verbose=true \
+  train.model_checkpoints.save_last=true \
+  train.pl_trainer.devices=1 \
+  train.pl_trainer.max_epochs="$ABL2_MAX_EPOCHS" \
+  train.pl_trainer.gradient_clip_val=1.0 \
+  train.pl_trainer.gradient_clip_algorithm=norm \
+  data.preprocess_workers=16 \
+  'logging.epoch_summary.metrics=[loss,n_loss,n_nll,n_cat_loss,n_cat_accuracy,n_accuracy,n_accuracy_oracle_cat,kld_loss,beta]' \
+  logging.wandb.mode="$WANDB_MODE" \
+  logging.wandb.group="${ABL2_TAG}" \
+  logging.wandb.name=ab2-stage1-hier-attn-es${ABL2_ES_PATIENCE}
+status=$?
+if [ $status -ne 0 ]; then
+    echo "Stage 1 hier attn exited $status — resubmit to resume from last.ckpt"
+    exit $status
+fi
+
+pbs_banner "Stage 1 hier attn: fit latent_stats.pt"
+"$JOINT_PYTHON" -u after_break/scripts/fit_latent_stats.py --run-dir "$RUN_DIR" || exit 1
+
+pbs_banner "Ablation-2 Stage 1 hier attn done"
+ls -lt "$RUN_DIR" | head

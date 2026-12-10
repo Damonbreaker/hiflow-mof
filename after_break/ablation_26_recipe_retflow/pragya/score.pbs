@@ -1,0 +1,52 @@
+#!/bin/bash
+#PBS -N ab26_score
+#PBS -P ai4sus.spons
+#PBS -q standard_ext
+#PBS -l walltime=08:00:00
+#PBS -l select=1:ncpus=8:ngpus=1:mem=64gb
+#PBS -j oe
+#PBS -o after_break/ablation_26_recipe_retflow/logs/score.log
+
+cd "${PBS_O_WORKDIR:-$PWD}"
+source pragya/common_env.sh
+source after_break/ablation_26_recipe_retflow/pragya/env.sh
+
+SEL="$ABL20_CRITIC_BACKBONE"
+SEL_DIR="$ABL20_CRITIC_DIR"
+if ! compgen -G "$SEL_DIR"'/epoch=*.ckpt' >/dev/null; then
+    FALLBACK="$HYDRA_JOBS/singlerun/ablation_20_${ABL20_NAME}/critic_${SEL}"
+    if compgen -G "$FALLBACK"'/epoch=*.ckpt' >/dev/null; then
+        SEL_DIR="$FALLBACK"
+        echo "using Ab20 critic: $SEL_DIR"
+    else
+        echo "No critic checkpoint in $SEL_DIR or $FALLBACK"
+        echo "Train Ab20 critic first, or skip score."
+        exit 1
+    fi
+fi
+
+QUERY_CSV="${QUERY_CSV:-$ABL20_DATA_ROOT/queries_test_recipe.csv}"
+SUFFIX="${GEN_SUFFIX:-_recipe}"
+LABEL_ARGS=(--labels "$ABL20_LABELS" --property "$ABL20_PROP" --train-csv "$ABL20_DATA_ROOT/train.csv")
+
+shopt -s nullglob
+for D in "$ABL20_STAGE3_DIR"/gen_g*"${SUFFIX}"; do
+    [ -f "$D/eval_gen.pt" ] || continue
+    pbs_banner "Ab26 score $(basename "$D")"
+    "$JOINT_PYTHON" -u after_break/ablation_20_property_flow/score_generated.py \
+        --critic-run-dir "$SEL_DIR" \
+        --gen-dir "$D" --cloud "$ABL20_CLOUD" --query-csv "$QUERY_CSV" \
+        "${LABEL_ARGS[@]}" \
+        --out "$D/scores_recipe.json" || echo "scoring failed for $D"
+done
+
+EPS=0.1
+case "$ABL20_PROP" in eads_*) EPS=0.05 ;; esac
+if [ -f after_break/ablation_20_property_flow/summarize_beats.py ]; then
+    "$JOINT_PYTHON" -u after_break/ablation_20_property_flow/summarize_beats.py \
+        --stage3-dir "$ABL20_STAGE3_DIR" \
+        --gen-glob "gen_g*${SUFFIX}" \
+        --eps "$EPS" --protocol "recipe_nearest_start" --property "$ABL20_PROP" \
+        --out "$ABL26_ROOT/BEATS_RECIPE_${ABL20_NAME}.json" || true
+fi
+pbs_banner "Ablation-26 score done"

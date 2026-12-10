@@ -1,0 +1,15 @@
+# Ablation 7 Stage 2 on MP-20. Same energy-conditioned composition and lattice
+# heads. Total energy is formation_energy_per_atom * N on the MP-20 train cache
+# (mean -14.954388618469 eV, sample std 16.469409942627). The count head trains
+# because this dataset has no ablation-1 Stage 1 checkpoint. It does not read
+# the energy features.
+defaults:
+  - ab7_stage2_energy
+  - _self_
+
+n_min: 1
+n_max: 20
+cost_natom: 1.0
+freeze_n_head: false
+energy_total_mean: -14.954388618469
+energy_total_std: 16.469409942627

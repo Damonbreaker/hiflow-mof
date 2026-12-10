@@ -1,0 +1,20 @@
+#!/bin/bash
+#PBS -N odac_seqA_cif
+#PBS -P ai4sus.spons
+#PBS -q standard
+#PBS -l walltime=00:30:00
+#PBS -l select=1:ncpus=8:ngpus=1
+#PBS -j oe
+#PBS -o after_break/logs/odac_nle150_seq_partA_cif.log
+#
+# Part A starting structures as CIFs (+ contact sheets) in
+# $SEQ_PARTA_RUN_DIR/partA_structures/{prior,recon} (qsub from the pipeline root).
+# EXPORT_EXTRA is appended to the script arguments (e.g. "--num-recon 20").
+
+cd "${PBS_O_WORKDIR:-$PWD}"
+source pragya/common_env.sh
+source after_break/pragya/seq_env.sh
+
+pbs_banner "Seq Part A: export starting structures"
+"$JOINT_PYTHON" -u after_break/scripts/export_prior_structures.py \
+    --run-dir "$SEQ_PARTA_RUN_DIR" --png ${EXPORT_EXTRA:-}

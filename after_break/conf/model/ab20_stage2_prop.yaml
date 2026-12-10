@@ -1,0 +1,10 @@
+# Ablation 20 Stage 2. Ablation 7 Stage 2 with the scalar condition being a
+# per-MOF property y (standardized with the label mean/std, set from
+# property_stats.json by the PBS scripts) instead of total energy.
+defaults:
+  - ab7_stage2_energy
+  - _self_
+
+# Overridden per property: model.energy_total_mean / model.energy_total_std.
+energy_total_mean: 0.0
+energy_total_std: 1.0

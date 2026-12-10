@@ -1,0 +1,26 @@
+#!/bin/bash
+#PBS -N ab20_prep
+#PBS -P ai4sus.spons
+#PBS -q standard_ext
+#PBS -l walltime=02:00:00
+#PBS -l select=1:ncpus=8:mem=32gb
+#PBS -j oe
+#PBS -o after_break/ablation_20_property_flow/logs/prep_data.log
+#
+# CSVs with the per-MOF label (carrier column y/natoms) + query CSVs + label
+# stats. Needs labels/mof_labels.csv (build_property_labels.py output, scp'd up).
+
+cd "${PBS_O_WORKDIR:-$PWD}"
+source pragya/common_env.sh
+source after_break/ablation_20_property_flow/pragya/env.sh
+
+test -f "$ABL20_LABELS" || { echo "Missing $ABL20_LABELS"; exit 1; }
+FLAGS=()
+[ "$ABL20_FD" = "1" ] && FLAGS+=(--family-disjoint)
+pbs_banner "Ablation-20 dataset ($ABL20_NAME)"
+"$JOINT_PYTHON" -u after_break/ablation_20_property_flow/make_property_dataset.py \
+    --src-root "$ABL20_SRC_ROOT" --labels "$ABL20_LABELS" \
+    --property "$ABL20_PROP" --out-root "$ABL20_DATA_ROOT" \
+    --missing "$ABL20_MISSING" "${FLAGS[@]}"
+test -f "$ABL20_DATA_ROOT/property_stats.json" || exit 1
+pbs_banner "Ablation-20 dataset done"

@@ -1,0 +1,85 @@
+#!/bin/bash
+#PBS -N ab7mp_s2
+#PBS -P ai4sus.spons
+#PBS -q standard_ext
+#PBS -l walltime=48:00:00
+#PBS -l select=1:ncpus=16:ngpus=1
+#PBS -j oe
+#PBS -o after_break/ablation_7_mp20/logs/stage2_energy.log
+#
+# Ablation 7 Stage 2 on MP-20. Composition and lattice see 50 Gaussians of
+# formation_energy_per_atom * N. The count head trains here because MP-20 has
+# no ablation-1 Stage 1 checkpoint. Energy is not an input to the count head.
+# qsub from the pipeline root. Resubmit to resume from last.ckpt.
+
+cd "${PBS_O_WORKDIR:-$PWD}"
+source pragya/common_env.sh
+source after_break/ablation_7_mp20/pragya/env.sh
+export_joint_uma_embed_paths mp_20
+
+for split in train val test; do
+    test -f "$UMA_EMBEDDINGS_ROOT/mp_20/${split}_uma_l012.pt" || {
+        echo "Missing $UMA_EMBEDDINGS_ROOT/mp_20/${split}_uma_l012.pt"
+        exit 1
+    }
+done
+test -f "$ABL7MP_DATA/train.pt" || { echo "Missing $ABL7MP_DATA/train.pt"; exit 1; }
+
+read -r ABL7MP_ENERGY_MEAN ABL7MP_ENERGY_STD < <("$JOINT_PYTHON" - << PY
+import torch
+rows = torch.load("$ABL7MP_DATA/train.pt", map_location="cpu", weights_only=False)
+energy = torch.tensor([
+    float(row["formation_energy_per_atom"]) * int(row["graph_arrays"][6])
+    for row in rows
+])
+print(f"{float(energy.mean()):.12f} {float(energy.std()):.12f}")
+PY
+)
+export ABL7MP_ENERGY_MEAN ABL7MP_ENERGY_STD
+echo "MP-20 total-energy mean=$ABL7MP_ENERGY_MEAN std=$ABL7MP_ENERGY_STD"
+
+mkdir -p "$ABL7MP_STAGE2_DIR"
+unset ABL1_LOAD_INIT
+if [ -f "$ABL7MP_STAGE2_DIR/last.ckpt" ]; then
+    unset JOINT_FORCE_NEW_RUN FORCE_NEW_RUN
+    echo "Resuming Stage 2 from $ABL7MP_STAGE2_DIR/last.ckpt"
+else
+    export JOINT_FORCE_NEW_RUN=1
+    echo "Fresh Stage 2"
+fi
+
+pbs_banner "Ablation-7 MP-20 Stage 2"
+"$JOINT_PYTHON" -u diffcsp/run.py \
+  --config-dir "$SEQ_CONF_DIR" \
+  data=mp_20_joint \
+  model=ab7mp_stage2_energy \
+  model.energy_total_mean="$ABL7MP_ENERGY_MEAN" \
+  model.energy_total_std="$ABL7MP_ENERGY_STD" \
+  expname="${ABL7MP_TAG}-stage2_energy" \
+  "$(hydra_path_override hydra.run.dir "$ABL7MP_STAGE2_DIR")" \
+  data.datamodule.batch_size.train=64 \
+  data.datamodule.batch_size.val=64 \
+  data.datamodule.batch_size.test=64 \
+  data.datamodule.num_workers.train=8 \
+  data.datamodule.num_workers.val=4 \
+  data.datamodule.num_workers.test=4 \
+  data.train_max_epochs="$ABL7MP_MAX_EPOCHS" \
+  data.early_stopping_patience="$ABL7MP_ES_PATIENCE" \
+  train.early_stopping.verbose=true \
+  train.model_checkpoints.save_last=true \
+  train.pl_trainer.devices=1 \
+  train.pl_trainer.max_epochs="$ABL7MP_MAX_EPOCHS" \
+  train.pl_trainer.gradient_clip_val=1.0 \
+  train.pl_trainer.gradient_clip_algorithm=norm \
+  data.preprocess_workers=16 \
+  'logging.epoch_summary.metrics=[loss,n_loss,n_accuracy,lattice_loss,composition_loss,kld_loss,composition_top1,lattice_mae_lengths,lattice_mae_angles]' \
+  logging.wandb.mode="$WANDB_MODE" \
+  logging.wandb.group="${ABL7MP_TAG}" \
+  logging.wandb.name=ab7mp-stage2
+status=$?
+if [ $status -ne 0 ]; then
+    echo "Stage 2 exited $status"
+    exit $status
+fi
+"$JOINT_PYTHON" -u after_break/scripts/fit_latent_stats.py --run-dir "$ABL7MP_STAGE2_DIR" || exit 1
+pbs_banner "Ablation-7 MP-20 Stage 2 done"

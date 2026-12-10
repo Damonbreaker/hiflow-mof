@@ -1,0 +1,37 @@
+#!/bin/bash
+#PBS -N ab8_prepare
+#PBS -P ai4sus.spons
+#PBS -q standard_ext
+#PBS -l walltime=48:00:00
+#PBS -l select=1:ncpus=8:ngpus=1
+#PBS -j oe
+#PBS -o after_break/ablation_8_gt150/logs/prepare.log
+#
+# Build N>150 CSVs from the frame index, then pack the existing per-file
+# UMA embeddings. No new UMA forward. Does not write ablation 6 or 7 dirs.
+# Resubmit to continue: finished splits are skipped via *.done sidecars.
+
+cd "${PBS_O_WORKDIR:-$PWD}"
+source pragya/common_env.sh
+source after_break/ablation_8_gt150/pragya/env.sh
+
+test -f "$ABL8_INDEX/train.csv" || { echo "Missing $ABL8_INDEX/train.csv"; exit 1; }
+test -d "$ABL8_XYZ_ROOT" || { echo "XYZ root missing: $ABL8_XYZ_ROOT"; exit 1; }
+test -d "$ABL8_UMA_PERFILE" || { echo "Per-file UMA root missing: $ABL8_UMA_PERFILE"; exit 1; }
+
+pbs_banner "Ablation-8 CSVs (N>150, MOF-disjoint)"
+"$JOINT_PYTHON" -u after_break/scripts/build_odac_gt150_csvs.py \
+    --index-dir "$ABL8_INDEX" \
+    --data-root "$ABL8_XYZ_ROOT" \
+    --out-dir "$ABL8_DATA" \
+    --workers 8
+
+pbs_banner "Ablation-8 pack existing UMA node embeddings"
+"$JOINT_PYTHON" -u after_break/scripts/pack_odac_gt150_uma.py \
+    --csv-dir "$ABL8_DATA" \
+    --uma-root "$ABL8_UMA_PERFILE" \
+    --out-dir "$ABL8_EMBED"
+
+pbs_banner "Ablation-8 prepare done"
+ls -lh "$ABL8_DATA"/*.csv "$ABL8_EMBED"/*.pt
+date

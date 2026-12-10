@@ -1,0 +1,24 @@
+#!/bin/bash
+#PBS -N ms_mrg_cpu
+#PBS -P ai4sus.spons
+#PBS -q standard_ext
+#PBS -l walltime=00:30:00
+#PBS -l select=1:ncpus=2:mem=16gb
+#PBS -j oe
+#PBS -o after_break/ablation_30_dual_enc_jepa/logs/ms_mrg_cpu.log
+# CPU only. Merge the generation shards (<pred>.shard{i}of{S}.csv) into <pred>.csv + _candidates.csv + _gen_stats.json.
+cd "${PBS_O_WORKDIR:-$PWD}"
+export PYTHONPATH="$PWD/after_break/ablation_30_dual_enc_jepa${PYTHONPATH:+:$PYTHONPATH}"
+source pragya/common_env.sh
+source after_break/ablation_30_dual_enc_jepa/pragya/env_staged.sh
+PY="${ABL30_PYTHON:-$JOINT_PYTHON}"
+PRED_OUT="${MS_PRED:?MS_PRED unset}"
+S="${MS_NSHARDS:?MS_NSHARDS unset}"
+export OMP_NUM_THREADS=2
+pbs_banner "merge $S generation shards -> $PRED_OUT"
+"$PY" -u after_break/ablation_30_dual_enc_jepa/merge_gen_shards.py --out "$PRED_OUT" --num-shards "$S" \
+  ${MS_EXPECT_QUERIES:+--expect-queries "$MS_EXPECT_QUERIES"}
+RC=$?
+CANDS="${PRED_OUT%.csv}_candidates.csv"
+[ "$RC" -eq 0 ] && [ -s "$CANDS" ] || { echo "FATAL: merge failed rc=$RC"; exit 1; }
+pbs_banner "merge done -> $CANDS"

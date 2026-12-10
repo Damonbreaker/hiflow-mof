@@ -1,0 +1,383 @@
+{
+  "code_audit": {
+    "node_features": {
+      "atom_type": "nn.Embedding(101, hidden) on integer Z (categorical, hard lookup)",
+      "other_node_inputs": [
+        "halo flag embedding (2)",
+        "chunk-kind embedding (3: metal/linker/guest)",
+        "sinusoidal time",
+        "y* MLP + learned null (CFG)"
+      ],
+      "edge_features": "RBF(24) of |r_ij| (r_cut 4.5 A); no raw coordinates -> E(3)-equivariant velocity",
+      "atom_type_is_output": "vel head returns ONE scalar per directed pair -> (B,N,3) coordinates only; no type head"
+    },
+    "training_pair": {
+      "x1": "ARC chunk coordinates (HaloChunkDataset 'x'), halo = true ARC neighbours",
+      "x0": "make_x0(x1): rotation<=max_rot_deg about centroid + rigid shift N(0,shift_sigma) + zero-mean jitter sigma~U(0,sigma_local_max)",
+      "x0_uses_PORMake": false,
+      "pair_type": "(noisy_relaxed -> relaxed)  i.e. synthetic strain of the ARC geometry; NOT (PORMake -> relaxed)",
+      "z_in_training": "single tensor batch['z'] is fed to the network for both x0 and x1 (types are never corrupted or predicted)",
+      "make_x0_touches_z": false,
+      "data_source": "build_halo_cache.py: ARC CSV cif TEXT (data/arc_co2_wc_mean_fd/train.csv), re-decomposed by sbu.decompose; true types, true halos",
+      "inference_gap": "at inference the halo / active atoms are PORMake atoms, i.e. a distribution shift never seen in training (documented in ablation_32 README 'Known limits')"
+    },
+    "ast_confirms": {
+      "halo_data_collate_keys": [
+        "is_halo",
+        "kind",
+        "n_active",
+        "valid",
+        "x",
+        "y",
+        "z"
+      ],
+      "cache_has_atom_type_targets": "no: sample_dict stores z (int16) once; hz for halo"
+    },
+    "paper_shcf_recipe": {
+      "tag": "ablation_32_abl_no_strain_prior",
+      "train_flags": "--shift-sigma 0 --max-rot-deg 0 --p-clean-internal 0 --sigma-local-max 0.12 --center-cfm",
+      "consequence": "x0 = x1 + zero-mean jitter sigma~U(0,0.12 A) per chunk, NO rotation / rigid shift, centred L_cfm -> pure internal-strain denoiser of ARC geometry"
+    },
+    "runtime_probe": {
+      "network_z_equals_batch_z": true,
+      "atom_emb_rows": 101,
+      "n_params": 25281
+    }
+  },
+  "census": {
+    "arc_train_sample": {
+      "name": "ARC-MOF train split, seeded random sample (n=2000/2000)",
+      "n_structures": 2000,
+      "total_atoms": 291494,
+      "atoms_per_cell_median": 96.0,
+      "metal_elements": {
+        "by_atom_share": {
+          "Zn": 0.4589,
+          "Cu": 0.3932,
+          "Fe": 0.0856,
+          "V": 0.0501,
+          "Cd": 0.0066,
+          "Co": 0.0046,
+          "Ni": 0.0005,
+          "Mn": 0.0005
+        },
+        "by_mof_presence": {
+          "Zn": 0.478,
+          "Cu": 0.28,
+          "Fe": 0.1745,
+          "V": 0.0525,
+          "Co": 0.0075,
+          "Cd": 0.0065,
+          "Ni": 0.0005,
+          "Mn": 0.0005
+        }
+      },
+      "exchangeable_families": {
+        "M2+ {Zn,Cu,Co,Ni,Mg,Mn,Cd}": {
+          "mofs_with_member": 0.773,
+          "share_of_metal_atoms": 0.8643,
+          "share_of_all_atoms": 0.02425,
+          "members": {
+            "Zn": 0.4589,
+            "Cu": 0.3932,
+            "Co": 0.0046,
+            "Ni": 0.0005,
+            "Mg": 0.0,
+            "Mn": 0.0005,
+            "Cd": 0.0066
+          }
+        },
+        "M3+ {Fe,Al,Cr,V,Sc,In}": {
+          "mofs_with_member": 0.227,
+          "share_of_metal_atoms": 0.1357,
+          "share_of_all_atoms": 0.00381,
+          "members": {
+            "Fe": 0.0856,
+            "Al": 0.0,
+            "Cr": 0.0,
+            "V": 0.0501,
+            "Sc": 0.0,
+            "In": 0.0
+          }
+        },
+        "metals_outside_both_families": {
+          "mofs_with_member": 0.0,
+          "share_of_metal_atoms": 0.0
+        },
+        "mofs_with_any_exchangeable_metal": 1.0,
+        "mofs_with_mixed_metal_types": 0.0
+      },
+      "atom_class_fraction_pooled": {
+        "pin": 0.67576,
+        "metal_M2": 0.02425,
+        "metal_M3": 0.00381,
+        "metal_other": 0.0,
+        "term_H_on_C": 0.27428,
+        "term_X_on_C": 0.01032,
+        "term_on_heteroatom": 0.01159
+      },
+      "atom_class_fraction_per_mof_median": {
+        "pin": 0.68344,
+        "metal_M2": 0.024,
+        "metal_M3": 0.0,
+        "metal_other": 0.0,
+        "term_H_on_C": 0.26923,
+        "term_X_on_C": 0.0,
+        "term_on_heteroatom": 0.0
+      },
+      "terminal_monovalent_on_carbon": {
+        "pooled_fraction_of_atoms": 0.2846,
+        "per_mof_median_fraction": 0.2776,
+        "composition": {
+          "H": 0.96374,
+          "F": 0.01911,
+          "Cl": 0.01365,
+          "Br": 0.00351
+        },
+        "mofs_with_any_terminal_halogen_on_C": 0.167
+      },
+      "terminal_monovalent_on_heteroatom_PINNED": {
+        "pooled_fraction_of_atoms": 0.01159,
+        "parent_element_share": {
+          "N": 0.6621,
+          "O": 0.3379
+        }
+      },
+      "mutable_total": {
+        "pooled_fraction_of_atoms": 0.31266,
+        "per_mof_median_fraction": 0.30769,
+        "per_mof_p90_fraction": 0.39069,
+        "pinned_backbone_fraction_pooled": 0.68734
+      },
+      "shcf_coverage": {
+        "n_structures_with_sbu": 2000,
+        "metal_atoms_single_atom_SBU(not_flowed_by_SHCF)": 0.5074,
+        "metal_atoms_in_flowed_chunks": 0.4926,
+        "metal_atoms_in_oversized_chunks(>40)": 0.0,
+        "mutable_atoms_reachable_by_SHCF_chunks": 0.541,
+        "note": "a joint (A,X) stage must also include n==1 metals (--include-single-metals) or those metal sites can never be swapped"
+      }
+    },
+    "strict_novel_pormake_sample": {
+      "name": "strictly-novel PORMake builds (shared_cache; 10161 available locally), seeded sample n=600",
+      "n_structures": 600,
+      "total_atoms": 243101,
+      "atoms_per_cell_median": 300.0,
+      "metal_elements": {
+        "by_atom_share": {
+          "Zn": 0.4789,
+          "Cu": 0.3436,
+          "Fe": 0.0885,
+          "Co": 0.0871,
+          "Ni": 0.001,
+          "Cd": 0.001
+        },
+        "by_mof_presence": {
+          "Zn": 0.38,
+          "Cu": 0.2717,
+          "Fe": 0.2333,
+          "Co": 0.1117,
+          "Ni": 0.0017,
+          "Cd": 0.0017
+        }
+      },
+      "exchangeable_families": {
+        "M2+ {Zn,Cu,Co,Ni,Mg,Mn,Cd}": {
+          "mofs_with_member": 0.7667,
+          "share_of_metal_atoms": 0.9115,
+          "share_of_all_atoms": 0.03093,
+          "members": {
+            "Zn": 0.4789,
+            "Cu": 0.3436,
+            "Co": 0.0871,
+            "Ni": 0.001,
+            "Mg": 0.0,
+            "Mn": 0.0,
+            "Cd": 0.001
+          }
+        },
+        "M3+ {Fe,Al,Cr,V,Sc,In}": {
+          "mofs_with_member": 0.2333,
+          "share_of_metal_atoms": 0.0885,
+          "share_of_all_atoms": 0.003,
+          "members": {
+            "Fe": 0.0885,
+            "Al": 0.0,
+            "Cr": 0.0,
+            "V": 0.0,
+            "Sc": 0.0,
+            "In": 0.0
+          }
+        },
+        "metals_outside_both_families": {
+          "mofs_with_member": 0.0,
+          "share_of_metal_atoms": 0.0
+        },
+        "mofs_with_any_exchangeable_metal": 1.0,
+        "mofs_with_mixed_metal_types": 0.0
+      },
+      "atom_class_fraction_pooled": {
+        "pin": 0.69266,
+        "metal_M2": 0.03093,
+        "metal_M3": 0.003,
+        "metal_other": 0.0,
+        "term_H_on_C": 0.27287,
+        "term_X_on_C": 5e-05,
+        "term_on_heteroatom": 0.0005
+      },
+      "atom_class_fraction_per_mof_median": {
+        "pin": 0.68966,
+        "metal_M2": 0.03077,
+        "metal_M3": 0.0,
+        "metal_other": 0.0,
+        "term_H_on_C": 0.27586,
+        "term_X_on_C": 0.0,
+        "term_on_heteroatom": 0.0
+      },
+      "terminal_monovalent_on_carbon": {
+        "pooled_fraction_of_atoms": 0.27291,
+        "per_mof_median_fraction": 0.27586,
+        "composition": {
+          "H": 0.99983,
+          "F": 0.00017,
+          "Cl": 0.0,
+          "Br": 0.0
+        },
+        "mofs_with_any_terminal_halogen_on_C": 0.0017
+      },
+      "terminal_monovalent_on_heteroatom_PINNED": {
+        "pooled_fraction_of_atoms": 0.0005,
+        "parent_element_share": {
+          "N": 0.8525,
+          "O": 0.1475
+        }
+      },
+      "mutable_total": {
+        "pooled_fraction_of_atoms": 0.30684,
+        "per_mof_median_fraction": 0.31034,
+        "per_mof_p90_fraction": 0.3715,
+        "pinned_backbone_fraction_pooled": 0.69316
+      },
+      "shcf_coverage": {
+        "n_structures_with_sbu": 600,
+        "metal_atoms_single_atom_SBU(not_flowed_by_SHCF)": 0.5093,
+        "metal_atoms_in_flowed_chunks": 0.4907,
+        "metal_atoms_in_oversized_chunks(>40)": 0.0,
+        "mutable_atoms_reachable_by_SHCF_chunks": 0.7608,
+        "note": "a joint (A,X) stage must also include n==1 metals (--include-single-metals) or those metal sites can never be swapped"
+      }
+    },
+    "strict_novel_pormake_first60_proxy": {
+      "name": "first 60 of the seeded novel sample (proxy panel size)",
+      "n_structures": 60,
+      "total_atoms": 23418,
+      "atoms_per_cell_median": 283.0,
+      "metal_elements": {
+        "by_atom_share": {
+          "Zn": 0.6059,
+          "Cu": 0.1995,
+          "Fe": 0.1108,
+          "Co": 0.0739,
+          "Ni": 0.0099
+        },
+        "by_mof_presence": {
+          "Zn": 0.4667,
+          "Fe": 0.2333,
+          "Cu": 0.1833,
+          "Co": 0.1,
+          "Ni": 0.0167
+        }
+      },
+      "exchangeable_families": {
+        "M2+ {Zn,Cu,Co,Ni,Mg,Mn,Cd}": {
+          "mofs_with_member": 0.7667,
+          "share_of_metal_atoms": 0.8892,
+          "share_of_all_atoms": 0.03083,
+          "members": {
+            "Zn": 0.6059,
+            "Cu": 0.1995,
+            "Co": 0.0739,
+            "Ni": 0.0099,
+            "Mg": 0.0,
+            "Mn": 0.0,
+            "Cd": 0.0
+          }
+        },
+        "M3+ {Fe,Al,Cr,V,Sc,In}": {
+          "mofs_with_member": 0.2333,
+          "share_of_metal_atoms": 0.1108,
+          "share_of_all_atoms": 0.00384,
+          "members": {
+            "Fe": 0.1108,
+            "Al": 0.0,
+            "Cr": 0.0,
+            "V": 0.0,
+            "Sc": 0.0,
+            "In": 0.0
+          }
+        },
+        "metals_outside_both_families": {
+          "mofs_with_member": 0.0,
+          "share_of_metal_atoms": 0.0
+        },
+        "mofs_with_any_exchangeable_metal": 1.0,
+        "mofs_with_mixed_metal_types": 0.0
+      },
+      "atom_class_fraction_pooled": {
+        "pin": 0.68874,
+        "metal_M2": 0.03083,
+        "metal_M3": 0.00384,
+        "metal_other": 0.0,
+        "term_H_on_C": 0.2765,
+        "term_X_on_C": 0.0,
+        "term_on_heteroatom": 9e-05
+      },
+      "atom_class_fraction_per_mof_median": {
+        "pin": 0.6893,
+        "metal_M2": 0.03043,
+        "metal_M3": 0.0,
+        "metal_other": 0.0,
+        "term_H_on_C": 0.27358,
+        "term_X_on_C": 0.0,
+        "term_on_heteroatom": 0.0
+      },
+      "terminal_monovalent_on_carbon": {
+        "pooled_fraction_of_atoms": 0.2765,
+        "per_mof_median_fraction": 0.27358,
+        "composition": {
+          "H": 1.0,
+          "F": 0.0,
+          "Cl": 0.0,
+          "Br": 0.0
+        },
+        "mofs_with_any_terminal_halogen_on_C": 0.0
+      },
+      "terminal_monovalent_on_heteroatom_PINNED": {
+        "pooled_fraction_of_atoms": 9e-05,
+        "parent_element_share": {
+          "O": 1.0
+        }
+      },
+      "mutable_total": {
+        "pooled_fraction_of_atoms": 0.31117,
+        "per_mof_median_fraction": 0.3107,
+        "per_mof_p90_fraction": 0.35754,
+        "pinned_backbone_fraction_pooled": 0.68883
+      },
+      "shcf_coverage": {
+        "n_structures_with_sbu": 60,
+        "metal_atoms_single_atom_SBU(not_flowed_by_SHCF)": 0.64,
+        "metal_atoms_in_flowed_chunks": 0.36,
+        "metal_atoms_in_oversized_chunks(>40)": 0.0,
+        "mutable_atoms_reachable_by_SHCF_chunks": 0.788,
+        "note": "a joint (A,X) stage must also include n==1 metals (--include-single-metals) or those metal sites can never be swapped"
+      }
+    }
+  },
+  "protected_files_check": {
+    "n_protected": 8,
+    "n_present": 8,
+    "changed": [],
+    "ok": true
+  }
+}

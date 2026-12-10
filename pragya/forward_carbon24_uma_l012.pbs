@@ -1,0 +1,83 @@
+#!/bin/bash
+#PBS -N carbon24_uma_fwd
+#PBS -P ai4sus.spons
+#PBS -q standard
+#PBS -l walltime=24:00:00
+#PBS -l select=1:ncpus=8:ngpus=1
+#PBS -j oe
+#PBS -o carbon24_uma_forward_l012.log
+
+set -euo pipefail
+
+echo "================ CARBON-24 UMA FORWARD (L0+L1+L2) STARTED ================"
+date
+hostname
+
+PROJECT_DIR="${PROJECT_DIR:-$PBS_O_WORKDIR}"
+cd "$PROJECT_DIR"
+
+if [ -f .env ]; then
+    set -a
+    source .env
+    set +a
+fi
+
+export PROJECT_ROOT="$PROJECT_DIR"
+export PYTHONPATH="$PROJECT_ROOT:${PYTHONPATH:-}"
+export PYTHONUNBUFFERED=1
+export HYDRA_JOBS="${HYDRA_JOBS:-$PROJECT_ROOT/hydra}"
+export FAIRCHEM_CACHE_DIR="${FAIRCHEM_CACHE_DIR:-$HOME/~scratch/huggingface/fairchem_cache}"
+export HF_HUB_OFFLINE="${HF_HUB_OFFLINE:-1}"
+
+mkdir -p "$HYDRA_JOBS"
+
+DEFAULT_PY="$HOME/~scratch/Jatin/Proj1/cdvae_reproduction/miniconda_cdvae_uma/bin/python"
+if [ -x "$PROJECT_ROOT/miniconda_cdvae_uma/bin/python" ]; then
+    DEFAULT_PY="$PROJECT_ROOT/miniconda_cdvae_uma/bin/python"
+fi
+PYTHON_BIN="${PYTHON_BIN:-$DEFAULT_PY}"
+FORWARD_BATCH_SIZE="${FORWARD_BATCH_SIZE:-4}"
+EMBED_BATCH_SIZE="${EMBED_BATCH_SIZE:-8}"
+
+if [ ! -x "$PYTHON_BIN" ]; then
+    echo "ERROR: Python environment not found at $PYTHON_BIN"
+    exit 1
+fi
+if [ -z "${UMA_CHECKPOINT:-}" ] || [ ! -f "$UMA_CHECKPOINT" ]; then
+    echo "ERROR: UMA_CHECKPOINT must point to the real uma-s-1p2 checkpoint."
+    exit 1
+fi
+if [ ! -f "$PROJECT_ROOT/data/carbon_24/train.csv" ]; then
+    echo "ERROR: missing data/carbon_24/train.csv under $PROJECT_ROOT"
+    exit 1
+fi
+
+echo "PROJECT_ROOT=$PROJECT_ROOT"
+echo "PYTHON_BIN=$PYTHON_BIN"
+echo "UMA_CHECKPOINT=$UMA_CHECKPOINT"
+echo "Hydra data config: carbon_24_joint"
+echo "FORWARD_BATCH_SIZE=$FORWARD_BATCH_SIZE EMBED_BATCH_SIZE=$EMBED_BATCH_SIZE"
+"$PYTHON_BIN" --version
+nvidia-smi
+
+echo ""
+echo "--- Step 1: CrystDataset + Batch (carbon_24_joint) ---"
+"$PYTHON_BIN" scripts/01_test_cryst_dataset.py data=carbon_24_joint
+
+echo ""
+echo "--- Step 2: UMA forward smoke test ($FORWARD_BATCH_SIZE crystals) ---"
+"$PYTHON_BIN" scripts/02_uma_forward.py \
+  data=carbon_24_joint \
+  --device cuda \
+  --batch-size "$FORWARD_BATCH_SIZE"
+
+echo ""
+echo "--- Step 3: save ALL embeddings ---"
+"$PYTHON_BIN" scripts/03_save_uma_embeddings.py \
+  data=carbon_24_joint \
+  --device cuda \
+  --batch-size "$EMBED_BATCH_SIZE" \
+  --overwrite
+
+echo "================ CARBON-24 UMA FORWARD (L0+L1+L2) FINISHED ================"
+date

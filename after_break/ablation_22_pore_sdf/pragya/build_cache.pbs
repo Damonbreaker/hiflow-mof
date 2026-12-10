@@ -1,0 +1,21 @@
+#!/bin/bash
+#PBS -N ab22_cache
+#PBS -P ai4sus.spons
+#PBS -q standard_ext
+#PBS -l walltime=04:00:00
+#PBS -l select=1:ncpus=16:mem=48gb
+#PBS -j oe
+#PBS -o after_break/ablation_22_pore_sdf/logs/build_cache.log
+# SDF pore descriptors for train/val/test (CPU only).
+cd "${PBS_O_WORKDIR:-$PWD}"
+source pragya/common_env.sh
+source after_break/ablation_22_pore_sdf/pragya/env.sh
+pbs_banner "Ablation-22 pore cache"
+"$ABL22_PY" -c "import numpy, scipy, ase, pandas, torch; print('imports ok')"
+for split in train val test; do
+    [ -s "$ABL22_CACHE/pore_$split.pt" ] && [ "${FORCE:-0}" != "1" ] && { echo "skip $split (exists)"; continue; }
+    "$ABL22_PY" -u after_break/ablation_22_pore_sdf/build_pore_cache.py \
+        --csv "$ODAC_DATA_ROOT/$split.csv" --out "$ABL22_CACHE/pore_$split.pt" \
+        --workers 16 --frames-per-mof "$ABL22_FRAMES"
+done
+pbs_banner "Ablation-22 pore cache done"

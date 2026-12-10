@@ -1,0 +1,55 @@
+#!/bin/bash
+#PBS -N abl_hardflow
+#PBS -P ai4sus.spons
+#PBS -q standard
+#PBS -l walltime=00:25:00
+#PBS -l select=1:ncpus=4:ngpus=1:mem=24gb
+#PBS -j oe
+#PBS -m n
+#PBS -o after_break/paper_artifacts/logs/ablation_hardflow_ab32.log
+# Read-only HardFlow vs Ab32 ablation. Does NOT modify Flagship checkpoints
+# or assemble_bridge_* folders.
+cd "${PBS_O_WORKDIR:-$PWD}"
+case "$(hostname -s)" in login*) echo "FATAL: login node"; exit 2;; esac
+source pragya/common_env.sh
+source after_break/ablation_30_dual_enc_jepa/pragya/env_staged.sh
+A30=after_break/ablation_30_dual_enc_jepa
+A32=after_break/ablation_32_seq_phys_chunk_cfm
+PA=after_break/paper_artifacts
+export PYTHONPATH="$PWD/$A32:$PWD/$A30:$PWD/$PA${PYTHONPATH:+:$PYTHONPATH}"
+PY="${PAPER_PYTHON:-${ABL30_PYTHON:-$JOINT_PYTHON}}"
+BRIDGE="${PAPER_BRIDGE_MS3ALL:-$PWD/$A30/results/assemble_bridge_co2_wc_ms3all_n64}"
+CKPT="${ABL32_CKPT:-${HYDRA_JOBS:-$PWD/hydra}/singlerun/ablation_32_abl_no_strain_prior/seq_phys_cfm.pt}"
+if [ ! -s "$CKPT" ]; then
+  CKPT="${HYDRA_JOBS:-$PWD/hydra}/singlerun/ablation_32_co2_wc_seq_phys/seq_phys_cfm.pt"
+fi
+OUT_JSON="$PWD/$PA/icml_baselines/ablation_hardflow_ab32.json"
+mkdir -p "$PA/logs" "$PWD/$PA/icml_baselines"
+
+test -x "$PY" || { echo "FATAL: bad python $PY"; exit 1; }
+test -s "$CKPT" || { echo "FATAL: Ab32 ckpt $CKPT"; exit 1; }
+test -d "$BRIDGE" || { echo "FATAL: bridge $BRIDGE"; exit 1; }
+
+DEV=cuda
+"$PY" - <<'PY' || DEV=cpu
+import torch, sys
+sys.exit(0 if torch.cuda.is_available() else 1)
+PY
+
+export OMP_NUM_THREADS=1 MKL_NUM_THREADS=1
+N_STRUCT="${HARDFLOW_N_STRUCT:-200}"
+pbs_banner "HardFlow Ab32 ablation device=$DEV ckpt=$CKPT n=$N_STRUCT"
+"$PY" -u "$PA/ablation_hardflow_ab32.py" \
+  --seed 0 \
+  --n-structures "$N_STRUCT" \
+  --n-steps 50 \
+  --n-passes 1 \
+  --d-min 0.85 \
+  --ckpt "$CKPT" \
+  --bridge-dir "$BRIDGE" \
+  --out-json "$OUT_JSON" \
+  --device "$DEV" || exit $?
+
+test -s "$OUT_JSON" || { echo "FATAL: missing $OUT_JSON"; exit 1; }
+pbs_banner "done -> $OUT_JSON"
+ls -lh "$OUT_JSON"

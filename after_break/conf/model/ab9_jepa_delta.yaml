@@ -1,0 +1,32 @@
+# Shared Stage-2 architecture for the neighbor-code predictor.
+# The four ablation configs set the loss costs and the ΔN head.
+# Lattice and composition are applied twice: once on the predicted code
+# (the generation path) and once on the true code (so KL cannot erase it).
+_target_: after_break.jepa_prior.JEPANeighborPrior
+
+latent_dim: 384
+node_feature_dim: 384
+hidden_dim: 384
+fc_num_layers: 1
+normalize_uma_input: false
+
+delta_min: -30
+delta_max: 30
+cost_latent: 1.0
+beta: 0.01
+kl_warmup_epochs: 10
+normalize_bit_weights: true
+energy_n_basis: 50
+
+encode_num_atoms: false
+n_decode: sample
+init_ckpt: null
+freeze_n_head: false
+neighbor_table_path: null
+
+composition_metal_mode: sample
+composition_metal_topk: 3
+posterior_metal_mode: top1
+posterior_metal_topk: 1
+composition_min_quota: 1.5
+max_sane_loss: 1000.0

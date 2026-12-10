@@ -1,0 +1,39 @@
+# Ablation A3-soft: UMA mean + bitwise N + CrystalFlow soft type bridge.
+#
+# NaN on MPTS with paper β=0.01 / flow costs 1/1/1 (KLD ~70–90 then blow-up).
+# Costs match the known-stable Perov soft-type joint run
+# (joint_uma_global_flow_ablate_comp_soft_dng): stronger KL, milder lattice,
+# flow coord weighted like prior joint DNG.
+#
+# v5 stability (no logvar clamp / no KLD rewrite):
+#   - type_soft_temperature=4 + logit clip on detached type-source only
+#   - skip non-finite / exploding steps before logging
+#   - drop optimizer step on non-finite grads
+#
+# Composition + lattice live sources are detached into the flow (heads still
+# trained by their own CE/MSE). Type t=0 = soft composition→table after epoch 0.
+defaults:
+  - joint_uma_global_flow
+  - _self_
+
+pool: mean
+type_bridge: soft
+type_soft_temperature: 4.0
+type_soft_logit_clip: 20.0
+max_sane_loss: 500.0
+
+cost_natom: 0.5
+cost_lattice: 1.0
+cost_composition: 1.0
+beta: 0.1
+lambda_flow: 1.0
+
+flow:
+  cost_type: 1.0
+  cost_coord: 10.0
+  cost_lattice: 0.5
+  lattice_polar_sigma: 0.1
+  type_encoding: table
+  decoder:
+    pred_type: true
+    smooth: true

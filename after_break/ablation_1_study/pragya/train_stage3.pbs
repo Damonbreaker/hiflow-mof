@@ -1,0 +1,85 @@
+#!/bin/bash
+#PBS -N ab1_s3_flow
+#PBS -P ai4sus.spons
+#PBS -q standard_ext
+#PBS -l walltime=48:00:00
+#PBS -l select=1:ncpus=24:ngpus=4
+#PBS -j oe
+#PBS -o after_break/ablation_1_study/logs/stage3_flow.log
+#
+# Ablation-1 Stage 3: Part B flow. Prior = Stage 2.
+#   ABL1_N_MODE=flat|hier selects which Stage-2 / Stage-3 run dirs.
+# qsub from the pipeline root.
+
+cd "${PBS_O_WORKDIR:-$PWD}"
+source pragya/common_env.sh
+source after_break/ablation_1_study/pragya/env.sh
+
+ABL1_N_MODE="${ABL1_N_MODE:-flat}"
+case "$ABL1_N_MODE" in
+    flat)
+        PARTA_RUN_DIR="$ABL1_STAGE2_DIR"
+        RUN_DIR="$ABL1_STAGE3_DIR"
+        ;;
+    hier)
+        PARTA_RUN_DIR="$ABL1_STAGE2_HIER_DIR"
+        RUN_DIR="$ABL1_STAGE3_HIER_DIR"
+        ;;
+    *) echo "ABL1_N_MODE must be flat|hier, got $ABL1_N_MODE"; exit 1 ;;
+esac
+
+test -f "$PARTA_RUN_DIR/hparams.yaml" && test -f "$PARTA_RUN_DIR/lattice_scaler.pt" || {
+    echo "Stage 2 incomplete: $PARTA_RUN_DIR (need hparams.yaml + lattice_scaler.pt)"
+    exit 1
+}
+compgen -G "$PARTA_RUN_DIR"'/epoch=*.ckpt' >/dev/null || {
+    echo "No Stage-2 epoch=*.ckpt in $PARTA_RUN_DIR"
+    exit 1
+}
+echo "ABL1_N_MODE=$ABL1_N_MODE"
+echo "Part A prior (Stage 2):"
+ls -lt "$PARTA_RUN_DIR"/epoch=*.ckpt | head
+
+mkdir -p "$RUN_DIR"
+ls -lt "$RUN_DIR"/*.ckpt 2>/dev/null | head || echo "(no ckpt yet — fresh run)"
+
+BATCH="${PARTB_BATCH:-4}"
+NGPUS="${NGPUS:-4}"
+DDP_ARGS=(train.pl_trainer.devices="$NGPUS")
+if [ "$NGPUS" -gt 1 ]; then
+    DDP_ARGS+=(+train.pl_trainer.strategy=ddp_find_unused_parameters_true)
+    export NCCL_P2P_DISABLE="${NCCL_P2P_DISABLE:-1}"
+fi
+
+pbs_banner "Ablation-1 Stage 3 ($ABL1_N_MODE): Part B ($NGPUS GPU x batch $BATCH, max $ABL1_MAX_EPOCHS ep, ES $ABL1_ES_PATIENCE)"
+"$JOINT_PYTHON" -u diffcsp/run.py \
+  --config-dir "$SEQ_CONF_DIR" \
+  data=odac_nle150_joint \
+  model=seq_uma_flow_dng_ft \
+  model.flow.decoder.uma_trainable_blocks="${PARTB_UMA_BLOCKS:-2}" \
+  "$(hydra_path_override model.prior_run_dir "$PARTA_RUN_DIR")" \
+  expname="${ABL1_TAG}-stage3_flow-${ABL1_N_MODE}" \
+  "$(hydra_path_override hydra.run.dir "$RUN_DIR")" \
+  data.datamodule.batch_size.train="$BATCH" \
+  data.datamodule.batch_size.val="$BATCH" \
+  data.datamodule.batch_size.test="$BATCH" \
+  data.train_max_epochs="$ABL1_MAX_EPOCHS" \
+  data.early_stopping_patience="$ABL1_ES_PATIENCE" \
+  train.early_stopping.verbose=true \
+  train.model_checkpoints.save_last=true \
+  "${DDP_ARGS[@]}" \
+  train.pl_trainer.max_epochs="$ABL1_MAX_EPOCHS" \
+  train.pl_trainer.gradient_clip_val=1.0 \
+  train.pl_trainer.gradient_clip_algorithm=norm \
+  data.preprocess_workers=24 \
+  'logging.epoch_summary.metrics=[loss,flow_lattice_loss,flow_coord_loss,flow_type_loss,source_type_mismatch,nonfinite_skipped,repa_loss]' \
+  logging.wandb.mode="$WANDB_MODE" \
+  logging.wandb.group="${ABL1_TAG}" \
+  logging.wandb.name=ab1-stage3-${ABL1_N_MODE}-${NGPUS}gpu-es${ABL1_ES_PATIENCE} \
+  ${PARTB_EXTRA:-}
+status=$?
+if [ $status -ne 0 ]; then
+    echo "Stage 3 exited $status — resubmit to resume from last.ckpt"
+    exit $status
+fi
+pbs_banner "Ablation-1 Stage 3 ($ABL1_N_MODE) done"

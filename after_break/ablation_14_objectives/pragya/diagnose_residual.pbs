@@ -1,0 +1,57 @@
+#!/bin/bash
+#PBS -N ab14_resid
+#PBS -P ai4sus.spons
+#PBS -q standard
+#PBS -l walltime=02:00:00
+#PBS -l select=1:ncpus=4:mem=32gb
+#PBS -j oe
+#PBS -o after_break/ablation_14_objectives/logs/latent_energy_residual.log
+#
+# CPU diagnostic: residual between true and energy-neighbor latents vs energy.
+# Does not train. Does not overwrite neighbor tables or Stage 2/3 checkpoints.
+
+cd "${PBS_O_WORKDIR:-$PWD}"
+# common_env.sh exits if nvidia-smi fails; this job needs no GPU.
+nvidia-smi() { command nvidia-smi "$@" || true; }
+source pragya/common_env.sh
+unset -f nvidia-smi
+source after_break/ablation_14_objectives/pragya/env.sh
+source after_break/ablation_7_energy_cond/pragya/env.sh
+
+TABLE="${ABL14_TABLE}"
+CLOUD="${ABL7_CLOUD}"
+OUT_JSON="${OUT_JSON:-$ABL14_ROOT/logs/latent_energy_residual.json}"
+OUT_JSON_S2="${OUT_JSON_S2:-$ABL14_ROOT/logs/latent_energy_residual_stage2.json}"
+STAGE2_CKPT="${STAGE2_CKPT:-}"
+
+test -f "$TABLE" || { echo "Missing $TABLE"; exit 1; }
+test -f "$CLOUD" || { echo "Missing $CLOUD"; exit 1; }
+mkdir -p "$ABL14_ROOT/logs"
+
+if [ -z "$STAGE2_CKPT" ]; then
+    STAGE2_CKPT="$(abl7_best_ckpt "$ABL7_STAGE2_DIR" 2>/dev/null || true)"
+fi
+
+pbs_banner "Latent–energy residual diagnostic"
+echo "table : $TABLE"
+echo "cloud : $CLOUD"
+echo "out   : $OUT_JSON"
+
+"$JOINT_PYTHON" -u after_break/scripts/diagnose_latent_energy_residual.py \
+  --neighbor-table "$TABLE" \
+  --property-cloud "$CLOUD" \
+  --output "$OUT_JSON"
+
+if [ -n "$STAGE2_CKPT" ] && [ -f "$STAGE2_CKPT" ]; then
+    echo "stage2: $STAGE2_CKPT"
+    "$JOINT_PYTHON" -u after_break/scripts/diagnose_latent_energy_residual.py \
+      --neighbor-table "$TABLE" \
+      --property-cloud "$CLOUD" \
+      --stage2-ckpt "$STAGE2_CKPT" \
+      --output "$OUT_JSON_S2"
+else
+    echo "No Stage 2 ckpt; skipped μ-space pass"
+fi
+
+pbs_banner "Latent–energy residual diagnostic done"
+ls -l "$OUT_JSON" ${OUT_JSON_S2:+"$OUT_JSON_S2"} 2>/dev/null || true

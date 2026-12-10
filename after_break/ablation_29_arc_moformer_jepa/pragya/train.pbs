@@ -1,0 +1,44 @@
+#!/bin/bash
+#PBS -N ab29_train
+#PBS -P ai4sus.spons
+#PBS -q standard_ext
+#PBS -l walltime=24:00:00
+#PBS -l select=1:ncpus=8:ngpus=1:mem=64gb
+#PBS -j oe
+#PBS -o after_break/ablation_29_arc_moformer_jepa/logs/train.log
+cd "${PBS_O_WORKDIR:-$PWD}"
+source pragya/common_env.sh
+source after_break/ablation_29_arc_moformer_jepa/pragya/env.sh
+PY="${ABL29_PYTHON:-$JOINT_PYTHON}"
+
+test -s "$ABL29_PAIRS" || { echo "missing pairs $ABL29_PAIRS — run prep"; exit 1; }
+if [ ! -s "$ABL29_PAIRS_VAL" ]; then
+  echo "building missing val pairs"
+  "$PY" -u after_break/ablation_29_arc_moformer_jepa/build_jepa_pairs.py \
+    --mofid-csv "$ABL29_VAL" --out "$ABL29_PAIRS_VAL" --k "$ABL29_K"
+fi
+
+PRE_ARGS=(--no-pretrained)
+if [ -f "$ABL29_PRETRAIN" ]; then
+  PRE_ARGS=(--pretrained "$ABL29_PRETRAIN")
+else
+  echo "WARN: pretrained missing at $ABL29_PRETRAIN"
+fi
+
+pbs_banner "Ablation-29 MOFormer-JEPA train (AMP bs=$ABL29_BATCH)"
+"$PY" -u after_break/ablation_29_arc_moformer_jepa/train_jepa.py \
+  --pairs "$ABL29_PAIRS" \
+  --val-pairs "$ABL29_PAIRS_VAL" \
+  --out "$ABL29_CKPT" \
+  --epochs "$ABL29_EPOCHS" \
+  --batch-size "$ABL29_BATCH" \
+  --max-length "$ABL29_MAX_LEN" \
+  --lr "$ABL29_LR" \
+  --patience "$ABL29_PATIENCE" \
+  --num-workers "${ABL29_NUM_WORKERS:-4}" \
+  --amp \
+  --device cuda \
+  "${PRE_ARGS[@]}"
+
+cp -f "$ABL29_CKPT" "$ABL29_ROOT/clouds/moformer_jepa_${ABL29_PROP}.pt"
+pbs_banner "Ablation-29 train done → $ABL29_CKPT"

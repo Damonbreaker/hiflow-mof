@@ -1,0 +1,6 @@
+method,n_queries,n_draws,recipe_validity_pct,buildable_success_pct,denovo_query_rate_pct,strict_novel_unique,strict_novel_query_pct,strict_novel_mae,strict_novel_mae_ci,strict_novel_r,strict_novel_r_ci,all_denovo_mae,all_denovo_mae_ci,all_denovo_r,all_denovo_r_ci,diversity_jaccard,sec_per_query,training_mean,source
+HiFlow-MOF (Ours),3,64,99.92,97.9,86.6,,33.6,0.658,"[0.623, 0.695]",0.525,"[0.488, 0.562]",0.54,"[0.521, 0.56]",0.517,"[0.493, 0.541]",,,0.8706189215250001,publication_flagship_5k_reference
+kNN-Mutate,3,8,100.0,0.0,0.0,0.0,0.0,,"[nan, nan]",,"[nan, nan]",,"[nan, nan]",,"[nan, nan]",,1.899401346842448e-05,0.8706189215250001,
+Reticular-GA,3,8,100.0,0.0,0.0,0.0,0.0,,"[nan, nan]",,"[nan, nan]",,"[nan, nan]",,"[nan, nan]",,1.629193623860677e-05,0.8706189215250001,
+Random Buildable,3,64,0.0,0.0,0.0,0.0,0.0,,"[nan, nan]",,"[nan, nan]",,"[nan, nan]",,"[nan, nan]",,0.0,0.8706189215250001,
+Training Mean,3,64,100.0,100.0,100.0,0.0,0.0,,"[nan, nan]",,"[nan, nan]",0.9854166928249999,"[0.01765692152500009, 1.987426078475]",,"[nan, nan]",,0.0,0.8706189215250001,

@@ -1,0 +1,72 @@
+#!/bin/bash
+#PBS -N ab16_lora
+#PBS -P ai4sus.spons
+#PBS -q standard_ext
+#PBS -l walltime=48:00:00
+#PBS -l select=1:ncpus=8:ngpus=1:mem=128gb
+#PBS -j oe
+#PBS -o after_break/ablation_16_lora_uma/logs/stage2.log
+#
+# LoRA-UMA Stage 2. qsub from pipeline root.
+
+cd "${PBS_O_WORKDIR:-$PWD}"
+source pragya/common_env.sh
+source after_break/ablation_16_lora_uma/pragya/env.sh
+
+test -f "$ABL16_UMA_CKPT" || {
+    echo "Missing UMA checkpoint: $ABL16_UMA_CKPT"
+    echo "Set UMA_CHECKPOINT or ABL16_UMA_CKPT to uma-s-1p2.pt"
+    exit 1
+}
+
+mkdir -p "$ABL16_RUN_DIR" "$ABL16_ROOT/logs"
+unset JOINT_FORCE_NEW_RUN FORCE_NEW_RUN ABL1_LOAD_INIT
+if [ -f "$ABL16_RUN_DIR/last.ckpt" ]; then
+    echo "Resuming from $ABL16_RUN_DIR/last.ckpt"
+else
+    export JOINT_FORCE_NEW_RUN=1
+fi
+
+BATCH="${ABL16_BATCH:-1}"
+pbs_banner "Ablation-16 LoRA-UMA Stage2 batch=$BATCH"
+"$JOINT_PYTHON" -u diffcsp/run.py \
+  --config-dir "$SEQ_CONF_DIR" \
+  data=odac_nle150_joint \
+  model=ab16_lora_uma_stage2 \
+  "$(hydra_path_override model.encoder_checkpoint "$ABL16_UMA_CKPT")" \
+  model.encoder_kind=lora_uma \
+  model.encoder_lr=1.0e-4 \
+  model.pool=attn \
+  model.uma_task=odac \
+  data.datamodule.datasets.train._target_=after_break.property_cloud.TaggedCrystDataset \
+  data.datamodule.datasets.val.0._target_=after_break.property_cloud.TaggedCrystDataset \
+  data.datamodule.datasets.test.0._target_=after_break.property_cloud.TaggedCrystDataset \
+  expname="${ABL16_TAG}-stage2" \
+  "$(hydra_path_override hydra.run.dir "$ABL16_RUN_DIR")" \
+  data.datamodule.batch_size.train="$BATCH" \
+  data.datamodule.batch_size.val="$BATCH" \
+  data.datamodule.batch_size.test="$BATCH" \
+  data.datamodule.num_workers.train=4 \
+  data.datamodule.num_workers.val=2 \
+  data.datamodule.num_workers.test=2 \
+  data.train_max_epochs="$ABL16_MAX_EPOCHS" \
+  data.early_stopping_patience="$ABL16_ES_PATIENCE" \
+  train.early_stopping.verbose=true \
+  train.monitor_metric=val_loss \
+  train.monitor_metric_mode=min \
+  train.model_checkpoints.save_last=true \
+  train.pl_trainer.devices=1 \
+  train.pl_trainer.max_epochs="$ABL16_MAX_EPOCHS" \
+  train.pl_trainer.gradient_clip_val=1.0 \
+  train.pl_trainer.gradient_clip_algorithm=norm \
+  data.preprocess_workers=8 \
+  'logging.epoch_summary.metrics=[loss,n_loss,n_accuracy,lattice_loss,composition_loss,kld_loss,composition_top1,lattice_mae_lengths,lattice_mae_angles]' \
+  logging.wandb.mode="$WANDB_MODE" \
+  logging.wandb.group="${ABL16_TAG}" \
+  logging.wandb.name=ab16-lora-uma-stage2
+status=$?
+if [ $status -ne 0 ]; then
+    echo "exited $status — resubmit to resume"
+    exit $status
+fi
+pbs_banner "Ablation-16 LoRA-UMA Stage2 done"

@@ -1,0 +1,6 @@
+# Ablation: stronger VAE KL (beta=0.1). Other weights match the default joint run.
+defaults:
+  - joint_uma_global_flow
+  - _self_
+
+beta: 0.1

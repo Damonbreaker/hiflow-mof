@@ -1,0 +1,29 @@
+#!/bin/bash
+#PBS -N ab19d_cl
+#PBS -P ai4sus.spons
+#PBS -q standard_ext
+#PBS -l walltime=02:00:00
+#PBS -l select=1:ncpus=4:mem=16gb
+#PBS -j oe
+#PBS -o after_break/ablation_19d_atomflow/logs/clone.log
+#
+# Phase 0: clone AtomMOF upstream (no training). qsub from pipeline root.
+
+cd "${PBS_O_WORKDIR:-$PWD}"
+source pragya/common_env.sh
+source after_break/ablation_19d_atomflow/pragya/env.sh
+
+mkdir -p "$ABL19D_VENDOR"
+if [ -d "$ABL19D_ATOMMOF_ROOT/.git" ]; then
+    pbs_banner "AtomMOF already cloned → $ABL19D_ATOMMOF_ROOT"
+    git -C "$ABL19D_ATOMMOF_ROOT" rev-parse --short HEAD || true
+else
+    pbs_banner "Cloning $ABL19D_ATOMMOF_GIT"
+    git clone --depth 1 "$ABL19D_ATOMMOF_GIT" "$ABL19D_ATOMMOF_ROOT"
+fi
+
+pbs_banner "Smoke tree"
+ls "$ABL19D_ATOMMOF_ROOT" | head
+test -d "$ABL19D_ATOMMOF_ROOT/src" || echo "WARN: unexpected layout (no src/)"
+echo "Next: install their conda env on a GPU node; then Phase 1 prep."
+pbs_banner "Ablation-19d clone done"

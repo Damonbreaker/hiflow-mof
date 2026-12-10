@@ -1,0 +1,124 @@
+#!/bin/bash
+#PBS -N odac_cf_dng_met
+#PBS -P ai4sus.spons
+#PBS -q standard_ext
+#PBS -l walltime=24:00:00
+#PBS -l select=1:ncpus=8:ngpus=1
+#PBS -j oe
+#PBS -o after_break/logs/odac_baseline_cf_dng_gen_metrics.log
+#
+# CrystalFlow paper DNG on ODAC N<=150: generate 1000 samples + same GenEval
+# wrapper as sequential Part B (qsub from the pipeline root).
+#
+# Prerequisites: finished training under
+#   baselines/crystalflow/hydra/singlerun/DNG-odac_nle150/
+#
+# Env overrides:
+#   DNG_ODAC=/abs/path/to/DNG-odac_nle150
+#   GEN_NUM=1000 GEN_BATCH=25   (samples = GEN_S * GEN_BATCH, GEN_S=GEN_NUM/GEN_BATCH)
+#   METRICS_ONLY=1
+#   METRICS_PYTHON=$HOME/.conda/envs/crystalflow/bin/python
+#
+#   qsub after_break/pragya/eval_baseline_cf_dng_odac.pbs
+
+cd "${PBS_O_WORKDIR:-$PWD}"
+source pragya/common_env.sh
+
+CF_ROOT="$PIPELINE_ROOT/baselines/crystalflow"
+DNG_ODAC="${DNG_ODAC:-$CF_ROOT/hydra/singlerun/DNG-odac_nle150}"
+GT_FILE="${GT_FILE:-$PIPELINE_ROOT/data/odac_nle150/test.csv}"
+LAB="${LAB:-cmp1000}"
+GEN_NUM="${GEN_NUM:-1000}"
+GEN_BATCH="${GEN_BATCH:-25}"
+GEN_NJOBS="${GEN_NJOBS:-8}"
+METRICS_ONLY="${METRICS_ONLY:-0}"
+GEN_S=$(( GEN_NUM / GEN_BATCH ))
+if [ "$GEN_S" -lt 1 ] || [ $((GEN_S * GEN_BATCH)) -ne "$GEN_NUM" ]; then
+    echo "GEN_NUM ($GEN_NUM) must be divisible by GEN_BATCH ($GEN_BATCH)"
+    exit 1
+fi
+
+test -d "$DNG_ODAC" || {
+    echo "Missing CrystalFlow DNG run: $DNG_ODAC"
+    exit 1
+}
+compgen -G "$DNG_ODAC"'/*.ckpt' >/dev/null || {
+    echo "No .ckpt in $DNG_ODAC"
+    exit 1
+}
+if [ ! -f "$GT_FILE" ] && [ -f "$CF_ROOT/data/odac_nle150/test.csv" ]; then
+    GT_FILE="$CF_ROOT/data/odac_nle150/test.csv"
+fi
+test -f "$GT_FILE" || { echo "Missing GT CSV: $GT_FILE"; exit 1; }
+
+CF_TRAIN_PY=""
+for cand in "${CRYSTALFLOW_PYTHON:-}" "$HOME/.conda/envs/crystalflow/bin/python" "${JOINT_PYTHON:-}"; do
+    [ -n "$cand" ] && [ -x "$cand" ] || continue
+    CF_TRAIN_PY="$cand"; break
+done
+test -x "$CF_TRAIN_PY" || { echo "No CrystalFlow python for generation"; exit 1; }
+
+CF_MET_PY=""
+for cand in \
+    "${METRICS_PYTHON:-}" \
+    "$HOME/.conda/envs/crystalflow/bin/python" \
+    "$HOME/~scratch/Jatin/Proj1/cdvae_reproduction/miniconda_cdvae_org/bin/python"
+do
+    [ -n "$cand" ] && [ -x "$cand" ] || continue
+    if "$cand" -c "import matminer, pymatgen, smact, p_tqdm" 2>/dev/null; then
+        CF_MET_PY="$cand"; break
+    fi
+done
+test -x "$CF_MET_PY" || { echo "No metrics python with matminer (set METRICS_PYTHON)"; exit 1; }
+
+echo "DNG run:    $DNG_ODAC"
+echo "gen python: $CF_TRAIN_PY"
+echo "met python: $CF_MET_PY"
+echo "samples:    $GEN_NUM (-S $GEN_S -B $GEN_BATCH) label=$LAB"
+
+if [ "$METRICS_ONLY" != "1" ]; then
+    pbs_banner "CrystalFlow DNG ODAC generate $GEN_NUM"
+    cd "$CF_ROOT"
+    export PROJECT_ROOT="$CF_ROOT"
+    export PYTHONPATH="$CF_ROOT${PYTHONPATH:+:$PYTHONPATH}"
+    mkdir -p data/odac_nle150
+    for split in train val test; do
+        if [ ! -f "data/odac_nle150/$split.csv" ] && [ -f "$PIPELINE_ROOT/data/odac_nle150/$split.csv" ]; then
+            ln -sfn "$PIPELINE_ROOT/data/odac_nle150/$split.csv" "data/odac_nle150/$split.csv"
+        fi
+    done
+    "$CF_TRAIN_PY" -u scripts/generation.py \
+        --model_path "$DNG_ODAC" \
+        --ode-int-steps 100 --dataset odac_nle150 \
+        -S "$GEN_S" -B "$GEN_BATCH" \
+        --label "$LAB"
+    cd "$PIPELINE_ROOT"
+fi
+
+test -f "$DNG_ODAC/eval_gen_${LAB}.pt" || {
+    echo "Missing $DNG_ODAC/eval_gen_${LAB}.pt — set METRICS_ONLY=0 to generate"
+    exit 1
+}
+
+run_metrics() {
+    "$CF_MET_PY" -u after_break/scripts/compute_gen_metrics.py \
+        --root-path "$DNG_ODAC" \
+        --gt-file "$GT_FILE" \
+        --crystalflow-root "$CF_ROOT" \
+        --eval-model-name mp20 \
+        --label "$LAB" \
+        -j "$GEN_NJOBS" \
+        "$@"
+}
+
+pbs_banner "CrystalFlow DNG ODAC metrics (SMACT on)"
+run_metrics
+pbs_banner "CrystalFlow DNG ODAC metrics (ignore SMACT)"
+run_metrics --ignore-smact
+
+echo "---- metrics ----"
+ls -lt "$DNG_ODAC"/eval_metrics_${LAB}*.json
+cat "$DNG_ODAC/eval_metrics_${LAB}.json"
+echo
+cat "$DNG_ODAC/eval_metrics_${LAB}_ignore_smact.json"
+pbs_banner "CrystalFlow DNG ODAC baseline eval done"

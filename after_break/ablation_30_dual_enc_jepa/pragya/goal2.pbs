@@ -1,0 +1,30 @@
+#!/bin/bash
+#PBS -N ab30_goal2
+#PBS -P ai4sus.spons
+#PBS -q standard_ext
+#PBS -l walltime=12:00:00
+#PBS -l select=1:ncpus=8:ngpus=1:mem=64gb
+#PBS -j oe
+#PBS -o after_break/ablation_30_dual_enc_jepa/logs/goal2.log
+cd "${PBS_O_WORKDIR:-$PWD}"
+source pragya/common_env.sh
+source after_break/ablation_30_dual_enc_jepa/pragya/env_staged.sh
+PY="${ABL30_PYTHON:-$JOINT_PYTHON}"
+FREEZE=()
+[ "${ABL30_G2_FREEZE_ENC:-0}" = "1" ] && FREEZE=(--freeze-enc)
+
+pbs_banner "Ab30 Goal2 AR (MOFGPT: z → metal;;linker;;topo)"
+"$PY" -u after_break/ablation_30_dual_enc_jepa/train_goal2.py \
+  --pairs "$ABL30_PAIRS" --val-pairs "$ABL30_PAIRS_VAL" \
+  --out "$ABL30_GOAL2" --vocab-out "$ABL30_VOCAB" \
+  --epochs "${ABL30_G2_EPOCHS:-20}" --batch-size "${ABL30_G2_BATCH:-${ABL30_BATCH:-256}}" \
+  --lr "${ABL30_G2_LR:-3e-4}" --lr-enc "${ABL30_G2_LR_ENC:-1e-4}" \
+  --nlayers-enc "${ABL30_G2_ENC_LAYERS:-3}" \
+  --nlayers-dec "${ABL30_G2_DEC_LAYERS:-4}" \
+  --patience "${ABL30_G2_PATIENCE:-5}" \
+  --num-workers "$ABL30_NUM_WORKERS" --amp --device cuda \
+  "${FREEZE[@]}"
+cp -f "$ABL30_GOAL2" "$ABL30_ROOT/clouds/goal2_${ABL30_PROP}.pt"
+cp -f "$ABL30_VOCAB" "$ABL30_ROOT/clouds/vocab_${ABL30_PROP}.json"
+cp -f "${ABL30_GOAL2%.pt}.json" "$ABL30_ROOT/clouds/goal2_${ABL30_PROP}.json" 2>/dev/null || true
+pbs_banner "Goal2 done → $ABL30_GOAL2 (see .json for VERDICT)"

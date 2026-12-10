@@ -1,0 +1,54 @@
+#!/bin/bash
+#PBS -N ab14_pca
+#PBS -P ai4sus.spons
+#PBS -q standard
+#PBS -l walltime=02:00:00
+#PBS -l select=1:ncpus=4:mem=32gb
+#PBS -j oe
+#PBS -o after_break/ablation_14_objectives/logs/latent_pca.log
+#
+# CPU PCA diagnostic on neighbor/true latents (pool + Stage 2 μ).
+# Does not train.
+
+cd "${PBS_O_WORKDIR:-$PWD}"
+nvidia-smi() { command nvidia-smi "$@" || true; }
+source pragya/common_env.sh
+unset -f nvidia-smi
+source after_break/ablation_14_objectives/pragya/env.sh
+source after_break/ablation_7_energy_cond/pragya/env.sh
+
+TABLE="${ABL14_TABLE}"
+CLOUD="${ABL7_CLOUD}"
+OUT_JSON="${OUT_JSON:-$ABL14_ROOT/logs/latent_pca.json}"
+OUT_JSON_S2="${OUT_JSON_S2:-$ABL14_ROOT/logs/latent_pca_stage2.json}"
+STAGE2_CKPT="${STAGE2_CKPT:-}"
+
+test -f "$TABLE" || { echo "Missing $TABLE"; exit 1; }
+test -f "$CLOUD" || { echo "Missing $CLOUD"; exit 1; }
+mkdir -p "$ABL14_ROOT/logs"
+
+if [ -z "$STAGE2_CKPT" ]; then
+    STAGE2_CKPT="$(abl7_best_ckpt "$ABL7_STAGE2_DIR" 2>/dev/null || true)"
+fi
+
+pbs_banner "Latent PCA diagnostic"
+"$JOINT_PYTHON" -u after_break/scripts/diagnose_latent_pca.py \
+  --neighbor-table "$TABLE" \
+  --property-cloud "$CLOUD" \
+  --n-components 32 \
+  --output "$OUT_JSON"
+
+if [ -n "$STAGE2_CKPT" ] && [ -f "$STAGE2_CKPT" ]; then
+    echo "stage2: $STAGE2_CKPT"
+    "$JOINT_PYTHON" -u after_break/scripts/diagnose_latent_pca.py \
+      --neighbor-table "$TABLE" \
+      --property-cloud "$CLOUD" \
+      --stage2-ckpt "$STAGE2_CKPT" \
+      --n-components 32 \
+      --output "$OUT_JSON_S2"
+else
+    echo "No Stage 2 ckpt; skipped μ-space PCA"
+fi
+
+pbs_banner "Latent PCA diagnostic done"
+ls -l "$OUT_JSON" ${OUT_JSON_S2:+"$OUT_JSON_S2"} 2>/dev/null || true

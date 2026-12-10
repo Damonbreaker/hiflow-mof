@@ -1,0 +1,8 @@
+# Ablation: rebalance global lattice/composition costs (beta stays 0.01).
+# Default joint uses cost_lattice=10, cost_composition=1.
+defaults:
+  - joint_uma_global_flow
+  - _self_
+
+cost_lattice: 5.0
+cost_composition: 5.0

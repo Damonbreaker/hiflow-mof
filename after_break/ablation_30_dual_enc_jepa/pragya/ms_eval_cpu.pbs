@@ -1,0 +1,37 @@
+#!/bin/bash
+#PBS -N ms_eval_cpu
+#PBS -P ai4sus.spons
+#PBS -q standard_ext
+#PBS -l walltime=08:00:00
+#PBS -l select=1:ncpus=8:mem=48gb
+#PBS -j oe
+#PBS -o after_break/ablation_30_dual_enc_jepa/logs/ms_eval_cpu.log
+# CPU only. e2e eval of the multi-sample de novo bridge (surrogate folds 3,4 for scoring; reranking used 0,1,2),
+# then a one-page summary next to the reference (v2) bridge.
+cd "${PBS_O_WORKDIR:-$PWD}"
+export PYTHONPATH="$PWD/after_break/ablation_30_dual_enc_jepa${PYTHONPATH:+:$PYTHONPATH}"
+source pragya/common_env.sh
+source after_break/ablation_30_dual_enc_jepa/pragya/env_staged.sh
+PY="${ABL30_PYTHON:-$JOINT_PYTHON}"
+A30=after_break/ablation_30_dual_enc_jepa
+
+BRIDGE="${ABL30_ASSEMBLE_OUT:?ABL30_ASSEMBLE_OUT unset}"
+ARC_ZIP="${ABL30_ARC_ZIP:-$HOME/~scratch/Jatin/phd/obj1/ARCMOF_20230516.zip}"
+SUR="${ABL30_EVAL_PROP:-${ABL30_SURROGATE:-$ABL30_CKPT_DIR/arc_co2_wc_surrogate.joblib}}"
+test -s "$BRIDGE/assembly_log.csv" || { echo "FATAL: $BRIDGE/assembly_log.csv missing"; exit 1; }
+test -s "$SUR" || { echo "FATAL: surrogate missing: $SUR"; exit 1; }
+"$PY" -c "import joblib,sys; b=joblib.load(sys.argv[1]); assert b.get('kind')=='rdf_mlp_oof_ensemble'" "$SUR" \
+  || { echo "FATAL: $SUR is not an OOF ensemble bundle"; exit 1; }
+EXTRA=(--eval-prop "$SUR" --eval-models "${MS_EVAL_MODELS:-3,4}")
+[ -f "$ARC_ZIP" ] && EXTRA+=(--arc-zip "$ARC_ZIP")
+
+pbs_banner "ms e2e eval bridge=$BRIDGE eval_models=${MS_EVAL_MODELS:-3,4}"
+"$PY" -u $A30/eval_e2e_cifs.py --bridge-dir "$BRIDGE" --workers "${NCPUS:-8}" "${EXTRA[@]}"
+RC=$?
+[ "$RC" -eq 0 ] && [ -s "$BRIDGE/e2e_eval.json" ] || { echo "FATAL: eval_e2e_cifs failed rc=$RC"; exit 1; }
+
+SUMARGS=(--bridge-dir "$BRIDGE")
+[ -n "${MS_GEN_STATS:-}" ] && [ -s "${MS_GEN_STATS}" ] && SUMARGS+=(--gen-stats "$MS_GEN_STATS")
+[ -n "${MS_REF_BRIDGE:-}" ] && [ -s "${MS_REF_BRIDGE}/e2e_eval.json" ] && SUMARGS+=(--ref-bridge "$MS_REF_BRIDGE")
+"$PY" $A30/summarize_denovo_run.py "${SUMARGS[@]}"
+pbs_banner "done -> $BRIDGE/denovo_run_summary.md"

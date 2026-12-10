@@ -1,0 +1,21 @@
+#!/bin/bash
+#PBS -N ab22_probe
+#PBS -P ai4sus.spons
+#PBS -q standard_ext
+#PBS -l walltime=02:00:00
+#PBS -l select=1:ncpus=8:mem=32gb
+#PBS -j oe
+#PBS -o after_break/ablation_22_pore_sdf/logs/probe.log
+# Probes: energy-pool spread, same-parent retrieval, label transfer, ridge/boosting R2.
+cd "${PBS_O_WORKDIR:-$PWD}"
+source pragya/common_env.sh
+source after_break/ablation_22_pore_sdf/pragya/env.sh
+for s in train val test; do test -s "$ABL22_CACHE/pore_$s.pt" || { echo "missing pore cache $s"; exit 1; }; done
+EXTRA=(--uma-dir "$ODAC_EMBED_DIR")
+[ -s "$ABL22_CG_DIR/cg_embeddings_test.pt" ] && EXTRA+=(--cg-dir "$ABL22_CG_DIR")
+pbs_banner "Ablation-22 probe ($ABL22_TARGETS)"
+"$ABL22_PY" -u after_break/ablation_22_pore_sdf/pore_probe.py \
+    --cache-dir "$ABL22_CACHE" --labels "$ABL22_LABELS" --out-dir "$ABL22_OUT" \
+    --targets ${ABL22_TARGETS//+/ } "${EXTRA[@]}"
+test -f "$ABL22_OUT/pore_report.json" || exit 1
+pbs_banner "Ablation-22 probe done"

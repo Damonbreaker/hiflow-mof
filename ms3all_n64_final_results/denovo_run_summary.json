@@ -1,0 +1,252 @@
+{
+  "bridge": "/home/chemical/phd/chz258281/~scratch/Jatin/Proj1/uma_aligned_pipeline/after_break/ablation_30_dual_enc_jepa/results/assemble_bridge_co2_wc_ms3all_n64",
+  "generation": {
+    "n_queries": 5000,
+    "n_samples": 64,
+    "temperature": 0.0,
+    "prefer_novel": true,
+    "frac_queries_ge1_valid_recipe": 1.0,
+    "frac_queries_ge1_novel_recipe": 0.9648,
+    "frac_selected_novel": 0.9648,
+    "mean_unique_cands": 59.956,
+    "mean_novel_cands": 4.0078,
+    "mean_novel_cands_given_ge1": 4.154021558872305,
+    "frac_queries_ge1_novel_strict": 0.944,
+    "mean_novel_strict_cands": 3.5024,
+    "novel_note": "strict = novel even after sorting the linker parts (train linker order is not canonical)",
+    "mean_kept_cands": 6.0078,
+    "max_novel_cands": 40,
+    "cfg_scale": 2.5,
+    "n_steps": 25,
+    "mean_valid_sample_frac": 0.99920625,
+    "mean_z_norm": 22.22616487350464,
+    "z_norm_ref_noise_prior": 22.40070152282715,
+    "recipe_prop_head": "/home/chemical/phd/chz258281/~scratch/Jatin/Proj1/uma_aligned_pipeline/hydra/singlerun/ablation_30_co2_wc_staged/recipe_prop_head.pt",
+    "seed": 0,
+    "candidates_csv": "/home/chemical/phd/chz258281/~scratch/Jatin/Proj1/uma_aligned_pipeline/after_break/ablation_30_dual_enc_jepa/results/pred_cfm_noise_co2_wc_ms3all_n64_candidates.csv",
+    "head_top1_novel_abs_err": 0.1160024138639716,
+    "head_mean_novel_abs_err": 0.35126671531177406,
+    "head_unseen_recipe_val": {
+      "n": 732,
+      "mae": 0.2676155948810395,
+      "rmse": 0.40118402812751436,
+      "pearson_r": 0.8720460167938646,
+      "spearman_r": 0.8699600329742749,
+      "baseline_train_mean_mae": 0.6399438984833873
+    },
+    "head_note": "head errors are in head units (optimistic for the top-1 pick, which the head chose); top1 vs mean shows the pre-filter's ordering effect, not the 3D accuracy",
+    "num_shards": 16,
+    "device": "cpu",
+    "query_batch": 4,
+    "merged_from": [
+      "/home/chemical/phd/chz258281/~scratch/Jatin/Proj1/uma_aligned_pipeline/after_break/ablation_30_dual_enc_jepa/results/pred_cfm_noise_co2_wc_ms3all_n64.shard0of16.csv",
+      "/home/chemical/phd/chz258281/~scratch/Jatin/Proj1/uma_aligned_pipeline/after_break/ablation_30_dual_enc_jepa/results/pred_cfm_noise_co2_wc_ms3all_n64.shard1of16.csv",
+      "/home/chemical/phd/chz258281/~scratch/Jatin/Proj1/uma_aligned_pipeline/after_break/ablation_30_dual_enc_jepa/results/pred_cfm_noise_co2_wc_ms3all_n64.shard2of16.csv",
+      "/home/chemical/phd/chz258281/~scratch/Jatin/Proj1/uma_aligned_pipeline/after_break/ablation_30_dual_enc_jepa/results/pred_cfm_noise_co2_wc_ms3all_n64.shard3of16.csv",
+      "/home/chemical/phd/chz258281/~scratch/Jatin/Proj1/uma_aligned_pipeline/after_break/ablation_30_dual_enc_jepa/results/pred_cfm_noise_co2_wc_ms3all_n64.shard4of16.csv",
+      "/home/chemical/phd/chz258281/~scratch/Jatin/Proj1/uma_aligned_pipeline/after_break/ablation_30_dual_enc_jepa/results/pred_cfm_noise_co2_wc_ms3all_n64.shard5of16.csv",
+      "/home/chemical/phd/chz258281/~scratch/Jatin/Proj1/uma_aligned_pipeline/after_break/ablation_30_dual_enc_jepa/results/pred_cfm_noise_co2_wc_ms3all_n64.shard6of16.csv",
+      "/home/chemical/phd/chz258281/~scratch/Jatin/Proj1/uma_aligned_pipeline/after_break/ablation_30_dual_enc_jepa/results/pred_cfm_noise_co2_wc_ms3all_n64.shard7of16.csv",
+      "/home/chemical/phd/chz258281/~scratch/Jatin/Proj1/uma_aligned_pipeline/after_break/ablation_30_dual_enc_jepa/results/pred_cfm_noise_co2_wc_ms3all_n64.shard8of16.csv",
+      "/home/chemical/phd/chz258281/~scratch/Jatin/Proj1/uma_aligned_pipeline/after_break/ablation_30_dual_enc_jepa/results/pred_cfm_noise_co2_wc_ms3all_n64.shard9of16.csv",
+      "/home/chemical/phd/chz258281/~scratch/Jatin/Proj1/uma_aligned_pipeline/after_break/ablation_30_dual_enc_jepa/results/pred_cfm_noise_co2_wc_ms3all_n64.shard10of16.csv",
+      "/home/chemical/phd/chz258281/~scratch/Jatin/Proj1/uma_aligned_pipeline/after_break/ablation_30_dual_enc_jepa/results/pred_cfm_noise_co2_wc_ms3all_n64.shard11of16.csv",
+      "/home/chemical/phd/chz258281/~scratch/Jatin/Proj1/uma_aligned_pipeline/after_break/ablation_30_dual_enc_jepa/results/pred_cfm_noise_co2_wc_ms3all_n64.shard12of16.csv",
+      "/home/chemical/phd/chz258281/~scratch/Jatin/Proj1/uma_aligned_pipeline/after_break/ablation_30_dual_enc_jepa/results/pred_cfm_noise_co2_wc_ms3all_n64.shard13of16.csv",
+      "/home/chemical/phd/chz258281/~scratch/Jatin/Proj1/uma_aligned_pipeline/after_break/ablation_30_dual_enc_jepa/results/pred_cfm_noise_co2_wc_ms3all_n64.shard14of16.csv",
+      "/home/chemical/phd/chz258281/~scratch/Jatin/Proj1/uma_aligned_pipeline/after_break/ablation_30_dual_enc_jepa/results/pred_cfm_noise_co2_wc_ms3all_n64.shard15of16.csv"
+    ]
+  },
+  "headline": [
+    {
+      "metric": "Query-level de novo rate",
+      "value": "4331/5000 = 86.6%",
+      "definition": "queries whose SELECTED structure is a PORMake de novo build (several queries can share one recipe)"
+    },
+    {
+      "metric": "Query-level template-copy rate",
+      "value": "11.7%",
+      "definition": "queries answered with a verbatim ARC train CIF (exact recipe or nearest-recipe fallback)"
+    },
+    {
+      "metric": "Distinct de novo recipes",
+      "value": "raw 1200, canonical 1167",
+      "definition": "distinct recipes behind the de novo rows (<= rows; canonical = linker order ignored)"
+    },
+    {
+      "metric": "Pre-check pass (recipe-level)",
+      "value": "2278/5034 = 45.3%",
+      "definition": "distinct novel candidate recipes PORMake can deterministically build (before any build)"
+    },
+    {
+      "metric": "Recipe-level build success",
+      "value": "2161/2207 = 97.9%",
+      "definition": "distinct recipes attempted by the real builder that built (failures: {\"clash\": 29, \"rmsd\": 17}); NOT the query-level fraction"
+    },
+    {
+      "metric": "Query-level: >=1 built given >=1 buildable",
+      "value": "99.84%",
+      "definition": "per-query fraction (a different denominator from recipe-level build success)"
+    },
+    {
+      "metric": "Validity, Ab31 rows, PRE clash relief",
+      "value": "85.2%",
+      "definition": "min_dist >= floor and bonded fraction > 0.5 on the raw Ab31 output"
+    },
+    {
+      "metric": "Validity, Ab31 rows, POST clash relief",
+      "value": "100.0%",
+      "definition": "100% is BY CONSTRUCTION (relief pushes atoms to the 0.6 A floor); not a chemical / stability check"
+    },
+    {
+      "metric": "Overall valid-CIF rate (all queries)",
+      "value": "98.3%",
+      "definition": "4915 of 5000 queries have a CIF; the rest got no structure"
+    },
+    {
+      "metric": "Baseline: predict train mean",
+      "value": "MAE 0.639",
+      "definition": "exact value from the run (3 decimals); lower is better"
+    },
+    {
+      "metric": "Baseline: random train CIF (label)",
+      "value": "MAE 0.823",
+      "definition": "exact value from the run (3 decimals); lower is better"
+    },
+    {
+      "metric": "Baseline: random train CIF (surrogate OOF)",
+      "value": "MAE 0.826",
+      "definition": "exact value from the run (3 decimals); lower is better"
+    },
+    {
+      "metric": "De novo rows: surrogate MAE pre / post Ab31",
+      "value": "0.540 / 0.480 (n=4331)",
+      "definition": "OOF-surrogate error vs y* (not DFT/GCMC); pre->post is relaxation/regression-to-mean unless the shuffled-y* control says otherwise"
+    },
+    {
+      "metric": "Novel vs 40k train (exact)",
+      "value": "1167/1167 = 100.0% of distinct recipes (100.0% of de novo rows)",
+      "definition": "recipe-level novelty; see full_arc_novelty.md"
+    },
+    {
+      "metric": "Novel vs full ARC (exact)",
+      "value": "881/1167 = 75.5% of distinct recipes (52.6% of de novo rows)",
+      "definition": "recipe-level novelty; see full_arc_novelty.md"
+    },
+    {
+      "metric": "Novel vs full ARC (strict, linker order ignored)",
+      "value": "524/1167 = 44.9% of distinct recipes (38.8% of de novo rows)",
+      "definition": "recipe-level novelty; see full_arc_novelty.md"
+    },
+    {
+      "metric": "Recipe-stage control (eval folds)",
+      "value": "A MAE 0.540; A0 MAE 0.637; B MAE 0.641; C_query MAE 0.644; C_global MAE 0.751; D MAE 0.541",
+      "definition": "A=selected, A0=head only, B=no head, C=random, D=random+rerank; see recipe_stage_control.md"
+    }
+  ],
+  "new": {
+    "n_queries": 5000,
+    "frac_queries_ge1_novel_candidate": 0.9648,
+    "frac_queries_ge1_denovo_built": 0.8832,
+    "pormake_denovo_rate": 0.8662,
+    "novel_recipe_rate_selected": 0.9648,
+    "template_fallback_rate": 0.0816,
+    "template_copy_rate": 0.1168,
+    "mean_denovo_built_per_query": 2.0202,
+    "mean_novel_candidates_per_query": 4.0078,
+    "mean_denovo_attempted_per_query": 2.0464,
+    "frac_QUERIES_with_denovo_built_given_novel (query-level)": 0.9154228855721394,
+    "frac_queries_ge1_buildable_novel (after pre-check)": 0.8846,
+    "mean_buildable_novel_candidates_per_query": 2.1422,
+    "frac_QUERIES_with_denovo_built_given_buildable (query-level, NOT recipe-level)": 0.9984173637802397,
+    "precheck: recipes checked / passed": "5034 / 2278",
+    "precheck: rejected by reason": {
+      "linker_no_consensus": 705,
+      "code_unused": 672,
+      "rmsd": 482,
+      "no_metal_frag": 378,
+      "linker_ambiguous": 272,
+      "cn_mismatch_node": 154,
+      "cn_mismatch_metal": 77,
+      "topo_missing": 16
+    },
+    "max_attempts / max_per_query / denovo_max_rmsd": "12 / 4 / 0.5",
+    "denovo_failures (all rounds)": {
+      "n_attempted": 2207,
+      "n_failed": 46,
+      "fail_reasons": {
+        "clash": 29,
+        "rmsd": 17
+      },
+      "rmsd_fail_count": 17,
+      "rmsd_fail_le_0.50": 0,
+      "rmsd_fail_le_0.70": 17,
+      "max_rmsd_used": 0.5
+    },
+    "rerank_mean_abs_err_first_built(rerank models)": 0.5999063647144758,
+    "rerank_mean_abs_err_selected(rerank models)": 0.5014592020618451,
+    "valid_cif_rate_pre": 0.983,
+    "valid_cif_rate_ref_raw_all": 0.8548,
+    "valid_cif_rate_ref_after_relief_all": 0.983,
+    "n_refined_by_ab31": 4331,
+    "valid_cif_rate_ab31_rows_raw": 0.8519972292773031,
+    "valid_cif_rate_ab31_rows_after_relief": 1.0,
+    "refined_cif_source": "clash_relieved",
+    "refined_cif_source_counts": {
+      "raw": 2964,
+      "clash_relieved": 1367,
+      "template_unrefined": 584,
+      "none": 85
+    },
+    "pre_mae_all": 0.49651530216383327,
+    "pre_pearson_all": 0.553666528620871,
+    "train_mean_baseline_mae": 0.6391334052297,
+    "refine_effect_refined_rows_only": {
+      "n_paired": 4331,
+      "mean_delta_mae": -0.060008975035723576,
+      "median_delta": -0.047150849531173655,
+      "frac_improved": 0.5839298083583468,
+      "frac_worsened": 0.4160701916416532,
+      "frac_tied": 0.0,
+      "note": "delta = |ref - y*| - |pre - y*| per query; negative mean_delta_mae = refinement moves toward y*",
+      "scorer": "fold-matched, rows with refined_cif_source in {clash_relieved, raw}"
+    },
+    "relief_effect": {
+      "n_paired": 1367,
+      "mean_delta_mae": 0.006351324311246641,
+      "median_delta": -0.005178123712539673,
+      "frac_improved": 0.5325530358449159,
+      "frac_worsened": 0.46744696415508413,
+      "frac_tied": 0.0,
+      "note": "delta = |y_hat(relieved) - y*| - |y_hat(raw Ab31 output) - y*| on rows where relief changed the CIF; ~0 means relief does not drive the reported property numbers",
+      "mean_abs_dy_hat": 0.06445013706101582
+    },
+    "surrogate_eval_models": [
+      3,
+      4
+    ],
+    "denovo_rows_pre_mae": 0.5403173332142945,
+    "denovo_rows_ref_mae": 0.480308358178571,
+    "denovo_rows_n": 4331,
+    "denovo_rows_pre_pearson": 0.5172314531749247
+  },
+  "reference": null,
+  "shuffled_y_control": {
+    "present": true,
+    "verdict": "relaxation_not_steering",
+    "n_denovo_rows": 4331,
+    "true_mean_delta": -0.05999711811895003,
+    "true_ci95": [
+      -0.06890689277414107,
+      -0.05123274031203863
+    ],
+    "shuffled_mean_delta": -0.05998696710323269,
+    "shuffle_minus_true": 1.015101571733761e-05,
+    "shuffle_minus_true_ci95": [
+      -0.00046530083356947335,
+      0.0004938682271793161
+    ],
+    "slope_true": 0.08799689912171159,
+    "slope_shuffled": 0.009134388334518871
+  }
+}

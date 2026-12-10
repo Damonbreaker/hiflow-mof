@@ -1,0 +1,39 @@
+# Ablation 10. Same neighbor-code Stage 2 as ablation 9, with two changes:
+# the ΔN head reads [z_hat, neighbor count], and the true posterior mean
+# is trained to store the absolute count. Query energy stays in the predictor.
+# Lattice weight is the previous Stage 2 value, 0.3.
+_target_: after_break.jepa_prior.JEPANeighborPrior
+
+latent_dim: 384
+node_feature_dim: 384
+hidden_dim: 384
+fc_num_layers: 1
+normalize_uma_input: false
+
+delta_min: -30
+delta_max: 30
+count_sees_neighbor_n: true
+anchor_absolute_n: true
+absolute_n_min: 1
+absolute_n_max: 150
+cost_latent: 1.0
+cost_natom: 1.0
+cost_composition: 1.0
+cost_lattice: 0.3
+beta: 0.01
+kl_warmup_epochs: 10
+normalize_bit_weights: true
+energy_n_basis: 50
+
+encode_num_atoms: false
+n_decode: sample
+init_ckpt: null
+freeze_n_head: false
+neighbor_table_path: null
+
+composition_metal_mode: sample
+composition_metal_topk: 3
+posterior_metal_mode: top1
+posterior_metal_topk: 1
+composition_min_quota: 1.5
+max_sane_loss: 1000.0

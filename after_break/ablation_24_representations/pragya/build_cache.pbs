@@ -1,0 +1,44 @@
+#!/bin/bash
+#PBS -N ab24_cache
+#PBS -P ai4sus.spons
+#PBS -q standard_ext
+#PBS -l walltime=04:00:00
+#PBS -l select=1:ncpus=16:mem=48gb
+#PBS -j oe
+#PBS -o after_break/ablation_24_representations/logs_jepa_geom/build_cache.log
+#
+# Build rep_{split}.pt (if missing) and geom_{split}.pt (cutoff=6.0, max_neighbors=32)
+# for train, val, test on PRAGYA.
+
+cd "${PBS_O_WORKDIR:-$PWD}"
+source pragya/common_env.sh
+source after_break/ablation_24_representations/pragya/env.sh
+
+PY="${ABL24_PAINN_PYTHON}"
+test -x "$PY" || { echo "Missing python: $PY"; exit 1; }
+for s in train val test; do
+    test -f "$ABL24_CSV_DIR/$s.csv" || { echo "Missing $ABL24_CSV_DIR/$s.csv"; exit 1; }
+done
+
+pbs_banner "Ablation-24 build rep + geom caches into $ABL24_CACHE"
+for s in val test train; do
+    if [ ! -s "$ABL24_CACHE/rep_$s.pt" ]; then
+        echo "Building rep_$s.pt ..."
+        "$PY" -u "$ABL24_ROOT/build_repr_cache.py" \
+            --csv "$ABL24_CSV_DIR/$s.csv" \
+            --out "$ABL24_CACHE/rep_$s.pt" \
+            --workers 16
+    fi
+    if [ ! -s "$ABL24_CACHE/geom_$s.pt" ] || [ "${FORCE:-0}" = "1" ]; then
+        echo "Building geom_$s.pt ..."
+        "$PY" -u "$ABL24_ROOT/build_geom_cache.py" \
+            --csv "$ABL24_CSV_DIR/$s.csv" \
+            --rep-cache "$ABL24_CACHE/rep_$s.pt" \
+            --out "$ABL24_CACHE/geom_$s.pt" \
+            --cutoff "${ABL24_CUTOFF:-6.0}" \
+            --max-neighbors "${ABL24_MAX_NEIGHBORS:-32}" \
+            --workers 16
+    fi
+done
+ls -lh "$ABL24_CACHE"/rep_*.pt "$ABL24_CACHE"/geom_*.pt
+pbs_banner "Ablation-24 cache build done"

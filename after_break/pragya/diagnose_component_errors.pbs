@@ -1,0 +1,36 @@
+#!/bin/bash
+#PBS -N odac_comp_err
+#PBS -P ai4sus.spons
+#PBS -q standard_ext
+#PBS -l walltime=06:00:00
+#PBS -l select=1:ncpus=8:ngpus=1
+#PBS -j oe
+#PBS -o after_break/logs/odac_nle150_component_errors.log
+#
+# Test-set error by component (N / lattice / composition / coords).
+# qsub from the pipeline root.
+#
+#   qsub after_break/pragya/diagnose_component_errors.pbs
+#   qsub -v DIAG_SPLIT=val,DIAG_ODE=100,DIAG_PARTB_BATCHES=0 \
+#     after_break/pragya/diagnose_component_errors.pbs
+
+cd "${PBS_O_WORKDIR:-$PWD}"
+source pragya/common_env.sh
+source after_break/pragya/seq_env.sh
+
+DIAG_SPLIT="${DIAG_SPLIT:-test}"
+DIAG_ODE="${DIAG_ODE:-50}"
+DIAG_BATCH="${DIAG_BATCH:-4}"
+# 0 = all test batches for Part B ODE (slow); default 40 ≈ 160 crystals
+DIAG_PARTB_BATCHES="${DIAG_PARTB_BATCHES:-40}"
+
+pbs_banner "Component errors ($DIAG_SPLIT, ode=$DIAG_ODE, partB batches=$DIAG_PARTB_BATCHES)"
+"$JOINT_PYTHON" -u after_break/scripts/diagnose_component_errors.py \
+    --parta-run-dir "$SEQ_PARTA_RUN_DIR" \
+    --partb-run-dir "$SEQ_PARTB_RUN_DIR" \
+    --split "$DIAG_SPLIT" \
+    --batch-size "$DIAG_BATCH" \
+    --ode-steps "$DIAG_ODE" \
+    --partb-max-batches "$DIAG_PARTB_BATCHES"
+pbs_banner "Component errors done"
+echo "JSON: $SEQ_PARTB_RUN_DIR/component_errors_${DIAG_SPLIT}.json"

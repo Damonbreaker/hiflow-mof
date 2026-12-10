@@ -1,0 +1,673 @@
+{
+  "bridge": "after_break/ablation_30_dual_enc_jepa/results/assemble_bridge_co2_wc_ms3all_n64",
+  "definition": "strictly novel = canonical recipe (linker order ignored) not in train+val+test+all mofid_arc_*.csv+ARC-zip-name recipes (in_full_arc_strict == False)",
+  "n_strict_novel_rows": 1682,
+  "n_strict_novel_distinct_canonical_recipes": 524,
+  "n_denovo_rows_total": 4331,
+  "train_mean_y": 0.8706189215250001,
+  "eval_folds": [
+    3,
+    4
+  ],
+  "exact_seed_averaging": true,
+  "approximate_seed_mean": false,
+  "min_effect_mae": 0.01,
+  "checks": {
+    "A_vs_e2e_eval_pre_y_hat_max_abs_diff": 8.881784197001252e-16,
+    "y_star_max_abs_diff": 0.0
+  },
+  "strict_novel": {
+    "n_queries": 1682,
+    "arms": {
+      "A": {
+        "mae": 0.6581553131523676,
+        "rmse": 0.9959989818886738,
+        "r": 0.5250436270686062,
+        "mae_ci95": [
+          0.623272855033737,
+          0.6947322006533662
+        ],
+        "rmse_ci95": [
+          0.9451201950510921,
+          1.046737167955998
+        ],
+        "r_ci95": [
+          0.48818995151126504,
+          0.5617870561334046
+        ],
+        "n_seeds": 1
+      },
+      "C_query": {
+        "mae": 0.8352176597938554,
+        "rmse": 1.1846684930860416,
+        "r": 0.34143278867885896,
+        "mae_ci95": [
+          0.7983599222512322,
+          0.8733738127948615
+        ],
+        "rmse_ci95": [
+          1.1355895840699095,
+          1.2320321722221261
+        ],
+        "r_ci95": [
+          0.3098379402467684,
+          0.3750335249587716
+        ],
+        "n_seeds": 5,
+        "mae_per_seed": [
+          0.8317366223390263,
+          0.8367506802993496,
+          0.8415047448181799,
+          0.8343091788008891,
+          0.8317870727118318
+        ]
+      },
+      "C_global": {
+        "mae": 0.9961795513073337,
+        "rmse": 1.3620428386249945,
+        "r": 0.004070874658439914,
+        "mae_ci95": [
+          0.9562702164994877,
+          1.0379016379527404
+        ],
+        "rmse_ci95": [
+          1.314532383337646,
+          1.4114479771533475
+        ],
+        "r_ci95": [
+          -0.016917594330878426,
+          0.02602071662807368
+        ],
+        "n_seeds": 5,
+        "mae_per_seed": [
+          0.9960421234466817,
+          1.0008025723830158,
+          0.9994141937760065,
+          0.9953518160002623,
+          0.9892870509307019
+        ]
+      },
+      "train_mean": {
+        "mae": 0.7527246662365339,
+        "rmse": 0.9962929068349827,
+        "r": null,
+        "mae_ci95": [
+          0.7216468953951902,
+          0.7830543312353494
+        ],
+        "rmse_ci95": [
+          0.9516321905099041,
+          1.0389808549125845
+        ],
+        "r_ci95": [
+          null,
+          null
+        ],
+        "n_seeds": 1
+      }
+    },
+    "paired_differences": {
+      "A_minus_C_global": {
+        "mae": {
+          "diff_a_minus_b": -0.3380242381549661,
+          "ci95": [
+            -0.3647507639037145,
+            -0.31228676783783726
+          ]
+        },
+        "rmse": {
+          "diff_a_minus_b": -0.3660438567363208,
+          "ci95": [
+            -0.400017071012026,
+            -0.33582466461558486
+          ]
+        },
+        "r": {
+          "diff_a_minus_b": 0.5209727524101663,
+          "ci95": [
+            0.48033703751003165,
+            0.5612386442034025
+          ]
+        },
+        "verdict_mae": "A better (lower MAE; CI excludes 0)"
+      },
+      "A_minus_C_query": {
+        "mae": {
+          "diff_a_minus_b": -0.1770623466414878,
+          "ci95": [
+            -0.19289202117431614,
+            -0.16148361276523018
+          ]
+        },
+        "rmse": {
+          "diff_a_minus_b": -0.18866951119736786,
+          "ci95": [
+            -0.2103182398387864,
+            -0.16714935784576745
+          ]
+        },
+        "r": {
+          "diff_a_minus_b": 0.18361083838974723,
+          "ci95": [
+            0.15787096249531746,
+            0.20775711710757178
+          ]
+        },
+        "verdict_mae": "A better (lower MAE; CI excludes 0)"
+      },
+      "A_minus_train_mean": {
+        "mae": {
+          "diff_a_minus_b": -0.09456935308416625,
+          "ci95": [
+            -0.12139040935388569,
+            -0.06668906013376912
+          ]
+        },
+        "rmse": {
+          "diff_a_minus_b": -0.0002939249463089766,
+          "ci95": [
+            -0.03322905138803514,
+            0.029874622810735423
+          ]
+        },
+        "r": {
+          "diff_a_minus_b": null,
+          "ci95": [
+            null,
+            null
+          ]
+        },
+        "verdict_mae": "A better (lower MAE; CI excludes 0)"
+      },
+      "C_query_minus_train_mean": {
+        "mae": {
+          "diff_a_minus_b": 0.08249299355732154,
+          "ci95": [
+            0.05923872852063306,
+            0.10742572486490602
+          ]
+        },
+        "rmse": {
+          "diff_a_minus_b": 0.18837558625105888,
+          "ci95": [
+            0.1670161162958185,
+            0.20859335594915016
+          ]
+        },
+        "r": {
+          "diff_a_minus_b": null,
+          "ci95": [
+            null,
+            null
+          ]
+        },
+        "verdict_mae": "train_mean better (lower MAE; CI excludes 0)"
+      },
+      "C_global_minus_train_mean": {
+        "mae": {
+          "diff_a_minus_b": 0.24345488507079982,
+          "ci95": [
+            0.22154238600646664,
+            0.2669497184889543
+          ]
+        },
+        "rmse": {
+          "diff_a_minus_b": 0.3657499317900118,
+          "ci95": [
+            0.3516881426510527,
+            0.3802405312691243
+          ]
+        },
+        "r": {
+          "diff_a_minus_b": null,
+          "ci95": [
+            null,
+            null
+          ]
+        },
+        "verdict_mae": "train_mean better (lower MAE; CI excludes 0)"
+      }
+    },
+    "n_distinct_canonical_recipes": 524
+  },
+  "not_strict_novel_context": {
+    "n_queries": 2649,
+    "arms": {
+      "A": {
+        "mae": 0.4654953316077114,
+        "rmse": 0.7792646949539559,
+        "r": 0.47918772819750444,
+        "mae_ci95": [
+          0.4424325911800624,
+          0.4909093050725884
+        ],
+        "rmse_ci95": [
+          0.7394337222563473,
+          0.8208007595948564
+        ],
+        "r_ci95": [
+          0.447213446433507,
+          0.5151058857746434
+        ],
+        "n_seeds": 1
+      },
+      "C_query": {
+        "mae": 0.5222218727181493,
+        "rmse": 0.8372654604405287,
+        "r": 0.317566482057113,
+        "mae_ci95": [
+          0.4984520007289711,
+          0.5484099643848243
+        ],
+        "rmse_ci95": [
+          0.7988113981387123,
+          0.8785169641560013
+        ],
+        "r_ci95": [
+          0.29779603242575897,
+          0.34181872805901115
+        ],
+        "n_seeds": 5,
+        "mae_per_seed": [
+          0.5204713298897594,
+          0.5207213092950049,
+          0.5222916708301251,
+          0.5253716117905811,
+          0.5222534417852761
+        ]
+      },
+      "C_global": {
+        "mae": 0.5953393929769181,
+        "rmse": 0.935899353734785,
+        "r": 0.011973259540345631,
+        "mae_ci95": [
+          0.5705372845145565,
+          0.6211684632235125
+        ],
+        "rmse_ci95": [
+          0.8971196349173771,
+          0.9766325018452695
+        ],
+        "r_ci95": [
+          -0.003914314056466809,
+          0.029252844629597468
+        ],
+        "n_seeds": 5,
+        "mae_per_seed": [
+          0.5896836515696753,
+          0.601290144823496,
+          0.5981380933423192,
+          0.6025251092991986,
+          0.5850599658499016
+        ]
+      },
+      "train_mean": {
+        "mae": 0.5786974680141469,
+        "rmse": 0.7360198132967449,
+        "r": null,
+        "mae_ci95": [
+          0.562169074709547,
+          0.5967808671067026
+        ],
+        "rmse_ci95": [
+          0.7069132055941787,
+          0.7676935540354041
+        ],
+        "r_ci95": [
+          null,
+          null
+        ],
+        "n_seeds": 1
+      }
+    },
+    "paired_differences": {
+      "A_minus_C_global": {
+        "mae": {
+          "diff_a_minus_b": -0.12984406136920668,
+          "ci95": [
+            -0.1373777841073035,
+            -0.12245112122472891
+          ]
+        },
+        "rmse": {
+          "diff_a_minus_b": -0.15663465878082905,
+          "ci95": [
+            -0.16824250635975,
+            -0.14561482582836674
+          ]
+        },
+        "r": {
+          "diff_a_minus_b": 0.4672144686571588,
+          "ci95": [
+            0.4316661624603744,
+            0.5061436909185912
+          ]
+        },
+        "verdict_mae": "A better (lower MAE; CI excludes 0)"
+      },
+      "A_minus_C_query": {
+        "mae": {
+          "diff_a_minus_b": -0.056726541110437956,
+          "ci95": [
+            -0.06122709082312447,
+            -0.05269076864458051
+          ]
+        },
+        "rmse": {
+          "diff_a_minus_b": -0.05800076548657285,
+          "ci95": [
+            -0.06541379115529224,
+            -0.051996814593098566
+          ]
+        },
+        "r": {
+          "diff_a_minus_b": 0.16162124614039142,
+          "ci95": [
+            0.13306070121074526,
+            0.1899912582871942
+          ]
+        },
+        "verdict_mae": "A better (lower MAE; CI excludes 0)"
+      },
+      "A_minus_train_mean": {
+        "mae": {
+          "diff_a_minus_b": -0.1132021364064355,
+          "ci95": [
+            -0.13024281668307242,
+            -0.09645213690098586
+          ]
+        },
+        "rmse": {
+          "diff_a_minus_b": 0.043244881657210965,
+          "ci95": [
+            0.027634524104183274,
+            0.057821159791275306
+          ]
+        },
+        "r": {
+          "diff_a_minus_b": null,
+          "ci95": [
+            null,
+            null
+          ]
+        },
+        "verdict_mae": "A better (lower MAE; CI excludes 0)"
+      },
+      "C_query_minus_train_mean": {
+        "mae": {
+          "diff_a_minus_b": -0.05647559529599755,
+          "ci95": [
+            -0.07407717902398762,
+            -0.039020497574828374
+          ]
+        },
+        "rmse": {
+          "diff_a_minus_b": 0.10124564714378381,
+          "ci95": [
+            0.0862036399398998,
+            0.11621216099474721
+          ]
+        },
+        "r": {
+          "diff_a_minus_b": null,
+          "ci95": [
+            null,
+            null
+          ]
+        },
+        "verdict_mae": "C_query better (lower MAE; CI excludes 0)"
+      },
+      "C_global_minus_train_mean": {
+        "mae": {
+          "diff_a_minus_b": 0.01664192496277117,
+          "ci95": [
+            -0.001894276333727657,
+            0.035197976647693814
+          ]
+        },
+        "rmse": {
+          "diff_a_minus_b": 0.19987954043804002,
+          "ci95": [
+            0.18422012931160273,
+            0.21480896173055958
+          ]
+        },
+        "r": {
+          "diff_a_minus_b": null,
+          "ci95": [
+            null,
+            null
+          ]
+        },
+        "verdict_mae": "no detectable difference (CI includes 0)"
+      }
+    },
+    "n_distinct_canonical_recipes": 643
+  },
+  "all_denovo_context": {
+    "n_queries": 4331,
+    "arms": {
+      "A": {
+        "mae": 0.5403173332142945,
+        "rmse": 0.8698736667106439,
+        "r": 0.5172314531749246,
+        "mae_ci95": [
+          0.5207191701083922,
+          0.5597205328365725
+        ],
+        "rmse_ci95": [
+          0.8383311650358347,
+          0.9003788644810486
+        ],
+        "r_ci95": [
+          0.49305924933016704,
+          0.5411477281126253
+        ],
+        "n_seeds": 1
+      },
+      "C_query": {
+        "mae": 0.6437778445171188,
+        "rmse": 0.9868192281141713,
+        "r": 0.35970690425415336,
+        "mae_ci95": [
+          0.6220146967159665,
+          0.6640825882319411
+        ],
+        "rmse_ci95": [
+          0.9552927022115159,
+          1.0163123890990764
+        ],
+        "r_ci95": [
+          0.33841376503017423,
+          0.38203576536087996
+        ],
+        "n_seeds": 5,
+        "mae_per_seed": [
+          0.6413552416652539,
+          0.6434554127420858,
+          0.6462622066065988,
+          0.6453515212136561,
+          0.6424648403579998
+        ]
+      },
+      "C_global": {
+        "mae": 0.7510108652262276,
+        "rmse": 1.1208204011571672,
+        "r": 0.007479492364163343,
+        "mae_ci95": [
+          0.7266996497049913,
+          0.7733622325539868
+        ],
+        "rmse_ci95": [
+          1.088663489597032,
+          1.151093091697412
+        ],
+        "r_ci95": [
+          -0.006430818980239937,
+          0.021083459878380468
+        ],
+        "n_seeds": 5,
+        "mae_per_seed": [
+          0.7474982324279356,
+          0.7564459756143324,
+          0.7539788693592812,
+          0.7550844537164669,
+          0.7420467950131217
+        ]
+      },
+      "train_mean": {
+        "mae": 0.6462831866495785,
+        "rmse": 0.8466570029305056,
+        "r": null,
+        "mae_ci95": [
+          0.6303052876612073,
+          0.6617495722366631
+        ],
+        "rmse_ci95": [
+          0.8207786509508107,
+          0.8714788017227006
+        ],
+        "r_ci95": [
+          null,
+          null
+        ],
+        "n_seeds": 1
+      }
+    },
+    "paired_differences": {
+      "A_minus_C_global": {
+        "mae": {
+          "diff_a_minus_b": -0.21069353201193308,
+          "ci95": [
+            -0.22270349090228392,
+            -0.19909186125936923
+          ]
+        },
+        "rmse": {
+          "diff_a_minus_b": -0.25094673444652327,
+          "ci95": [
+            -0.267856938656736,
+            -0.2342402023467906
+          ]
+        },
+        "r": {
+          "diff_a_minus_b": 0.5097519608107612,
+          "ci95": [
+            0.4837254741349708,
+            0.5364552999482664
+          ]
+        },
+        "verdict_mae": "A better (lower MAE; CI excludes 0)"
+      },
+      "A_minus_C_query": {
+        "mae": {
+          "diff_a_minus_b": -0.1034605113028243,
+          "ci95": [
+            -0.1103780783204262,
+            -0.09674181696018422
+          ]
+        },
+        "rmse": {
+          "diff_a_minus_b": -0.11694556140352741,
+          "ci95": [
+            -0.12814297264705088,
+            -0.10642116640843585
+          ]
+        },
+        "r": {
+          "diff_a_minus_b": 0.15752454892077122,
+          "ci95": [
+            0.14136773760063612,
+            0.1739586105861072
+          ]
+        },
+        "verdict_mae": "A better (lower MAE; CI excludes 0)"
+      },
+      "A_minus_train_mean": {
+        "mae": {
+          "diff_a_minus_b": -0.10596585343528397,
+          "ci95": [
+            -0.12176422032967854,
+            -0.09132282305342711
+          ]
+        },
+        "rmse": {
+          "diff_a_minus_b": 0.023216663780138314,
+          "ci95": [
+            0.006479529081402024,
+            0.039252466896105634
+          ]
+        },
+        "r": {
+          "diff_a_minus_b": null,
+          "ci95": [
+            null,
+            null
+          ]
+        },
+        "verdict_mae": "A better (lower MAE; CI excludes 0)"
+      },
+      "C_query_minus_train_mean": {
+        "mae": {
+          "diff_a_minus_b": -0.002505342132459676,
+          "ci95": [
+            -0.01739005939284592,
+            0.011901225742683066
+          ]
+        },
+        "rmse": {
+          "diff_a_minus_b": 0.14016222518366572,
+          "ci95": [
+            0.12743547792934645,
+            0.152348470453365
+          ]
+        },
+        "r": {
+          "diff_a_minus_b": null,
+          "ci95": [
+            null,
+            null
+          ]
+        },
+        "verdict_mae": "no detectable difference (CI includes 0)"
+      },
+      "C_global_minus_train_mean": {
+        "mae": {
+          "diff_a_minus_b": 0.10472767857664911,
+          "ci95": [
+            0.08924872851134441,
+            0.11832792927089114
+          ]
+        },
+        "rmse": {
+          "diff_a_minus_b": 0.2741633982266616,
+          "ci95": [
+            0.26332111567637007,
+            0.2842515369300765
+          ]
+        },
+        "r": {
+          "diff_a_minus_b": null,
+          "ci95": [
+            null,
+            null
+          ]
+        },
+        "verdict_mae": "train_mean better (lower MAE; CI excludes 0)"
+      }
+    },
+    "n_distinct_canonical_recipes": 1167
+  },
+  "headline": {
+    "A_minus_C_global": "A better (lower MAE; CI excludes 0)",
+    "A_minus_C_query": "A better (lower MAE; CI excludes 0)",
+    "A_minus_train_mean": "A better (lower MAE; CI excludes 0)",
+    "C_query_minus_train_mean": "train_mean better (lower MAE; CI excludes 0)"
+  },
+  "caveats": [
+    "OOF-surrogate predictions on PORMake CIFs (not DFT/GCMC, not validated on PORMake structures)",
+    "A is selected with surrogate folds [0,1,2]; evaluation folds [3,4] are disjoint but the same model family",
+    "pool = recipes PORMake built (nearly all buildable candidates); recipe_prop_head ordering is not isolated here",
+    "novelty is relative to ARC-MOF only (DB0 naming parsed; other families unparsed)"
+  ]
+}

@@ -1,0 +1,47 @@
+#!/bin/bash
+#PBS -N ab20_screen
+#PBS -P ai4sus.spons
+#PBS -q standard_ext
+#PBS -l walltime=02:00:00
+#PBS -l select=1:ncpus=8:mem=32gb
+#PBS -j oe
+#PBS -o after_break/ablation_20_property_flow/logs/screen.log
+#
+# Derive extended labels + batch headroom screen (CPU). No GPU.
+# Output: results/screen/RANKING.md  → pick ABL20_PROP for dual_beats.
+
+cd "${PBS_O_WORKDIR:-$PWD}"
+source pragya/common_env.sh
+source after_break/ablation_20_property_flow/pragya/env.sh
+
+mkdir -p "$ABL20_ROOT/logs" "$ABL20_ROOT/results/screen" "$ABL20_ROOT/labels"
+
+BASE_LABELS="${ABL20_LABELS:-$ABL20_ROOT/labels/mof_labels.csv}"
+EXT_LABELS="${ABL20_LABELS_EXT:-$ABL20_ROOT/labels/mof_labels_ext.csv}"
+CACHE="${ABL20_SCAN_CACHE:-$ABL20_ROOT/labels/scan_cache}"
+
+test -f "$BASE_LABELS" || { echo "Missing $BASE_LABELS — scp labels first"; exit 1; }
+
+pbs_banner "Derive extended labels (working capacity / selectivity)"
+"$JOINT_PYTHON" -u after_break/ablation_20_property_flow/derive_extended_labels.py \
+    --labels "$BASE_LABELS" \
+    --cache "$CACHE" \
+    --out "$EXT_LABELS" || exit 1
+
+FRAMES_ROOT="${ABL20_SRC_ROOT}"
+test -f "$FRAMES_ROOT/train.csv" || {
+    echo "Missing $FRAMES_ROOT/train.csv"; exit 1
+}
+
+pbs_banner "Screen all candidate properties (property + energy retrieval)"
+"$JOINT_PYTHON" -u after_break/ablation_20_property_flow/screen_properties.py \
+    --frames-root "$FRAMES_ROOT" \
+    --labels "$EXT_LABELS" \
+    --out-dir "$ABL20_ROOT/results/screen" \
+    --family-disjoint \
+    --python "$JOINT_PYTHON" || exit 1
+
+echo ""
+echo "=== DONE. Read: $ABL20_ROOT/results/screen/RANKING.md ==="
+cat "$ABL20_ROOT/results/screen/RANKING.md"
+pbs_banner "Ablation-20 property screen done"
