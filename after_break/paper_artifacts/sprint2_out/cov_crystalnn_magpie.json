@@ -4,14 +4,82 @@
     "cov_p": 1.0,
     "n_gen": 524,
     "n_ref": 4915,
-    "threshold": 0.4
+    "threshold": 0.4,
+    "nn_gen_to_ref_median": 0.0,
+    "nn_gen_to_ref_p90": 0.0,
+    "nn_ref_to_gen_median": 0.0005133436793448578,
+    "nn_ref_to_gen_p90": 0.004105832392320694,
+    "threshold_sweep": {
+      "0.05": {
+        "cov_r": 1.0,
+        "cov_p": 1.0
+      },
+      "0.1": {
+        "cov_r": 1.0,
+        "cov_p": 1.0
+      },
+      "0.15": {
+        "cov_r": 1.0,
+        "cov_p": 1.0
+      },
+      "0.2": {
+        "cov_r": 1.0,
+        "cov_p": 1.0
+      },
+      "0.3": {
+        "cov_r": 1.0,
+        "cov_p": 1.0
+      },
+      "0.4": {
+        "cov_r": 1.0,
+        "cov_p": 1.0
+      }
+    }
   },
   "vs_arc_mof_n500": {
     "cov_r": 1.0,
     "cov_p": 1.0,
     "n_gen": 524,
     "n_ref": 500,
-    "threshold": 0.4
+    "threshold": 0.4,
+    "nn_gen_to_ref_median": 0.002059420653218041,
+    "nn_gen_to_ref_p90": 0.006701292097725688,
+    "nn_ref_to_gen_median": 0.003090764442116419,
+    "nn_ref_to_gen_p90": 0.009606619443115682,
+    "threshold_sweep": {
+      "0.05": {
+        "cov_r": 0.994,
+        "cov_p": 0.9980916030534351
+      },
+      "0.1": {
+        "cov_r": 0.998,
+        "cov_p": 1.0
+      },
+      "0.15": {
+        "cov_r": 0.998,
+        "cov_p": 1.0
+      },
+      "0.2": {
+        "cov_r": 1.0,
+        "cov_p": 1.0
+      },
+      "0.3": {
+        "cov_r": 1.0,
+        "cov_p": 1.0
+      },
+      "0.4": {
+        "cov_r": 1.0,
+        "cov_p": 1.0
+      }
+    }
   },
-  "threshold": 0.4
+  "threshold_deltas": [
+    0.05,
+    0.1,
+    0.15,
+    0.2,
+    0.3,
+    0.4
+  ],
+  "default_threshold": 0.4
 }

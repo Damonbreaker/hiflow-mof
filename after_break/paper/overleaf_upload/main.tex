@@ -366,8 +366,10 @@ A globally random buildable recipe is consistent with no correlation ($0.996$, $
 On the wider \emph{de novo} slice ($n{=}4{,}331$) the same ordering holds: selector MAE$/r$ $=0.540/0.517$, same-query redraw $0.644/0.360$, random buildable $0.751/0.007$, training mean $0.646$.
 An auxiliary recipe-property head changes selector MAE by $0.000$, so the published ranker does not depend on that head.
 Shuffling $y^{\star}$ on $4{,}331$ rows before geometric relaxation yields correlation $0.0000$ $[-0.0005,+0.0005]$: coordinate cleanup does not re-introduce property signal.
-Tail success (relative error $\leq\max(0.15,0.15y^{\star})$ on top-capacity queries) favours the selector: SR$5$/SR$10$/SR$15$ $=22.5/12.9/6.2\%$ vs.\ $4.2/2.9/1.4\%$ for same-query redraw and $0\%$ for random buildable or training mean.
-CrystalNN+Magpie coverage (CDVAE-style \citep{xie2022cdvae}) at combined distance $\delta{=}0.4$ gives $\mathrm{COV}\text{-}\mathrm{R}{=}\mathrm{COV}\text{-}\mathrm{P}{=}100\%$ for the $524$ strict-novel cells vs.\ both the $4{,}915$ built held-out test CIFs and a uniform random $n{=}500$ ARC-MOF reference sample.
+Tail success (CDVAE-style; relative error $\leq\max(0.15,0.15y^{\star})$ on the top $5\%$ / $10\%$ / $15\%$ of test $y^{\star}$) favours the selector: SR$5$/SR$10$/SR$15$ $=6.2/12.9/22.5\%$ vs.\ $1.4/2.9/4.2\%$ for same-query redraw and $0\%$ for random buildable or training mean.
+CrystalNN+Magpie coverage \citep{xie2022cdvae} is computed from cached fingerprints with a full $\delta$ sweep.
+Against the $4{,}915$ held-out test CIFs, strict-novel cells are drawn from the same PORMake pool so nearest-neighbour distances saturate ($\mathrm{median}{=}0.00$, $\mathrm{COV}{=}100\%$ at all $\delta{\geq}0.05$).
+Against a uniform $n{=}500$ ARC-MOF reference, median gen$\rightarrow$ref L$_2$ is $0.002$ (P90 $0.007$) and at $\delta{=}0.05$ we obtain $\mathrm{COV}\text{-}\mathrm{R}{=}99.4\%$ / $\mathrm{COV}\text{-}\mathrm{P}{=}99.8\%$ ($\mathrm{COV}\text{-}\mathrm{R}{=}100\%$ by $\delta{=}0.2$).
 
 
 
@@ -764,5 +766,6 @@ The cell and element identities are identical across columns; only atomic coordi
 \paragraph{Reproducibility \& tool usage.}
 Training, assembly and evaluation entry points, together with the JSON artifacts behind Tables~\ref{tab:budget}--\ref{tab:nfe} and~\ref{tab:pore} (including \texttt{uma\_scaled\_60\_summary.json} and \texttt{eval\_pore\_realism.json}), will be released in an anonymous repository upon acceptance.
 All reported metrics are computed from frozen checkpoints and cached assemble-bridge outputs; no post-hoc filtering alters the published Flagship query set.
+Measured wall times on the Flagship bridge (summed refine logs and \texttt{pormake\_denovo/denovo\_results\_all.jsonl} companion to \texttt{assembly\_log.csv}): buildability pre-check $157$\,s ($31$\,ms/query); PORMake 3D builds $2{,}249$\,s over $2{,}161$ unique de novo recipes; SHCF refinement $5{,}737$\,s ($2.65$\,s per de novo structure, or $1.15$\,s/query amortized over $5{,}000$ queries).
 
 \end{document}

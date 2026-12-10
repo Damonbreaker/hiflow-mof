@@ -34,7 +34,8 @@ PARITY_SENTINEL = OUT / "owns_fig1_parity_and_controls"
 
 Y_BINS = [(0.0, 0.5), (0.5, 1.2), (1.2, 2.2), (2.2, math.inf)]
 Y_BIN_LABS = ["low", "medium", "high", "extreme"]
-COV_THRESH = 0.4  # CDVAE-style combined fingerprint distance
+COV_THRESH = 0.4  # CDVAE-style combined fingerprint distance (default reporting threshold)
+COV_DELTAS = (0.05, 0.10, 0.15, 0.20, 0.30, 0.40)
 
 
 def _load_candidates() -> pd.DataFrame:
@@ -179,7 +180,9 @@ def load_control_panels(strict_df: pd.DataFrame) -> dict[str, pd.DataFrame]:
 def tail_success_rates(panels: dict[str, pd.DataFrame], e2e: pd.DataFrame, train_mean: float) -> dict:
     """SR5/SR10/SR15 on top-capacity test queries (by y*), CDVAE-style relative error gate."""
     y_by_q = e2e.groupby("query_id")["y_star"].first()
-    thresholds = np.quantile(y_by_q.to_numpy(float), [0.85, 0.90, 0.95])
+    # CDVAE tail: SR5 = top 5% (95th pct, strictest), SR10 = top 10%, SR15 = top 15%
+    tail_specs = (("SR5", 0.95), ("SR10", 0.90), ("SR15", 0.85))
+    yvals = y_by_q.to_numpy(float)
 
     def sr_for_tail(thr: float, arm_df: pd.DataFrame) -> dict:
         hi_q = set(y_by_q[y_by_q >= thr].index.astype(str))
@@ -190,9 +193,10 @@ def tail_success_rates(panels: dict[str, pd.DataFrame], e2e: pd.DataFrame, train
         ok = (sub["abs_err"].to_numpy(float) <= gate).mean()
         return {"n": int(len(sub)), "sr": float(ok)}
 
-    out: dict = {}
-    for pname, thr in zip(("SR5", "SR10", "SR15"), thresholds):
-        out[pname] = {"y_threshold": float(thr)}
+    out: dict = {"convention": "SRk = top k% of test queries by y* (quantile 1-k/100)"}
+    for pname, q in tail_specs:
+        thr = float(np.quantile(yvals, q))
+        out[pname] = {"y_threshold": thr, "quantile": q}
         for name, adf in panels.items():
             out[pname][name] = sr_for_tail(thr, adf)
     out["train_mean_mae_all_queries"] = float(np.mean(np.abs(e2e["y_star"] - train_mean)))
@@ -325,35 +329,58 @@ def _cov_featurize_paths(cifs: list[Path], cache_key: str) -> list[np.ndarray]:
     return [cached[str(p.resolve())] for p in cifs if str(p.resolve()) in cached]
 
 
+def _cov_from_mats(gmat: np.ndarray, rmat: np.ndarray) -> dict:
+    d_gr = np.linalg.norm(gmat[:, None, :] - rmat[None, :, :], axis=2)
+    nn_g2r = np.min(d_gr, axis=1)
+    nn_r2g = np.min(d_gr, axis=0)
+    sweep = {}
+    for delta in COV_DELTAS:
+        sweep[str(delta)] = {
+            "cov_r": float(np.mean(nn_r2g < delta)),
+            "cov_p": float(np.mean(nn_g2r < delta)),
+        }
+    at_default = sweep.get(str(COV_THRESH), sweep[str(COV_DELTAS[-1])])
+    return {
+        "cov_r": at_default["cov_r"],
+        "cov_p": at_default["cov_p"],
+        "n_gen": int(len(gmat)),
+        "n_ref": int(len(rmat)),
+        "threshold": COV_THRESH,
+        "nn_gen_to_ref_median": float(np.median(nn_g2r)),
+        "nn_gen_to_ref_p90": float(np.percentile(nn_g2r, 90)),
+        "nn_ref_to_gen_median": float(np.median(nn_r2g)),
+        "nn_ref_to_gen_p90": float(np.percentile(nn_r2g, 90)),
+        "threshold_sweep": sweep,
+    }
+
+
 def _cov_pair(gen_cifs: list[Path], ref_cifs: list[Path], *, gen_key: str, ref_key: str) -> dict:
     g = _cov_featurize_paths(gen_cifs, gen_key)
     r = _cov_featurize_paths(ref_cifs, ref_key)
     if not g or not r:
-        return {"cov_r": float("nan"), "cov_p": float("nan"), "n_gen": len(g), "n_ref": len(r)}
-    gmat, rmat = np.stack(g), np.stack(r)
-    d_gr = np.linalg.norm(gmat[:, None, :] - rmat[None, :, :], axis=2)
-    return {
-        "cov_r": float(np.mean(np.min(d_gr, axis=0) < COV_THRESH)),
-        "cov_p": float(np.mean(np.min(d_gr, axis=1) < COV_THRESH)),
-        "n_gen": len(g),
-        "n_ref": len(r),
-        "threshold": COV_THRESH,
-    }
+        return {
+            "cov_r": float("nan"),
+            "cov_p": float("nan"),
+            "n_gen": len(g),
+            "n_ref": len(r),
+            "threshold": COV_THRESH,
+            "threshold_sweep": {},
+        }
+    return _cov_from_mats(np.stack(g), np.stack(r))
 
 
-def cov_metrics_dual(gen_cifs: list[Path], test_cifs: list[Path], arc_cifs: list[Path]) -> dict:
+def cov_metrics(gen_cifs: list[Path], test_cifs: list[Path], arc_cifs: list[Path]) -> dict:
+    """CDVAE COV-R/P from cached fingerprints + distance threshold sweep."""
     try:
         import pymatgen  # noqa: F401
         import matminer  # noqa: F401
     except ImportError as e:
         return {"error": str(e), "skipped": True}
-    if COV_CACHE.is_file():
-        return json.loads(COV_CACHE.read_text())
-    print("COV: featurizing generated (n=%d)..." % len(gen_cifs), flush=True)
     res = {
         "vs_held_out_test": _cov_pair(gen_cifs, test_cifs, gen_key="gen524", ref_key="test5k"),
         "vs_arc_mof_n500": _cov_pair(gen_cifs, arc_cifs, gen_key="gen524", ref_key="arc500"),
-        "threshold": COV_THRESH,
+        "threshold_deltas": list(COV_DELTAS),
+        "default_threshold": COV_THRESH,
     }
     COV_CACHE.write_text(json.dumps(res, indent=2))
     return res
@@ -408,6 +435,26 @@ def uma_paired_stats() -> dict:
     }
 
 
+def _pormake_build_wall_from_assembly() -> dict:
+    """PORMake 3D build times: denovo_results_all.jsonl (one row per assembly_log de novo attempt)."""
+    jsonl = BRIDGE / "pormake_denovo" / "denovo_results_all.jsonl"
+    rows = [json.loads(ln) for ln in jsonl.read_text().splitlines() if ln.strip()] if jsonl.is_file() else []
+    secs = [float(r.get("sec", 0.0)) for r in rows]
+    secs_ok = [float(r.get("sec", 0.0)) for r in rows if r.get("ok")]
+    log = pd.read_csv(BRIDGE / "assembly_log.csv")
+    return {
+        "wall_s_total_all_attempts": float(sum(secs)),
+        "wall_s_total_ok_builds": float(sum(secs_ok)),
+        "n_attempts_jsonl": int(len(rows)),
+        "n_ok_builds_jsonl": int(sum(1 for r in rows if r.get("ok"))),
+        "sec_median_per_attempt": float(np.median(secs)) if secs else float("nan"),
+        "sec_median_ok": float(np.median(secs_ok)) if secs_ok else float("nan"),
+        "assembly_log_queries": int(len(log)),
+        "assembly_log_denovo_selected_queries": int((log["match"] == "denovo").sum()),
+        "assembly_log_sum_n_denovo_built": int(log["n_denovo_built"].sum()),
+    }
+
+
 def latency_table() -> dict:
     import re
 
@@ -416,14 +463,18 @@ def latency_table() -> dict:
     ms50 = next(a["ms_per_query"] for a in nfe["arms"] if a["n_steps"] == 50)
     ms25 = float(ms20 + (ms50 - ms20) * (25 - 20) / (50 - 20))
     metrics = json.loads((BRIDGE / "assembly_metrics.json").read_text())
-    precheck_sec = float(metrics["candidate_selection"]["precheck"]["sec"])
-    n_denovo = int(metrics["candidate_selection"]["n_denovo_built_recipes"])
+    sel = metrics["candidate_selection"]
+    precheck_sec = float(sel["precheck"]["sec"])
+    n_denovo_unique = int(sel["n_denovo_built_recipes"])
+    n_queries = int(metrics.get("total_queries", sel.get("n_queries", 5000)))
+    pormake_build = _pormake_build_wall_from_assembly()
     shcf_wall = 0.0
     for log in BRIDGE.glob("ab32_refine_shard*/refine.log"):
         hits = re.findall(r"\((\d+)s\)", log.read_text(errors="ignore"))
         if hits:
             shcf_wall += int(hits[-1])
-    shcf_per_denovo = shcf_wall / max(n_denovo, 1)
+    shcf_per_denovo = shcf_wall / max(n_denovo_unique, 1)
+    shcf_per_query_amortized = shcf_wall / max(n_queries, 1)
     uma_secs = []
     for sh in sorted((BASE_ICML / "uma_scaled_60").glob("shard_*.jsonl")):
         for line in sh.read_text().splitlines():
@@ -433,21 +484,26 @@ def latency_table() -> dict:
     hf = json.loads((BASE_ICML / "ablation_hardflow_ab32.json").read_text())
     shcf_hf = float(next(a for a in hf["arms"] if a["arm"] == "hardflow_tstart_0.50")["sec_per_structure"])
     baselines = json.loads((BASE_ICML / "run_5k/baselines_summary.json").read_text())
-    stage1_ms = ms25
-    stage2_s_per_query = precheck_sec / 5000.0
+    stage2_s_per_query = precheck_sec / float(n_queries)
     return {
-        "HiFlow_stage1_lrf_ard_ms_per_query_S25_interp": stage1_ms,
+        "HiFlow_stage1_lrf_ard_ms_per_query_S25_interp": ms25,
         "HiFlow_stage2_precheck_wall_s_total": precheck_sec,
         "HiFlow_stage2_precheck_ms_per_query_amortized": stage2_s_per_query * 1000.0,
+        "HiFlow_stage2b_pormake_3d_build": pormake_build,
         "HiFlow_stage3_shcf_wall_s_total_flagship_denovo": shcf_wall,
+        "HiFlow_stage3_shcf_n_denovo_unique_recipes": n_denovo_unique,
         "HiFlow_stage3_shcf_s_per_denovo_structure": shcf_per_denovo,
+        "HiFlow_stage3_shcf_s_per_query_amortized_5k": shcf_per_query_amortized,
         "HiFlow_stage3_shcf_hardflow_extra_s_n500": shcf_hf - float(next(a for a in hf["arms"] if a["arm"] == "nominal")["sec_per_structure"]),
         "uma_n60_panel_shcf_relax_sec_median": float(np.median(uma_secs)) if uma_secs else None,
         "baselines_sec_per_query": {m["method"]: m.get("sec_per_query") for m in baselines["methods"]},
         "notes": [
             "Stage 1 ms/query linearly interpolated from NFE sweep (S=20–50) at Flagship S=25; no per-query LRF log in bridge.",
-            "Stage 2 amortizes total PORMake pre-check wall time (assembly_metrics.json) over 5,000 queries.",
-            "Stage 3 sums ab32_refine_shard*/refine.log wall times over 4,331 de novo SHCF runs.",
+            f"Stage 2 pre-check wall {precheck_sec}s over {n_queries:,} queries ({stage2_s_per_query*1000:.1f} ms/query).",
+            f"PORMake 3D build wall sums denovo_results_all.jsonl (companion to assembly_log.csv): "
+            f"{pormake_build['wall_s_total_ok_builds']:.1f}s over {n_denovo_unique} unique de novo recipes built.",
+            f"Stage 3 SHCF wall {shcf_wall}s / {n_denovo_unique} unique de novo structures = {shcf_per_denovo:.2f} s/struct; "
+            f"{shcf_wall}/{n_queries} = {shcf_per_query_amortized:.2f} s/query amortized.",
         ],
     }
 
@@ -610,10 +666,26 @@ def write_summary_md(blob: dict) -> None:
         f"[{b['recipe_cluster']['mae_ci95'][0]:.3f}, {b['recipe_cluster']['mae_ci95'][1]:.3f}].\n",
         f"- UMA n={blob['uma_n60']['n']} paired ΔF₀ median **{blob['uma_n60']['paired_median_delta_F0']:.3f}** eV/Å; "
         f"{blob['uma_n60']['wins']}/{blob['uma_n60']['n']} wins (p={blob['uma_n60']['wilcoxon_p']:.2e}).\n",
-        "\n```json\n",
-        json.dumps(blob, indent=2)[:120000],
-        "\n```\n",
     ]
+    ts = blob["tail_sr"]
+    lines.append(
+        f"- Tail SR (CDVAE top 5/10/15%): HiFlow "
+        f"{100*ts['SR5']['HiFlow']['sr']:.1f}% / {100*ts['SR10']['HiFlow']['sr']:.1f}% / {100*ts['SR15']['HiFlow']['sr']:.1f}%.\n"
+    )
+    cov = blob["coverage"].get("vs_arc_mof_n500", {})
+    if cov.get("threshold_sweep"):
+        s05 = cov["threshold_sweep"].get("0.05", {})
+        lines.append(
+            f"- COV vs ARC-500 at δ=0.05: COV-R {100*s05.get('cov_r', float('nan')):.1f}%, "
+            f"median NN gen→ref {cov.get('nn_gen_to_ref_median', float('nan')):.4f}.\n"
+        )
+    lines.extend(
+        [
+            "\n```json\n",
+            json.dumps(blob, indent=2)[:120000],
+            "\n```\n",
+        ]
+    )
     path.write_text("".join(lines))
 
 
@@ -643,7 +715,7 @@ def main() -> int:
     PARITY_SENTINEL.write_text("fig1_parity_and_controls.pdf owned by generate_sprint2_diagnostics.py\n")
 
     gen_cifs, test_cifs, arc_cifs = pick_cifs_for_cov(strict_df, e2e)
-    cov = cov_metrics_dual(gen_cifs, test_cifs, arc_cifs)
+    cov = cov_metrics(gen_cifs, test_cifs, arc_cifs)
 
     blob = {
         "funnel": funnel,

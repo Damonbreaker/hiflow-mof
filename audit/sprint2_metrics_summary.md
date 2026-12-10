@@ -2,6 +2,8 @@
 - Draw-level train memorization (320k draws): **93.66%** (299,697 / 320,000); unique-candidate pool: 33.29% train recipes.
 - Strict-novel row MAE 0.658 [0.623, 0.695]; recipe-cluster bootstrap MAE 0.650 [0.587, 0.719].
 - UMA n=60 paired ΔF₀ median **-0.313** eV/Å; 37/60 wins (p=6.58e-03).
+- Tail SR (CDVAE top 5/10/15%): HiFlow 6.2% / 12.9% / 22.5%.
+- COV vs ARC-500 at δ=0.05: COV-R 99.4%, median NN gen→ref 0.0021.
 
 ```json
 {
@@ -181,27 +183,30 @@
     }
   },
   "tail_sr": {
+    "convention": "SRk = top k% of test queries by y* (quantile 1-k/100)",
     "SR5": {
-      "y_threshold": 1.7622181,
+      "y_threshold": 2.7170095500000007,
+      "quantile": 0.95,
       "HiFlow": {
-        "n": 427,
-        "sr": 0.22482435597189696
+        "n": 145,
+        "sr": 0.06206896551724138
       },
       "same_query_redraw": {
-        "n": 427,
-        "sr": 0.04215456674473068
+        "n": 145,
+        "sr": 0.013793103448275862
       },
       "random_buildable": {
-        "n": 427,
+        "n": 145,
         "sr": 0.0
       },
       "training_mean": {
-        "n": 427,
+        "n": 145,
         "sr": 0.0
       }
     },
     "SR10": {
       "y_threshold": 2.1571528,
+      "quantile": 0.9,
       "HiFlow": {
         "n": 279,
         "sr": 0.12903225806451613
@@ -220,21 +225,22 @@
       }
     },
     "SR15": {
-      "y_threshold": 2.7170095500000007,
+      "y_threshold": 1.7622181,
+      "quantile": 0.85,
       "HiFlow": {
-        "n": 145,
-        "sr": 0.06206896551724138
+        "n": 427,
+        "sr": 0.22482435597189696
       },
       "same_query_redraw": {
-        "n": 145,
-        "sr": 0.013793103448275862
+        "n": 427,
+        "sr": 0.04215456674473068
       },
       "random_buildable": {
-        "n": 145,
+        "n": 427,
         "sr": 0.0
       },
       "training_mean": {
-        "n": 145,
+        "n": 427,
         "sr": 0.0
       }
     },
@@ -246,16 +252,84 @@
       "cov_p": 1.0,
       "n_gen": 524,
       "n_ref": 4915,
-      "threshold": 0.4
+      "threshold": 0.4,
+      "nn_gen_to_ref_median": 0.0,
+      "nn_gen_to_ref_p90": 0.0,
+      "nn_ref_to_gen_median": 0.0005133436793448578,
+      "nn_ref_to_gen_p90": 0.004105832392320694,
+      "threshold_sweep": {
+        "0.05": {
+          "cov_r": 1.0,
+          "cov_p": 1.0
+        },
+        "0.1": {
+          "cov_r": 1.0,
+          "cov_p": 1.0
+        },
+        "0.15": {
+          "cov_r": 1.0,
+          "cov_p": 1.0
+        },
+        "0.2": {
+          "cov_r": 1.0,
+          "cov_p": 1.0
+        },
+        "0.3": {
+          "cov_r": 1.0,
+          "cov_p": 1.0
+        },
+        "0.4": {
+          "cov_r": 1.0,
+          "cov_p": 1.0
+        }
+      }
     },
     "vs_arc_mof_n500": {
       "cov_r": 1.0,
       "cov_p": 1.0,
       "n_gen": 524,
       "n_ref": 500,
-      "threshold": 0.4
+      "threshold": 0.4,
+      "nn_gen_to_ref_median": 0.002059420653218041,
+      "nn_gen_to_ref_p90": 0.006701292097725688,
+      "nn_ref_to_gen_median": 0.003090764442116419,
+      "nn_ref_to_gen_p90": 0.009606619443115682,
+      "threshold_sweep": {
+        "0.05": {
+          "cov_r": 0.994,
+          "cov_p": 0.9980916030534351
+        },
+        "0.1": {
+          "cov_r": 0.998,
+          "cov_p": 1.0
+        },
+        "0.15": {
+          "cov_r": 0.998,
+          "cov_p": 1.0
+        },
+        "0.2": {
+          "cov_r": 1.0,
+          "cov_p": 1.0
+        },
+        "0.3": {
+          "cov_r": 1.0,
+          "cov_p": 1.0
+        },
+        "0.4": {
+          "cov_r": 1.0,
+          "cov_p": 1.0
+        }
+      }
     },
-    "threshold": 0.4
+    "threshold_deltas": [
+      0.05,
+      0.1,
+      0.15,
+      0.2,
+      0.3,
+      0.4
+    ],
+    "default_threshold": 0.4
   },
   "uma_n60": {
     "n": 60,
@@ -334,8 +408,21 @@
     "HiFlow_stage1_lrf_ard_ms_per_query_S25_interp": 46.7749627828598,
     "HiFlow_stage2_precheck_wall_s_total": 156.9,
     "HiFlow_stage2_precheck_ms_per_query_amortized": 31.38,
+    "HiFlow_stage2b_pormake_3d_build": {
+      "wall_s_total_all_attempts": 2248.7000000000003,
+      "wall_s_total_ok_builds": 2248.7000000000003,
+      "n_attempts_jsonl": 2207,
+      "n_ok_builds_jsonl": 2161,
+      "sec_median_per_attempt": 0.83,
+      "sec_median_ok": 0.83,
+      "assembly_log_queries": 5000,
+      "assembly_log_denovo_selected_queries": 4416,
+      "assembly_log_sum_n_denovo_built": 10101
+    },
     "HiFlow_stage3_shcf_wall_s_total_flagship_denovo": 5737.0,
+    "HiFlow_stage3_shcf_n_denovo_unique_recipes": 2161,
     "HiFlow_stage3_shcf_s_per_denovo_structure": 2.6547894493290145,
+    "HiFlow_stage3_shcf_s_per_query_amortized_5k": 1.1474,
     "HiFlow_stage3_shcf_hardflow_extra_s_n500": 0.44117380332946776,
     "uma_n60_panel_shcf_relax_sec_median": 9.600000000000001,
     "baselines_sec_per_query": {
@@ -349,8 +436,9 @@
     },
     "notes": [
       "Stage 1 ms/query linearly interpolated from NFE sweep (S=20\u201350) at Flagship S=25; no per-query LRF log in bridge.",
-      "Stage 2 amortizes total PORMake pre-check wall time (assembly_metrics.json) over 5,000 queries.",
-      "Stage 3 sums ab32_refine_shard*/refine.log wall times over 4,331 de novo SHCF runs."
+      "Stage 2 pre-check wall 156.9s over 5,000 queries (31.4 ms/query).",
+      "PORMake 3D build wall sums denovo_results_all.jsonl (companion to assembly_log.csv): 2248.7s over 2161 unique de novo recipes built.",
+      "Stage 3 SHCF wall 5737.0s / 2161 unique de novo structures = 2.65 s/struct; 5737.0/5000 = 1.15 s/query amortized."
     ]
   }
 }
