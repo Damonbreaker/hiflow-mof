@@ -1,0 +1,67 @@
+#!/bin/bash
+#PBS -N sprint3a_cfg
+#PBS -P ai4sus.spons
+#PBS -q standard
+#PBS -l walltime=06:00:00
+#PBS -l select=1:ncpus=8:ngpus=1:mem=64gb
+#PBS -j oe
+#PBS -m n
+#PBS -o after_break/paper_artifacts/logs/sprint3a_cfg_sweep.log
+# Sprint 3A — CFG scale sweep (frozen lrf.pt, S=25, N=64 draws, 1k test queries).
+# Read-only w.r.t. Flagship checkpoints and assemble_bridge_* outputs.
+cd "${PBS_O_WORKDIR:-$PWD}"
+case "$(hostname -s)" in login*) echo "FATAL: login node"; exit 2;; esac
+nvidia-smi -L >/dev/null 2>&1 || { echo "FATAL: no CUDA GPU on $(hostname -s)"; exit 2; }
+
+source pragya/common_env.sh
+source after_break/ablation_30_dual_enc_jepa/pragya/env_staged.sh
+
+export HF_HUB_OFFLINE="${HF_HUB_OFFLINE:-1}"
+export TRANSFORMERS_OFFLINE="${TRANSFORMERS_OFFLINE:-1}"
+export FAIRCHEM_CACHE_DIR="${FAIRCHEM_CACHE_DIR:-$HOME/~scratch/huggingface/fairchem_cache}"
+
+A30=after_break/ablation_30_dual_enc_jepa
+PA=after_break/paper_artifacts
+export PYTHONPATH="$PWD/$A30:$PWD/$PA${PYTHONPATH:+:$PYTHONPATH}"
+PY="${PAPER_PYTHON:-${ABL30_PYTHON:-$JOINT_PYTHON}}"
+
+BRIDGE="${PAPER_BRIDGE_MS3ALL:-$PWD/$A30/results/assemble_bridge_co2_wc_ms3all_n64}"
+CACHE="$PWD/$PA/icml_baselines/shared_cache"
+OUT_JSON="$PWD/$PA/sprint3a_cfg_sweep.json"
+LRF="${HIFLOW_LRF:-${ABL30_GOAL1_CFM:-$ABL30_CKPT_DIR/lrf.pt}}"
+SUR="${PAPER_EVAL_PROP:-${ABL30_SURROGATE:-$ABL30_CKPT_DIR/arc_co2_wc_surrogate.joblib}}"
+ARC_ZIP="${PAPER_ARC_ZIP:-${ABL30_ARC_ZIP:-}}"
+PORMAKE_PY="${ABL30_PORMAKE_PY:-$HOME/envs/pormake/bin/python}"
+
+mkdir -p "$PA/logs" "$CACHE"
+test -x "$PY" || { echo "FATAL: bad python $PY"; exit 1; }
+for cand in "$LRF" "$ABL30_CKPT_DIR/lrf.pt" "$ABL30_CKPT_DIR/goal1_cfm_noise.pt"; do
+  if [ -s "$cand" ]; then LRF="$cand"; break; fi
+done
+test -s "$LRF" || { echo "FATAL: missing LRF ckpt ($LRF)"; exit 1; }
+
+EXTRA=()
+[ -d "$BRIDGE" ] && EXTRA+=(--bridge-dir "$BRIDGE")
+[ -f "$ARC_ZIP" ] && EXTRA+=(--arc-zip "$ARC_ZIP")
+[ -s "$SUR" ] && EXTRA+=(--surrogate "$SUR")
+
+export OMP_NUM_THREADS=1 MKL_NUM_THREADS=1
+pbs_banner "Sprint3A CFG sweep lrf=$LRF cache=$CACHE"
+"$PY" -u "$PA/run_cfg_sweep_3a.py" \
+  --seed 0 \
+  --max-queries 1000 \
+  --n-draws 64 \
+  --n-steps 25 \
+  --device cuda \
+  --lrf-ckpt "$LRF" \
+  --cache-dir "$CACHE" \
+  --out-json "$OUT_JSON" \
+  --pormake-python "$PORMAKE_PY" \
+  --workers "${NCPUS:-8}" \
+  --materialize-missing \
+  --cfg-scales 0.0 1.0 1.5 2.5 3.5 \
+  "${EXTRA[@]}" || exit $?
+
+test -s "$OUT_JSON" || { echo "FATAL: missing $OUT_JSON"; exit 1; }
+pbs_banner "done -> $OUT_JSON"
+ls -lh "$OUT_JSON"

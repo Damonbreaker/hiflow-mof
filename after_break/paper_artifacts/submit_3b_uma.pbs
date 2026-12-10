@@ -1,0 +1,71 @@
+#!/bin/bash
+#PBS -N sprint3b_uma
+#PBS -P ai4sus.spons
+#PBS -q standard
+#PBS -l walltime=06:00:00
+#PBS -l select=1:ncpus=4:ngpus=1:mem=48gb
+#PBS -j oe
+#PBS -m n
+#PBS -o after_break/paper_artifacts/logs/sprint3b_uma_traj_abl.log
+# Sprint 3B — UMA FIRE trajectories (fixed vs Fréchet cell) + n=60 SHCF ablations.
+cd "${PBS_O_WORKDIR:-$PWD}"
+case "$(hostname -s)" in login*) echo "FATAL: login node"; exit 2;; esac
+nvidia-smi -L >/dev/null 2>&1 || { echo "FATAL: no CUDA GPU on $(hostname -s)"; exit 2; }
+
+source pragya/common_env.sh
+source after_break/ablation_30_dual_enc_jepa/pragya/env_staged.sh
+
+export HF_HUB_OFFLINE="${HF_HUB_OFFLINE:-1}"
+export TRANSFORMERS_OFFLINE="${TRANSFORMERS_OFFLINE:-1}"
+export FAIRCHEM_CACHE_DIR="${FAIRCHEM_CACHE_DIR:-$HOME/~scratch/huggingface/fairchem_cache}"
+
+A30=after_break/ablation_30_dual_enc_jepa
+A32=after_break/ablation_32_seq_phys_chunk_cfm
+PA=after_break/paper_artifacts
+export PYTHONPATH="$PWD/$A32:$PWD/$A30:$PWD/after_break/scripts:$PWD/$PA${PYTHONPATH:+:$PYTHONPATH}"
+PY="${PAPER_PYTHON:-${ABL30_PYTHON:-$JOINT_PYTHON}}"
+
+BRIDGE="${UR_BRIDGE:-${PAPER_BRIDGE_MS3ALL:-$PWD/$A30/results/assemble_bridge_co2_wc_ms3all_n64}}"
+PANEL="$PWD/$PA/icml_baselines/uma_scaled_60"
+# UMA-s-1p2 (task odac): .env (gitignored) normally exports UMA_CHECKPOINT; fall back to the
+# canonical PRAGYA locations so a bare `qsub` works on a fresh checkout.
+UMA_DEFAULT=/home/chemical/phd/chz258281/~scratch/huggingface/models/facebook/UMA/checkpoints/uma-s-1p2.pt
+CK=""
+for cand in "${UMA_CHECKPOINT:-}" "${UR_CKPT:-}" "$UMA_DEFAULT" \
+            "$HOME/~scratch/huggingface/models/facebook/UMA/checkpoints/uma-s-1p2.pt" \
+            "$FAIRCHEM_CACHE_DIR/uma-s-1p2.pt" "$FAIRCHEM_CACHE_DIR/checkpoints/uma-s-1p2.pt" \
+            $(ls -1 "$HOME"/~scratch/huggingface/hub/models--facebook--UMA/snapshots/*/checkpoints/uma-s-1p2.pt 2>/dev/null || true); do
+  if [ -n "$cand" ] && [ -f "$cand" ]; then CK="$cand"; break; fi
+done
+export UMA_CHECKPOINT="$CK"
+HF_CKPT="${ABL32_CKPT:-${HYDRA_JOBS:-$PWD/hydra}/singlerun/ablation_32_abl_no_strain_prior/seq_phys_cfm.pt}"
+TRAJ_JSONL="$PWD/$PA/sprint3b_fire_trajectories.jsonl"
+ABL_JSON="$PWD/$PA/sprint3b_n60_ablations.json"
+
+mkdir -p "$PA/logs" "$PANEL"
+test -x "$PY" || { echo "FATAL: bad python $PY"; exit 1; }
+test -d "$BRIDGE" || { echo "FATAL: bridge $BRIDGE"; exit 1; }
+test -n "$CK" || { echo "FATAL: uma-s-1p2.pt not found (tried UMA_CHECKPOINT, UR_CKPT, $UMA_DEFAULT, FAIRCHEM_CACHE_DIR, HF hub)"; exit 1; }
+test -f "$HF_CKPT" || { echo "FATAL: SHCF ckpt $HF_CKPT"; exit 1; }
+"$PY" -c "import torch,ase,fairchem; import sys; sys.exit(0 if torch.cuda.is_available() else 3)" \
+  || { echo "FATAL: torch/ase/fairchem/cuda check failed"; exit 3; }
+
+export OMP_NUM_THREADS=1 MKL_NUM_THREADS=1
+pbs_banner "Sprint3B UMA trajectories+ablations ck=$CK bridge=$BRIDGE"
+"$PY" -u "$PA/run_uma_trajectories_and_ablations_3b.py" \
+  --bridge-dir "$BRIDGE" \
+  --panel-dir "$PANEL" \
+  --checkpoint "$CK" \
+  --hardflow-ckpt "$HF_CKPT" \
+  --device cuda \
+  --task odac \
+  --fmax 0.1 \
+  --steps 500 \
+  --traj-jsonl "$TRAJ_JSONL" \
+  --ablations-json "$ABL_JSON" \
+  2>&1 | tee "$PA/logs/sprint3b_run.log" || exit $?
+
+test -s "$TRAJ_JSONL" || { echo "FATAL: missing $TRAJ_JSONL"; exit 1; }
+test -s "$ABL_JSON" || { echo "FATAL: missing $ABL_JSON"; exit 1; }
+pbs_banner "done traj=$TRAJ_JSONL abl=$ABL_JSON"
+ls -lh "$TRAJ_JSONL" "$ABL_JSON"

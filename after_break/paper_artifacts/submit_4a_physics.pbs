@@ -1,0 +1,70 @@
+#!/bin/bash
+#PBS -N sprint4a_physics
+#PBS -P ai4sus.spons
+#PBS -q standard
+#PBS -l walltime=24:00:00
+#PBS -l select=1:ncpus=32:mem=64gb
+#PBS -j oe
+#PBS -m n
+#PBS -o after_break/paper_artifacts/logs/sprint4a_physics.log
+# Sprint 4A — Zeo++ pore audit (524 strict-novel Flagship + 500 ARC-MOF CIFs) and RASPA3 GCMC
+# (stratified n=36, ARC-MOF post-combustion VSA state points) on 32 CPU cores, fully offline.
+# Resumable: per-structure / per-task JSONL logs in sprint4a_physics/; resubmit to continue.
+# Read-only w.r.t. Flagship checkpoints and assemble_bridge_* folders.
+cd "${PBS_O_WORKDIR:-$PWD}"
+case "$(hostname -s)" in login*) echo "FATAL: login node"; exit 2;; esac
+
+source pragya/common_env.sh
+source after_break/ablation_30_dual_enc_jepa/pragya/env_staged.sh
+
+MOF_PHYS="${MOF_PHYS_ENV:-/home/chemical/phd/chz258281/~scratch/Jatin/Proj1/envs/mof_phys}"
+test -f "$MOF_PHYS/bin/activate" || { echo "FATAL: mof_phys env missing at $MOF_PHYS"; exit 1; }
+set +u
+source "$MOF_PHYS/bin/activate"
+set -u
+export HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1
+export RASPA_DIR="${RASPA_DIR:-$MOF_PHYS/share/raspa3}"
+export OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1
+
+A30=after_break/ablation_30_dual_enc_jepa
+PA=after_break/paper_artifacts
+export PYTHONPATH="$PWD/$PA${PYTHONPATH:+:$PYTHONPATH}"
+PY="$MOF_PHYS/bin/python"
+BRIDGE="${PAPER_BRIDGE_MS3ALL:-$PWD/$A30/results/assemble_bridge_co2_wc_ms3all_n64}"
+ARC_ZIP="${PAPER_ARC_ZIP:-${ABL30_ARC_ZIP:-}}"
+WORK="$PWD/$PA/sprint4a_physics"
+ZEO_JSON="$PWD/$PA/sprint4a_zeopp_audit.json"
+GCMC_JSON="$PWD/$PA/sprint4a_raspa3_gcmc.json"
+NW="${NCPUS:-32}"
+
+mkdir -p "$PA/logs" "$WORK"
+test -x "$PY" || { echo "FATAL: bad python $PY"; exit 1; }
+command -v network >/dev/null || { echo "FATAL: Zeo++ network not on PATH"; exit 1; }
+command -v raspa3 >/dev/null || { echo "FATAL: raspa3 not on PATH"; exit 1; }
+test -d "$BRIDGE" || { echo "FATAL: bridge $BRIDGE"; exit 1; }
+"$PY" -c "import ase, numpy, pandas, scipy" || { echo "FATAL: mof_phys lacks ase/numpy/pandas/scipy"; exit 3; }
+"$PY" -c "import pymatgen.core" 2>/dev/null || echo "WARN: pymatgen absent — ASE-only geometry checks, EEM charge fallback disabled"
+
+EXTRA=()
+if [ -f "$ARC_ZIP" ]; then EXTRA+=(--arc-zip "$ARC_ZIP")
+else echo "WARN: ARC zip missing — using pre-extracted $PA/icml_baselines/_arc_cif_cache"; fi
+
+pbs_banner "Sprint4A Zeo++ + RASPA3 workers=$NW bridge=$BRIDGE"
+"$PY" -u "$PA/run_raspa3_zeopp_audit_4a.py" \
+  --part all \
+  --bridge-dir "$BRIDGE" \
+  --work-dir "$WORK" \
+  --zeo-json "$ZEO_JSON" \
+  --gcmc-json "$GCMC_JSON" \
+  --workers "$NW" \
+  --per-stratum 12 \
+  --init-cycles "${S4A_INIT_CYCLES:-5000}" \
+  --prod-cycles "${S4A_PROD_CYCLES:-10000}" \
+  --desorption-gas "${S4A_DES_GAS:-mixture}" \
+  --deadline-hours 23.25 \
+  ${EXTRA[@]+"${EXTRA[@]}"} 2>&1 | tee "$PA/logs/sprint4a_run.log" || exit $?
+
+test -s "$ZEO_JSON" || { echo "FATAL: missing $ZEO_JSON"; exit 1; }
+test -s "$GCMC_JSON" || { echo "FATAL: missing $GCMC_JSON"; exit 1; }
+pbs_banner "done zeo=$ZEO_JSON gcmc=$GCMC_JSON"
+ls -lh "$ZEO_JSON" "$GCMC_JSON"

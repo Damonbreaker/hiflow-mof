@@ -1,0 +1,83 @@
+#!/bin/bash
+#PBS -N sprint3c_mofgpt
+#PBS -P ai4sus.spons
+#PBS -q standard
+#PBS -l walltime=24:00:00
+#PBS -l select=1:ncpus=16:ngpus=1:mem=64gb
+#PBS -j oe
+#PBS -m n
+#PBS -o after_break/paper_artifacts/logs/sprint3c_mofgpt_5k.log
+# Sprint 3C — published MOFGPT retrained on the 40k ARC-MOF CO2-WC split, N=64 draws x 5,000 test
+# queries, shared PORMake recipe cache, OOF {0,1,2} select / {3,4} score, full-ARC strict novelty.
+# Fully offline. Writes shared_cache/ckpts/mofgpt_arc_co2_wc.pt + sprint3c_mofgpt_5k.json only;
+# does NOT modify Flagship checkpoints or assemble_bridge_* folders. Resubmit to resume (ckpt + cache reuse).
+cd "${PBS_O_WORKDIR:-$PWD}"
+case "$(hostname -s)" in login*) echo "FATAL: login node"; exit 2;; esac
+nvidia-smi -L >/dev/null 2>&1 || { echo "FATAL: no CUDA GPU on $(hostname -s)"; exit 2; }
+
+source pragya/common_env.sh
+source after_break/ablation_30_dual_enc_jepa/pragya/env_staged.sh
+
+export HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 HF_DATASETS_OFFLINE=1 WANDB_MODE=offline
+export FAIRCHEM_CACHE_DIR="${FAIRCHEM_CACHE_DIR:-$HOME/~scratch/huggingface/fairchem_cache}"
+
+A30=after_break/ablation_30_dual_enc_jepa
+PA=after_break/paper_artifacts
+export PYTHONPATH="$PWD/$A30:$PWD/$PA${PYTHONPATH:+:$PYTHONPATH}"
+PY="${PAPER_PYTHON:-${ABL30_PYTHON:-$JOINT_PYTHON}}"
+
+MOFGPT_DIR=""
+for cand in "${MOFGPT_DIR_OVERRIDE:-}" \
+            "/home/chemical/phd/chz258281/~scratch/Jatin/Proj1/offline_bundle/external_mof_baselines/MOFGPT" \
+            "$HOME/~scratch/Jatin/Proj1/offline_bundle/external_mof_baselines/MOFGPT" \
+            "$HOME/pragya_offline_bundle/external_mof_baselines/MOFGPT"; do
+  if [ -n "$cand" ] && [ -f "$cand/config/model.yaml" ]; then MOFGPT_DIR="$cand"; break; fi
+done
+export MOFGPT_DIR
+
+BRIDGE="${PAPER_BRIDGE_MS3ALL:-$PWD/$A30/results/assemble_bridge_co2_wc_ms3all_n64}"
+SUR="${PAPER_EVAL_PROP:-${ABL30_SURROGATE:-$ABL30_CKPT_DIR/arc_co2_wc_surrogate.joblib}}"
+ARC_ZIP="${PAPER_ARC_ZIP:-${ABL30_ARC_ZIP:-}}"
+CACHE="$PWD/$PA/icml_baselines/shared_cache"
+OUT="$PWD/$PA/icml_baselines/sprint3c_mofgpt"
+OUT_JSON="$PWD/$PA/sprint3c_mofgpt_5k.json"
+
+PORMAKE_PY=""
+for cand in "${ABL30_PORMAKE_PY:-}" "$HOME/envs/pormake/bin/python" "$PY"; do
+  if [ -n "$cand" ] && [ -x "$cand" ] && "$cand" -c "import pormake" 2>/dev/null; then PORMAKE_PY="$cand"; break; fi
+done
+
+mkdir -p "$PA/logs" "$CACHE/ckpts" "$OUT"
+test -x "$PY" || { echo "FATAL: bad python $PY"; exit 1; }
+test -n "$MOFGPT_DIR" || { echo "FATAL: MOFGPT offline bundle not found"; exit 1; }
+test -n "$PORMAKE_PY" || { echo "FATAL: no python with pormake (set ABL30_PORMAKE_PY)"; exit 1; }
+test -s "$SUR" || { echo "FATAL: OOF surrogate $SUR"; exit 1; }
+test -d "$BRIDGE" || { echo "FATAL: bridge $BRIDGE (needed for the exact 5k query IDs)"; exit 1; }
+[ -f "$ARC_ZIP" ] || echo "WARN: ARC zip missing — strict novelty falls back to label CSVs only"
+test -s "$CACHE/recipe_cache.jsonl" || echo "WARN: recipe_cache.jsonl missing — every recipe will be built"
+"$PY" -c "import torch,transformers,yaml,joblib; import sys; sys.exit(0 if torch.cuda.is_available() else 3)" \
+  || { echo "FATAL: torch/transformers/yaml/joblib/cuda check failed"; exit 3; }
+
+EXTRA=()
+[ -f "$ARC_ZIP" ] && EXTRA+=(--arc-zip "$ARC_ZIP")
+
+export OMP_NUM_THREADS=1 MKL_NUM_THREADS=1
+pbs_banner "Sprint3C MOFGPT 5k bundle=$MOFGPT_DIR cache=$CACHE pormake=$PORMAKE_PY"
+"$PY" -u "$PA/run_published_mof_baselines_3c.py" \
+  --mofgpt-dir "$MOFGPT_DIR" \
+  --bridge-dir "$BRIDGE" \
+  --cache-dir "$CACHE" \
+  --out-dir "$OUT" \
+  --out-json "$OUT_JSON" \
+  --surrogate "$SUR" \
+  --pormake-python "$PORMAKE_PY" \
+  --workers "${NCPUS:-16}" \
+  --max-queries 5000 \
+  --n-draws 64 \
+  --seed 0 \
+  --device cuda \
+  ${EXTRA[@]+"${EXTRA[@]}"} 2>&1 | tee "$PA/logs/sprint3c_run.log" || exit $?
+
+test -s "$OUT_JSON" || { echo "FATAL: missing $OUT_JSON"; exit 1; }
+pbs_banner "done -> $OUT_JSON"
+ls -lh "$OUT_JSON" "$OUT"
