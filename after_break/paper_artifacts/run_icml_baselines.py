@@ -952,6 +952,15 @@ def hiflow_from_bridge(bridge: Path, query_ids: list[str], train_y_mean: float) 
 
     s_mae, s_ci, s_r, s_rci = pack(st) if len(st) else (float("nan"), (float("nan"), float("nan")), float("nan"), (float("nan"), float("nan")))
     d_mae, d_ci, d_r, d_rci = pack(dn) if len(dn) else (float("nan"), (float("nan"), float("nan")), float("nan"), (float("nan"), float("nan")))
+    strict_uniq = 0
+    if len(st) and "pred_mofid" in st.columns:
+        strict_uniq = len(
+            {
+                canon_str(*sp)
+                for r in st["pred_mofid"]
+                if (sp := split_recipe(str(r)))
+            }
+        )
     return {
         "method": PUB_LABELS["hiflow"],
         "n_queries": int(len(e)),
@@ -959,7 +968,7 @@ def hiflow_from_bridge(bridge: Path, query_ids: list[str], train_y_mean: float) 
         "recipe_validity_pct": 99.92,
         "buildable_success_pct": 97.9,
         "denovo_query_rate_pct": 100.0 * len(dn) / max(len(e), 1),
-        "strict_novel_unique": int(st["pred_mofid"].nunique()) if len(st) and "pred_mofid" in st.columns else 0,
+        "strict_novel_unique": int(strict_uniq),
         "strict_novel_query_pct": 100.0 * len(st) / max(len(e), 1),
         "strict_novel_mae": s_mae,
         "strict_novel_mae_ci": list(s_ci),

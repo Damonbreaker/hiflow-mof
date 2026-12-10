@@ -149,7 +149,7 @@ We contribute four results.
 
 (i)~LRF+ARD maps $y^{\star}$ to token-valid recipes at $99.92\%$ validity ($25$ Euler steps, guidance $2.5$).
 (ii)~Buildability-gated Flagship ($N{=}64$) reaches $97.9\%$ assembly success and $86.6\%$ per-query \emph{de novo} cells, with $524$ strictly novel recipes vs.\ $203{,}024$ MOFid-parseable ARC-MOF entries \citep{burner2023arcmof}---escaping the memorization/unguided-novelty trap on $5{,}000$ queries.
-(iii)~Anti-reward-hacking evaluation: fold-disjoint OOF critics, shuffled-$y^{\star}$ null test, and frozen UMA-s-1p2/ODAC (never the surrogate) give strictly novel MAE $0.658$ ($r{=}0.525$) and $37/60$ paired force wins ($F_0$: $12.34\!\rightarrow\!10.30$\,eV\,\AA$^{-1}$; Wilcoxon $p{=}0.0066$).
+(iii)~Anti-reward-hacking evaluation: fold-disjoint OOF critics, shuffled-$y^{\star}$ null test, and frozen UMA-s-1p2/ODAC (never the surrogate) give strictly novel MAE $0.658$ ($r{=}0.525$) and $37/60$ paired force wins (unpaired medians $F_0$: $12.34\!\rightarrow\!10.30$\,eV\,\AA$^{-1}$; paired median $\Delta F_0{=}{-}0.31$\,eV\,\AA$^{-1}$; Wilcoxon $p{=}0.0066$).
 (iv)~Zero-retraining HardFlow \citep{hardflow2025} on frozen SHCF ($n{=}500$) lifts $\geq\!0.85$\,\AA{} clash-free validity from $86.2\%$ to $93.2\%$.
 
 
@@ -252,7 +252,17 @@ plus $t^{2}$-weighted bond and all-atom steric terms on the linear-flow endpoint
 \mathcal{L}_{\mathrm{SHCF}}
 =\mathcal{L}_{\mathrm{CFM}}+w_{b}\mathcal{L}_{\mathrm{bond}}+w_{r}\mathcal{L}_{\mathrm{rep}},
 \end{equation}
-with $w_{b}{=}20$, $w_{r}{=}5$, bond pairs defined on the clean reference graph and non-bonded pairs penalised by $\mathrm{relu}(1.2\,\text{\AA}-d_{ij})^{2}$ over active--active and active--halo pairs (hydrogens included).
+with $w_{b}{=}20$, $w_{r}{=}5$, bond pairs defined on the clean reference graph and non-bonded pairs penalised by $\mathrm{relu}(d_0-\hat d_{ij})^{2}$, $d_0{=}1.2$\,\AA{}, over active--active and active--halo pairs (hydrogens included).
+Training minimises $\mathcal{L}_{\mathrm{SHCF}}$ with the bond/repulsion forms in Appendix~\ref{sec:app-shcf-math}.
+\paragraph{ChunkFlowNet.}
+Let $\mathcal{A}$ and $\mathcal{H}$ denote active and pinned halo atoms, $e_{ij}$ an RBF distance embedding for pairs with $d_{ij}{<}4.5$\,\AA{} (halo--halo pairs excluded), and $g=\mathrm{MLP}_t(\gamma(t))+E_{\mathrm{kind}}+c(y^{\star})$.
+ChunkFlowNet uses
+$h_i^{(0)}=E_Z(z_i)+E_{\mathrm{halo}}(\mathbb{I}[i\in\mathcal{H}])+g$,
+message passing $m_{ij}^{(\ell)}=\phi_e([h_i^{(\ell-1)},h_j^{(\ell-1)},e_{ij}])$,
+$h_i^{(\ell)}=\mathrm{LN}\!\big(h_i^{(\ell-1)}+\phi_h([h_i^{(\ell-1)},\frac{1}{\deg_i}\sum_j m_{ij}^{(\ell)}])\big)+W_c g$,
+and equivariant readout
+$v_i=\mathbb{I}[i\in\mathcal{A}]\,\frac{1}{\sqrt{\deg_i}}\sum_j \psi([h_i^{(L)},h_j^{(L)},e_{ij}])\,\frac{x_j-x_i}{\|x_j-x_i\|}$.
+HardFlow projection $\Pi$ and a formal $E(3)$ equivariance statement are in Appendix~\ref{sec:app-shcf-math}.
 Training noise is a centred local perturbation of $x_1$ with per-chunk $\sigma\sim\mathcal{U}(0,0.12)$\,\AA{} and no rigid shift or rotation, with exponential moving average decay $0.999$, a cosine learning-rate schedule and early stopping (patience $12$, at most $150$ epochs).
 
 Inference is sequential with $50$ Euler steps per chunk ODE.
@@ -606,6 +616,7 @@ We release training, assembly and evaluation entry points to support independent
 
 Table~\ref{tab:s1} lists backbone architectures, approximate parameter counts and Flagship operating hyperparameters for LRF, ARD, the fold-disjoint OOF critic, SHCF and the zero-retraining HardFlow wrapper.
 Table~\ref{tab:base-settings} records the external-baseline protocols used in the $5{,}000$-query comparison (Table~\ref{tab:baselines5k}).
+Appendix~\ref{sec:app-shcf-math} states the full SHCF and HardFlow operators and an equivariance proof.
 Appendix~\ref{sec:app-pore} documents the Monte Carlo pore audit behind Section~\ref{sec:uma}, and Appendix~\ref{sec:app-struct} shows matched crystallographic snapshots across assembly and repair stages.
 
 \begin{center}
@@ -646,6 +657,53 @@ Random Buildable / Train.\ mean & Shared-cache random buildable recipes / consta
 \end{tabular}
 \end{center}
 ]
+
+\section{SHCF and HardFlow operators}
+\label{sec:app-shcf-math}
+
+This appendix matches \texttt{seq\_net.py}, \texttt{seq\_flow.py}, \texttt{physics.py}, and \texttt{ablation\_hardflow\_ab32.py}.
+
+\paragraph{(a) ChunkFlowNet.}
+For layer $\ell=1,\ldots,L$, with $e_{ij}$ the RBF edge feature when $d_{ij}{<}4.5$\,\AA{} and at least one endpoint active,
+\begin{align}
+h_i^{(0)} &= E_Z(z_i)+E_{\mathrm{halo}}(\mathbb{I}[i\in\mathcal{H}])+g,
+\quad g=\mathrm{MLP}_t(\gamma(t))+E_{\mathrm{kind}}+c(y^{\star}), \label{eq:app-h0}\\
+m_{ij}^{(\ell)} &= \phi_e\!\big([h_i^{(\ell-1)},h_j^{(\ell-1)},e_{ij}]\big), \qquad d_{ij}<4.5\text{\,\AA{} (no halo--halo)}, \label{eq:app-msg}\\
+h_i^{(\ell)} &= \mathrm{LN}\!\left(h_i^{(\ell-1)}+\phi_h\!\left(\big[h_i^{(\ell-1)},\tfrac{1}{\deg_i}\textstyle\sum_j m_{ij}^{(\ell)}\big]\right)\right)+W_c g, \label{eq:app-update}\\
+v_i &= \mathbb{I}[i\in\mathcal{A}]\,\frac{1}{\sqrt{\deg_i}}\sum_j \psi\!\big([h_i^{(L)},h_j^{(L)},e_{ij}]\big)\,\frac{x_j-x_i}{\|x_j-x_i\|}. \label{eq:app-readout}
+\end{align}
+Halo velocities are masked to zero at inference.
+
+\paragraph{(b) Centered CFM and $t^{2}$ physics.}
+On the linear path $x_t=(1-t)x_0+t x_1$, $v^{\star}=x_1-x_0$ on $\mathcal{A}$, with centred flow matching
+\begin{equation}
+\mathcal{L}_{\mathrm{CFM}}=\frac{1}{|\mathcal{A}|}\sum_{i\in\mathcal{A}}\big\|(v_i-\bar v)-(v_i^{\star}-\bar v^{\star})\big\|_2^2,
+\end{equation}
+endpoint $\hat x=x_t+(1-t)v$, and $t^{2}$-weighted bond and all-atom repulsion losses
+\begin{align}
+\mathcal{L}_{\mathrm{bond}} &= \frac{t^{2}}{|\mathcal{E}_{\mathrm{bond}}|}\sum_{(i,j)\in\mathcal{E}_{\mathrm{bond}}}(\hat d_{ij}-d_{ij}^{(1)})^{2}, \\
+\mathcal{L}_{\mathrm{rep}} &= \frac{t^{2}}{|\mathcal{A}|}\sum_{(i,j)\in\mathcal{E}_{\mathrm{nb}}}\mathrm{ReLU}(d_0-\hat d_{ij})^{2},
+\end{align}
+with $d_0{=}1.2$\,\AA{}, $w_b{=}20$, $w_r{=}5$, and $\mathcal{L}_{\mathrm{SHCF}}=\mathcal{L}_{\mathrm{CFM}}+w_b\mathcal{L}_{\mathrm{bond}}+w_r\mathcal{L}_{\mathrm{rep}}$.
+Bond/non-bond pairs are defined on the clean reference graph (active--active and active--halo).
+
+\paragraph{(c) HardFlow projection $\Pi(\bar x_N)$.}
+After each Euler predictor $\bar x$, form the endpoint $\bar x_N=\bar x+(1-t_{i+1})v(\bar x,t_{i+1})$ and backward point $\bar w=\bar x-t_{i+1}v(\bar x,t_{i+1})$.
+If $\min_{(p,q)\in\mathcal{A}\cup\mathcal{H}} d_{pq}(\bar x_N)<d_{\min}$, set $x_N^{\star}=\Pi(\bar x_N)$; else $x_N^{\star}=\bar x_N$.
+Each $\Pi$ runs $20$ inner iterations: Jacobi pushes $\Delta x_i=\frac{1}{2}(d_{\min}-d_{ij})\hat u_{ij}$ on active endpoints (halo fixed, pushes summed), then proximal damping $y\leftarrow 0.75\,y+0.25\,\bar x_N$.
+The outer Euler update is $x_{i+1}=t_{i+1}x_N^{\star}+(1-t_{i+1})\bar w$ whenever HardFlow is active ($t_{i+1}\ge t_{\mathrm{start}}$).
+
+\paragraph{(d) $E(3)$ equivariance.}
+\textbf{Proposition (ChunkFlowNet equivariance).}
+Fix the active/halo partition, species, lattice, and graph edges (all $d_{ij}{<}4.5$\,\AA{} under the current coordinates).
+For any $R\in O(3)$ and $\tau\in\mathbb{R}^{3}$, if inputs transform as $x_i\mapsto R x_i+\tau$ and halo atoms remain pinned at their transformed coordinates, the readout satisfies $v_i(Rx+\tau)=R\,v_i(x)$ for all $i\in\mathcal{A}$.
+
+\textbf{Proof.}
+Distance embeddings $e_{ij}$ and the unit directions $(x_j-x_i)/\|x_j-x_i\|$ are invariant to rigid transforms when both endpoints co-transform; invariant scalars feed $\phi_e,\phi_h,\psi$, while the direction vector rotates with $R$.
+The mean aggregation and $\sqrt{\deg_i}$ normalisation are permutation-invariant and scale-invariant.
+The active mask and zero halo velocities preserve the split.
+A reference implementation check yields max $\|v(Rx+\tau)-Rv(x)\|_{\infty}=3.9{\times}10^{-7}$ on random $R,\tau$.
+\emph{Boundary approximations:} (i)~edges use a hard $4.5$\,\AA{} cutoff (no smooth envelope); (ii)~periodicity enters only through a truncated $3.5$\,\AA{} halo with at most $K{=}96$ images, so the learned field is an $E(3)$-equivariant approximation to the full periodic relaxation problem.
 
 \section{Monte Carlo geometric pore audit}
 \label{sec:app-pore}

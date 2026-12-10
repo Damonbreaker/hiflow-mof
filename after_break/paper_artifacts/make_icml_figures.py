@@ -40,8 +40,9 @@ def fig_funnel(out: Path) -> None:
     fig = plt.figure(figsize=(S.TXT_W, 2.25))
     gs = fig.add_gridspec(1, 2, width_ratios=[1.12, 0.88], left=0.085, right=0.995, top=0.875, bottom=0.215, wspace=0.10)
     ax = fig.add_subplot(gs[0])
+    # Observed assembly: 2,161 built of 2,207 attempted (97.9%); not 2,278×0.979.
     stages = ["Checked", "Buildable", "Assembled"]
-    vals = [5034, 2278, 2230]
+    vals = [5034, 2278, 2161]
     cols = [SLATE_L, TEAL, NAVY]
     y = np.arange(3)
     ax.barh(y, vals, color=cols, edgecolor="white", height=0.62, zorder=2)
@@ -50,7 +51,7 @@ def fig_funnel(out: Path) -> None:
     ax.set_xlim(0, 7400)
     ax.set_xticks([0, 2000, 4000, 6000])
     ax.set_xticklabels(["0", "2,000", "4,000", "6,000"])
-    labs_v = ["5,034", "2,278", "2,230  (97.9%)"]
+    labs_v = ["5,034", "2,278", "2,161  (97.9% of 2,207)"]
     for i, v in enumerate(vals):
         ax.text(v + 100, i, labs_v[i], va="center", fontsize=S.FS_LABEL, fontweight="bold", color=INK)
     ax.set_xlabel("Number of recipes")
