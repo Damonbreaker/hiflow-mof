@@ -1,0 +1,53 @@
+{
+  "split_sizes": {
+    "train": 40000,
+    "val": 5000,
+    "test": 5000
+  },
+  "train_pairs_vs_test": {
+    "train_struct_ids": 40000,
+    "id_overlap": 0,
+    "parent_overlap": 2137,
+    "true_recipe_set": 4926,
+    "recipe_overlap_exact(true)": 2144,
+    "recipe_overlap_exact(true+neigh)": 2144,
+    "canon_overlap(true)": 2146,
+    "canon_overlap(true+neigh)": 2146,
+    "test_rows_whose_canon_in_train(true)": 4741,
+    "test_rows_whose_exact_recipe_in_train(true)": 4736
+  },
+  "val_pairs_vs_test": {
+    "train_struct_ids": 5000,
+    "id_overlap": 0,
+    "parent_overlap": 1701,
+    "true_recipe_set": 2352,
+    "recipe_overlap_exact(true)": 1705,
+    "recipe_overlap_exact(true+neigh)": 1705,
+    "canon_overlap(true)": 1707,
+    "canon_overlap(true+neigh)": 1707,
+    "test_rows_whose_canon_in_train(true)": 4011,
+    "test_rows_whose_exact_recipe_in_train(true)": 4006
+  },
+  "parent_train_test": 2137,
+  "tokenizer": {
+    "ckpt": 431,
+    "rebuilt_trval": 431,
+    "equal_trval": true,
+    "equal_train_only": false,
+    "test_only_tokens": 7,
+    "test_only_in_ckpt": 0
+  },
+  "c": {
+    "unlab_struct_total": 229118,
+    "unlab_struct_parseable": 153024,
+    "E_ARD_train_ids \u2229 unlab_ids": 0,
+    "E_ARD_val_ids \u2229 unlab_ids": 0,
+    "unlab_distinct_recipes(incl. de-hyphen variants)": 10334,
+    "unlab_distinct_canon": 10193,
+    "train_true_recipe \u2229 unlab_recipe": 3010,
+    "train_canon \u2229 unlab_canon": 3019,
+    "unlab_structs_whose_canon_in_train": 145504,
+    "unlab_canon_not_in_train": 7174
+  },
+  "full_arc_canon": 12559
+}
